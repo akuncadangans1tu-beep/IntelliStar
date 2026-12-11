@@ -32,6 +32,7 @@ body.visual-xd #content-frame::before {
 }
 
 body.visual-xd .page-title-bar {
+  position: relative;
   padding-left: 34px;
   font-size: 46px;
   letter-spacing: 0.02em;
@@ -40,12 +41,14 @@ body.visual-xd .page-title-bar {
   border-bottom: 3px solid rgba(14, 42, 68, 0.16);
 }
 
+/* Short amber rule under the product name, the XD title treatment. */
 body.visual-xd .page-title-bar::after {
   content: "";
-  display: block;
+  position: absolute;
+  left: 34px;
+  bottom: 4px;
   width: 96px;
   height: 4px;
-  margin-top: -8px;
   background: #f0a63c;
 }
 
@@ -59,14 +62,19 @@ body.visual-xd .alert-title-bar::after {
   background: rgba(255, 255, 255, 0.7);
 }
 
-/* Navy type inside the products; the greeting and the ending stay on the
-   photo, so they keep their white copy. */
-body.visual-xd .page-container .regular-text,
-body.visual-xd .page-container .strong-text,
-body.visual-xd .page-container .cc-text,
-body.visual-xd .page-container .ldl-field {
+/* Navy type inside the product bodies only: the title bars keep their own
+   colour (the alert bar stays white on red), and the greeting/ending stay on
+   the photo with white copy. */
+body.visual-xd .page-container .page-content-container .regular-text,
+body.visual-xd .page-container .page-content-container .strong-text,
+body.visual-xd .page-container .page-content-container .cc-text {
   color: #0e2a44;
   text-shadow: none;
+}
+
+/* SVG text carries its own fill, so it needs its own rule. */
+body.visual-xd #cc-temperature-text {
+  fill: #0e2a44;
 }
 
 body.visual-xd .page-container .shaded-page-content {
