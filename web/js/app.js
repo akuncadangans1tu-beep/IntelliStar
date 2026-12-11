@@ -50,7 +50,8 @@ const state = {
   flavor: 'auto',
   duration: 'auto',
   ldl: 'both',
-  // 'classic' = the dark glass IntelliStar 1 skin, 'xd' = IntelliStar 2 XD.
+  // 'classic' = Visual Hitam, 'xd' = Visual Putih (IntelliStar 2 XD),
+  // 'gen1' = Visual Generasi 1 (IntelliStar 1 blue package).
   visual: 'classic',
   music: true,
   loop: false,
@@ -138,7 +139,7 @@ function loadSettings() {
     if ((saved.v || 1) < SETTINGS_VERSION) state.flavor = 'auto';
     state.duration = ['auto', '60', '90', '120'].includes(saved.duration) ? saved.duration : 'auto';
     state.ldl = ['both', 'obs', 'crawl', 'off'].includes(saved.ldl) ? saved.ldl : 'both';
-    state.visual = saved.visual === 'xd' ? 'xd' : 'classic';
+    state.visual = VISUALS.includes(saved.visual) ? saved.visual : 'classic';
     state.music = saved.music !== false;
     state.loop = saved.loop === true;
     state.greeting = typeof saved.greeting === 'string' ? saved.greeting : '';
@@ -543,7 +544,7 @@ function initSetupEvents() {
   $('visual-control').addEventListener('click', (event) => {
     const button = event.target.closest('.visual-option[data-value]');
     if (!button) return;
-    state.visual = button.dataset.value === 'xd' ? 'xd' : 'classic';
+    state.visual = VISUALS.includes(button.dataset.value) ? button.dataset.value : 'classic';
     applyVisual();
     syncControls();
     saveSettings();
@@ -2019,6 +2020,9 @@ function resizeCanvas() {
  * Init
  * ================================================================== */
 
+/** The three on-air skins, in the order the start screen shows them. */
+const VISUALS = ['classic', 'xd', 'gen1'];
+
 /**
  * Pick the on-air skin. Both skins share the same DOM and the same animations;
  * `xd.css` is scoped to `body.visual-xd`, so switching is a single class flip
@@ -2037,9 +2041,10 @@ function updateFlavorPreview() {
 }
 
 function applyVisual() {
-  const xd = state.visual === 'xd';
-  document.body.classList.toggle('visual-xd', xd);
-  document.body.dataset.visual = xd ? 'xd' : 'classic';
+  const visual = VISUALS.includes(state.visual) ? state.visual : 'classic';
+  document.body.classList.toggle('visual-xd', visual === 'xd');
+  document.body.classList.toggle('visual-gen1', visual === 'gen1');
+  document.body.dataset.visual = visual;
 }
 
 function init() {

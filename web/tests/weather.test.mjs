@@ -1520,36 +1520,48 @@ test('the alert pages behave like every other page', async () => {
   assert.ok(app.includes("'alert.none'"), 'the empty state is localised');
 });
 
-test('the start screen offers both visuals and the XD skin is opt-in', async () => {
+test('the start screen offers three visuals, each scoped to its own body class', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(html.includes('id="visual-control"'), 'the picker is on the landing page');
-  assert.ok(html.includes('data-value="classic"'), 'classic option');
-  assert.ok(html.includes('data-value="xd"'), 'XD option');
-  assert.ok(html.includes('href="css/xd.css"'), 'the skin stylesheet is loaded');
+  for (const value of ['classic', 'xd', 'gen1']) {
+    assert.ok(html.includes(`data-value="${value}"`), `${value} option`);
+  }
+  assert.ok(html.includes('href="css/xd.css"'));
+  assert.ok(html.includes('href="css/gen1.css"'));
 
-  const css = await readFile(new URL('../css/xd.css', import.meta.url), 'utf8');
-  assert.ok(css.includes('body.visual-xd #content-container'), 'the panel is restyled');
-  assert.ok(css.includes('body.visual-xd #crawler-container'), 'the LDL is restyled');
-  assert.ok(css.includes('.visual-picker'));
-  // Every rule that changes the broadcast must be scoped to the body class.
-  const unscoped = css
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .split('}')
-    .map((chunk) => chunk.split('{')[0].trim())
-    .filter((selector) => selector && !selector.startsWith('@'))
-    .filter((selector) => !selector.split(',').some((part) => part.includes('visual-xd')
-      || part.includes('visual-') || part.includes('.visual')));
-  assert.deepEqual(unscoped, [], `unscoped XD rules: ${unscoped.join(' | ')}`);
-  assert.equal((css.match(/\{/g) || []).length, (css.match(/\}/g) || []).length, 'balanced braces');
+  const setup = await readFile(new URL('../css/setup.css', import.meta.url), 'utf8');
+  assert.ok(setup.includes('.visual-picker'), 'the picker styling lives with the setup screen');
+  assert.ok(/\.visual-picker\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit/.test(setup),
+    'three cards wrap instead of squeezing');
+
+  for (const [file, klass, probe] of [
+    ['../css/xd.css', 'body.visual-xd', 'body.visual-xd #content-container'],
+    ['../css/gen1.css', 'body.visual-gen1', 'body.visual-gen1 #content-container'],
+  ]) {
+    const css = await readFile(new URL(file, import.meta.url), 'utf8');
+    assert.ok(css.includes(probe), `${file} restyles the panel`);
+    assert.equal((css.match(/\{/g) || []).length, (css.match(/\}/g) || []).length, `${file}: balanced braces`);
+    // Every rule that changes the broadcast must be scoped to the body class.
+    const unscoped = css
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .split('}')
+      .map((chunk) => chunk.split('{')[0].trim())
+      .filter((selector) => selector && !selector.startsWith('@'))
+      .filter((selector) => !selector.split(',').some((part) => part.includes(klass.slice(5))));
+    assert.deepEqual(unscoped, [], `${file} unscoped rules: ${unscoped.join(' | ')}`);
+  }
 
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
-  assert.ok(app.includes("state.visual = saved.visual === 'xd' ? 'xd' : 'classic'"));
-  assert.ok(app.includes("document.body.classList.toggle('visual-xd', xd)"));
-  assert.ok(app.includes('visual: state.visual'));
+  assert.ok(app.includes("const VISUALS = ['classic', 'xd', 'gen1']"));
+  assert.ok(app.includes("VISUALS.includes(saved.visual) ? saved.visual : 'classic'"));
+  assert.ok(app.includes("document.body.classList.toggle('visual-gen1', visual === 'gen1')"));
+  assert.ok(app.includes("document.body.classList.toggle('visual-xd', visual === 'xd')"));
+  assert.ok(app.includes("visual: state.visual"));
 
   for (const lang of ['id', 'en']) {
     assert.notEqual(t(lang, 'visual.classic'), 'visual.classic');
     assert.notEqual(t(lang, 'visual.xd'), 'visual.xd');
+    assert.notEqual(t(lang, 'visual.gen1'), 'visual.gen1');
     assert.notEqual(t(lang, 'setup.visual'), 'setup.visual');
   }
 });

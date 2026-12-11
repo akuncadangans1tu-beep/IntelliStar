@@ -1,0 +1,210 @@
+/**
+ * gen1.css — "Visual Generasi 1" (IntelliStar 1, the intellistar-32 package).
+ *
+ * The colours and geometry are taken from the reference emulator's own
+ * stylesheet and panel artwork (MistWeatherMedia/intellistar-1,
+ * webroot/css/intellistar-32-2009.css and webroot/images/boxes/*.png):
+ *
+ *   product panel  frosted blue-white, rgba(194,209,232) → rgba(238,242,239)
+ *   product title  white, on the scene above the panel (i1 puts `.header`
+ *                  above `.box`, not inside it)
+ *   body copy      #171717 on the light panel
+ *   navy / blue    #00133a / #0082ea / #3174e3
+ *   gold accents   #ffe26d
+ *   LDL            #001239 with a blue glow and a #0082ea bottom rule
+ *
+ * Everything is scoped to `body.visual-gen1`, so the black and white visuals
+ * are untouched.
+ */
+
+/* The panel starts below the title, like the reference: `.header` sits at 78px
+   and `.box` at 16% of a 1080-high frame. */
+body.visual-gen1 #content-container.shown {
+  top: 290px;
+  height: 525px;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(194, 209, 232, 0.94) 0%,
+      rgba(226, 234, 242, 0.92) 42%,
+      rgba(238, 242, 239, 0.88) 100%
+    );
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  border-radius: 16px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+}
+
+/* Product title: white, above the panel, over the scene. */
+body.visual-gen1 .page-title-bar {
+  color: #ffffff;
+  font-size: 52px;
+  font-weight: bold;
+  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+  border-bottom: none;
+  padding-left: 18px;
+}
+
+body.visual-gen1 .alert-title-bar {
+  background: linear-gradient(180deg, #d94a35 0%, #a12a18 100%);
+  color: #ffffff;
+  border-radius: 10px 10px 0 0;
+  padding-left: 24px;
+}
+
+/* Body copy on the light panel: near-black, exactly like the reference. */
+body.visual-gen1 .page-container .page-content-container .regular-text,
+body.visual-gen1 .page-container .page-content-container .strong-text,
+body.visual-gen1 .page-container .page-content-container .cc-text {
+  color: #171717;
+  text-shadow: none;
+}
+
+body.visual-gen1 #cc-temperature-text {
+  fill: #171717;
+}
+
+body.visual-gen1 .page-container .shaded-page-content {
+  background-color: transparent;
+}
+
+/* Gold rule under the content, the i1 accent colour. */
+body.visual-gen1 .page-content-container::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 5px;
+  background: linear-gradient(90deg, #ffe26d 0%, #ffd23f 55%, #f2b705 100%);
+  opacity: 0.9;
+}
+
+/* Seven day strip: white cards with navy type. */
+body.visual-gen1 .outlook-day {
+  background-color: rgba(255, 255, 255, 0.66);
+  border-left: 3px solid #3174e3;
+}
+
+body.visual-gen1 .outlook-day .day-temp-high {
+  color: #00133a;
+}
+
+body.visual-gen1 .outlook-day .day-temp-low,
+body.visual-gen1 .outlook-day .day-condition {
+  color: #223;
+}
+
+/* Alert page on the light panel. */
+body.visual-gen1 .alert-content .narrative-text {
+  color: #171717;
+  text-shadow: none;
+}
+
+body.visual-gen1 .alert-eas {
+  border-bottom-color: rgba(0, 19, 58, 0.25);
+}
+
+body.visual-gen1 .alert-eas-source {
+  color: #8a5a00;
+  border-color: rgba(138, 90, 0, 0.55);
+  background: rgba(255, 226, 109, 0.55);
+}
+
+body.visual-gen1 .alert-eas-code {
+  color: #00133a;
+}
+
+body.visual-gen1 .alert-eas-header {
+  color: rgba(0, 19, 58, 0.7);
+}
+
+body.visual-gen1 .alert-meta {
+  color: #8a5a00;
+}
+
+body.visual-gen1 .alert-instruction {
+  color: #00133a;
+}
+
+body.visual-gen1 .alert-empty {
+  color: rgba(23, 23, 23, 0.72);
+}
+
+/* Lower display line: the reference "blue LDL" — navy with a blue glow, gold
+   labels and a bright blue bottom rule. */
+body.visual-gen1 #crawler-container {
+  background:
+    linear-gradient(90deg, #021340 0%, #114598 45%, #0b3f74 70%, #021340 100%);
+  border-top: 2px solid #3174e3;
+  border-bottom: 4px solid #0082ea;
+  border-left: 12px solid #ffe26d;
+}
+
+body.visual-gen1 #ldl-container {
+  background-color: rgba(0, 18, 57, 0.55);
+  border-left-color: rgba(255, 226, 109, 0.55);
+}
+
+body.visual-gen1 #crawler-container .ldl-field {
+  color: #ffffff;
+  text-shadow: none;
+}
+
+body.visual-gen1 #crawler-container .ldl-field:nth-child(odd) {
+  color: #ffe26d;
+}
+
+body.visual-gen1 #crawl-text {
+  color: #f2f6ff;
+  text-shadow: none;
+}
+
+/* Product strip: navy band with a blue tab, like the i1 "up next" strip. */
+body.visual-gen1 #timeline-container {
+  background-color: rgba(0, 18, 57, 0.72);
+  border-bottom: 3px solid #0082ea;
+}
+
+body.visual-gen1 .timeline-item {
+  color: #e6e6e6;
+  text-shadow: none;
+}
+
+body.visual-gen1 .timeline-bar {
+  background-color: rgba(49, 116, 227, 0.55);
+}
+
+body.visual-gen1 #timeline-logo-container {
+  background-color: rgba(49, 116, 227, 0.35);
+}
+
+/* Infobar: navy plates, white type. */
+body.visual-gen1 .infobar-item-container {
+  background-color: rgba(0, 18, 57, 0.78);
+  border-left: 3px solid #3174e3;
+}
+
+body.visual-gen1 #infobar-time-container {
+  background-color: rgba(0, 18, 57, 0.62);
+}
+
+body.visual-gen1 .infobar-text {
+  color: #ffffff;
+  text-shadow: none;
+}
+
+/* Legends, map labels and fallbacks on the light panel. */
+body.visual-gen1 .radar-legend,
+body.visual-gen1 .radar-fallback {
+  color: #17242e;
+  text-shadow: none;
+}
+
+body.visual-gen1 .radar-fallback-inner {
+  background-color: rgba(255, 255, 255, 0.7);
+}
+
+body.visual-gen1 .regional-name,
+body.visual-gen1 .regional-temp {
+  color: #00133a;
+}
