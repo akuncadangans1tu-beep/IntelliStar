@@ -4,6 +4,10 @@ name: Deploy GitHub Pages
 # The site runs entirely in the browser (Open-Meteo, RainViewer, Photon,
 # CARTO) and falls back to deterministic demo data when the network is
 # unavailable — no Python server is required.
+#
+# First time only: Settings → Pages → Build and deployment → Source:
+# "GitHub Actions". A workflow token is not allowed to create the Pages site
+# itself, so this one switch has to be flipped by the repository owner.
 
 on:
   push:
@@ -53,10 +57,9 @@ jobs:
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
-        with:
-          # First run on a fork/repo without Pages enabled: turn it on with
-          # "GitHub Actions" as the source instead of asking for a manual setup.
-          enablement: true
+        # The build itself does not need a Pages site, so a repository that has
+        # not enabled Pages yet can still run tests and package the artifact.
+        continue-on-error: true
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

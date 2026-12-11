@@ -63,14 +63,16 @@ Repo ini juga bisa dijalankan sebagai situs statis murni di GitHub Pages:
 
 **<https://akuncadangans1tu-beep.github.io/IntelliStar/>**
 
-Deploy otomatis lewat workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) setiap kali `main` berubah (atau manual dari tab **Actions → Deploy GitHub Pages → Run workflow**). Workflow menjalankan uji JavaScript, menyalin isi `web/` (tanpa folder `tests/`) ke `_site/`, lalu mengunggahnya sebagai artefak Pages — tanpa Jekyll, tanpa build step.
+Deploy otomatis lewat workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) setiap kali `main` berubah (atau manual dari tab **Actions → Deploy GitHub Pages → Run workflow**). Pull request hanya menjalankan tahap *build*; deploy hanya dari `main`.
+
+> **Satu kali setup:** buka **Settings → Pages → Build and deployment → Source: GitHub Actions**. Token workflow tidak diizinkan membuat situs Pages sendiri, jadi saklar ini harus dinyalakan sekali oleh pemilik repo; setelah itu setiap push ke `main` langsung tayang. Workflow menjalankan uji JavaScript, menyalin isi `web/` (tanpa folder `tests/`) ke `_site/`, lalu mengunggahnya sebagai artefak Pages — tanpa Jekyll, tanpa build step.
 
 Di mode statis, browser memanggil Open-Meteo, RainViewer, Photon, dan CARTO langsung (semuanya publik, tanpa API key). Yang tidak tersedia hanyalah proxy `/api/*` milik `server.py`, sehingga:
 
 - Peringatan resmi NWS tidak tampil (endpoint itu butuh User-Agent dari sisi server).
 - Bila jaringan diblokir, tayangan otomatis memakai data demo.
 
-Semua path aset relatif, jadi situs tetap benar di sub-path `/<nama-repo>/`. Ingin punya Pages sendiri? Fork repo, buka **Settings → Pages → Build and deployment → Source: GitHub Actions**, lalu jalankan workflow-nya.
+Semua path aset relatif, jadi situs tetap benar di sub-path `/<nama-repo>/`. Ingin punya Pages sendiri? Fork repo, nyalakan **Settings → Pages → Source: GitHub Actions** sekali, lalu jalankan workflow-nya.
 
 ### Tanpa server?
 
