@@ -28,7 +28,14 @@ import { QUICK_PLACES, searchLocalPlaces } from '../js/places.js';
 import { buildSegments, flavorDuration, SEGMENTS } from '../js/flavors.js';
 import { RADAR_NATIVE_MAX_ZOOM } from '../js/radar.js';
 import { applyLiteClass, prefersLiteMode, radarQuality } from '../js/perf.js';
-import { TTS_VOICES, chunkText, narrationFor, Speech, voiceById } from '../js/tts.js';
+import {
+  TTS_VOICES,
+  chunkText,
+  estimateSpeechMs,
+  narrationFor,
+  Speech,
+  voiceById,
+} from '../js/tts.js';
 
 const fixture = JSON.parse(
   await readFile(new URL('./fixtures/palembang-openmeteo.json', import.meta.url), 'utf8'),
@@ -502,4 +509,134 @@ test('speech queue plays every chunk through the cloud endpoint', async () => {
   }
   assert.equal(speech.running, false);
   assert.equal(speech.queue.length, 0);
+});
+
+test('narration length is estimated so pages can hold for the voice', () => {
+  assert.equal(estimateSpeechMs(''), 0);
+  assert.equal(estimateSpeechMs('   '), 0);
+
+  const short = estimateSpeechMs('Rain is on the way.');
+  assert.ok(short > 0);
+
+  const long = estimateSpeechMs(
+    'Rain is moving in from the west across the whole metro area. Take an umbrella '
+    + 'if you are heading out this evening, especially after eight.',
+  );
+  assert.ok(long > short, 'a longer script must take longer to speak');
+
+  // More text and more chunks both cost more time.
+  const sentence = 'It rains on and off through the afternoon. ';
+  const oneChunk = sentence;
+  const manyChunks = sentence.repeat(8);
+  assert.ok(chunkText(manyChunks).length >= 2, 'fixture must need several requests');
+  assert.ok(estimateSpeechMs(manyChunks) > estimateSpeechMs(oneChunk));
+});
+
+test('speak resolves only when the whole script has been read', async () => {
+  class FakeAudio {
+    constructor() { this.urls = []; this._onended = null; this._onerror = null; }
+    set onended(fn) { this._onended = fn; }
+    get onended() { return this._onended; }
+    set onerror(fn) { this._onerror = fn; }
+    get onerror() { return this._onerror; }
+    set src(value) {
+      this.urls.push(value);
+      setTimeout(() => this._onended && this._onended(), 0);
+    }
+    get src() { return this.urls[this.urls.length - 1] || ''; }
+    load() {}
+    play() { return Promise.resolve(); }
+    pause() {}
+    removeAttribute() {}
+  }
+
+  const speech = new Speech();
+  speech.setVoice('id');
+  const audio = new FakeAudio();
+  speech.audio = audio;
+  const script = 'Hari ini berawan di Palembang dengan suhu tiga puluh derajat. '
+    + 'Angin bertiup pelan dari arah tenggara. Malam ini langit tetap berawan '
+    + 'dan suhu turun sedikit menjelang pagi.';
+
+  const done = speech.speak(script);
+  assert.equal(typeof done.then, 'function', 'speak must be awaitable');
+  assert.equal(await done, true);
+  assert.equal(audio.urls.length, chunkText(script).length);
+  assert.equal(speech.speaking, false);
+});
+
+test('a cancelled narration resolves false and releases the music duck', async () => {
+  class SlowAudio {
+    constructor() { this._onended = null; this._onerror = null; this.paused = false; }
+    set onended(fn) { this._onended = fn; }
+    get onended() { return this._onended; }
+    set onerror(fn) { this._onerror = fn; }
+    get onerror() { return this._onerror; }
+    set src(value) { this._src = value; }
+    get src() { return this._src || ''; }
+    load() {}
+    play() { return Promise.resolve(); }
+    pause() { this.paused = true; }
+    removeAttribute() {}
+  }
+
+  const events = [];
+  const speech = new Speech({
+    onStart: () => events.push('start'),
+    onEnd: (failed) => events.push(`end:${failed}`),
+    onError: () => events.push('error'),
+  });
+  speech.setVoice('en-US');
+  const audio = new SlowAudio();
+  speech.audio = audio;
+
+  const done = speech.speak('Right now: partly cloudy, thirty degrees.');
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(speech.speaking, true, 'chunk is still playing');
+
+  speech.cancel();
+  assert.equal(await done, false, 'cancel resolves the promise');
+  assert.deepEqual(events, ['start', 'end:false'], 'music must be un-ducked, no error toast');
+  assert.equal(speech.speaking, false);
+  assert.equal(audio.paused, true);
+});
+
+test('speaking again replaces the previous script without an error toast', async () => {
+  class SlowAudio {
+    constructor() { this._onended = null; this._onerror = null; }
+    set onended(fn) { this._onended = fn; }
+    get onended() { return this._onended; }
+    set onerror(fn) { this._onerror = fn; }
+    get onerror() { return this._onerror; }
+    set src(value) { this._src = value; }
+    get src() { return this._src || ''; }
+    load() {}
+    play() { return Promise.resolve(); }
+    pause() {}
+    removeAttribute() {}
+  }
+  const errors = [];
+  const speech = new Speech({ onError: (error) => errors.push(error) });
+  speech.setVoice('en-GB');
+  speech.audio = new SlowAudio();
+
+  const first = speech.speak('The first page script keeps talking for a while.');
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  const second = speech.speak('The next page.');
+  assert.equal(await first, false, 'the replaced script resolves false');
+  speech.cancel();
+  assert.equal(await second, false);
+  assert.equal(errors.length, 0);
+});
+
+test('the show holds each page until its narration ends', async () => {
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(app, /estimateSpeechMs/, 'the page hold must account for the script length');
+  assert.match(app, /narrationHold\(segment\.dur, script\)/);
+  assert.match(app, /Promise\.race\(\[\s*narration/, 'the loop must await the narration');
+  assert.doesNotMatch(
+    app,
+    /if \(!\(await sleep\(segment\.dur, token\)\)\) return;\n\n\s*speech\.cancel\(\);/,
+    'the old "cancel the voice at the page boundary" behaviour must be gone',
+  );
 });
