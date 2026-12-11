@@ -20,7 +20,8 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
-from .upstream import EasTtsClient, OpenMeteoClient, UpstreamError, ValidationError
+from .tts import TtsService
+from .upstream import OpenMeteoClient, UpstreamError, ValidationError
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 WEB_ROOT = REPO_ROOT / "web"
@@ -47,7 +48,7 @@ class Handler(BaseHTTPRequestHandler):
 
     base_dir: Path = WEB_ROOT
     upstream: OpenMeteoClient
-    tts: EasTtsClient
+    tts: TtsService
     quiet: bool = False
 
     # ------------------------------------------------------------------
@@ -107,11 +108,17 @@ class Handler(BaseHTTPRequestHandler):
                     "app": "intellistar",
                     "version": __version__,
                     "weather": "open-meteo",
+                    "tts": "edge-neural",
                     "demo_fallback": True,
                     "time": int(time.time()),
                 },
                 head_only=head_only,
             )
+            return
+
+        if path == "/api/tts/voices":
+            catalog = self.tts.catalog() if hasattr(self.tts, "catalog") else {"voices": []}
+            self._json(catalog, head_only=head_only)
             return
 
         if path == "/api/forecast":
@@ -378,7 +385,7 @@ def build_server(
     port: int = 8000,
     base_dir: Path | str | None = None,
     upstream: OpenMeteoClient | None = None,
-    tts: EasTtsClient | None = None,
+    tts: TtsService | None = None,
     quiet: bool = False,
 ) -> ThreadingHTTPServer:
     """Create (but do not start) a configured HTTP server."""
@@ -392,7 +399,7 @@ def build_server(
                 timeout=float(os.environ.get("INTELLISTAR_UPSTREAM_TIMEOUT", "6")),
                 geonames=True,
             ),
-            "tts": tts or EasTtsClient(timeout=float(os.environ.get("INTELLISTAR_TTS_TIMEOUT", "60"))),
+            "tts": tts or TtsService(),
             "quiet": quiet,
         },
     )

@@ -347,6 +347,31 @@ kiri, nilai menempel kanan, jadi nilai selalu rata dalam satu kolom berapa pun p
 atau angkanya. Teks tidak boleh `wrap` — tinggi baris 80 px dengan `overflow: hidden`, dan
 label yang terlipat dulu terpotong jadi "LIKE" saja.
 
+### Narasi suara: satu katalog, tiga penyedia
+
+`intellistar/tts.py` memegang katalog suara (`Voice`) dan urutan cadangan;
+`intellistar/edgetts.py` memegang protokol Microsoft Edge (WebSocket RFC 6455
+buatan sendiri di atas `socket`/`ssl`, tanpa dependensi).
+
+```
+voice id ─► provider ─► (gagal) ─► Google pada bahasa yang sama
+id-ID-GadisNeural (edge)  ─► google: id
+james             (eas)   ─► google: en
+id                (google) ─► selesai
+```
+
+- `GET /api/tts/voices` mengirim katalog; peramban menyusun daftar pilihan
+  dengan `<optgroup>` per rumpun bahasa. Host statis (GitHub Pages) menjawab
+  404 dan daftar bawaan empat suara tetap dipakai.
+- `POST /api/tts` menerima `{text, voice}`. Suara cloud (edge/eas) dirender
+  server, di-cache di memori, lalu dikirim sebagai `audio/mpeg`.
+- Token `Sec-MS-GEC` dihitung dari slot waktu 5 menit + `TrustedClientToken`,
+  persis seperti Edge. Kalau Microsoft mengubah resepnya, penyedia itu gagal
+  dan narasi turun ke Google — tidak pernah berhenti total.
+- `tests/test_tts.py` menguji resep token, SSML, penyusunan frame biner, kodek
+  WebSocket, dan **satu handshake nyata** melawan server socket lokal, supaya
+  protokolnya terverifikasi tanpa jaringan luar.
+
 ### Cache aset
 
 `index.html` menambahkan `?v=<versi>` pada setiap CSS/JS lokal, dan server mengirim

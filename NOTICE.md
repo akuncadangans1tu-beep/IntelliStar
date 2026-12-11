@@ -136,7 +136,24 @@ menampilkan tanda air "API KEY REQUIRED".
 
 ## Narasi suara
 
-Narasi suara dirender oleh endpoint TTS publik Google Translate (tanpa kunci
-API, pendekatan yang sama dengan pustaka `gTTS`), lalu diputar sebagai audio di
-peramban. Ini bukan layanan resmi Google dan dapat berubah atau membatasi
-permintaan; aplikasi tetap berjalan tanpa suara bila endpoint menolak.
+Tiga penyedia, semuanya tanpa kunci API dan tanpa biaya:
+
+1. **Suara neural Microsoft Edge** (utama). Suara "Read Aloud" milik Edge —
+   terdengar alami, 300+ suara dalam 75+ bahasa termasuk Indonesia
+   (`id-ID-ArdiNeural`, `id-ID-GadisNeural`), Jawa (`jv-ID`), dan Sunda
+   (`su-ID`). Protokolnya sama dengan pustaka `edge-tts`; di sini
+   diimplementasikan ulang memakai pustaka standar Python tanpa dependensi.
+   Audio dirender oleh server dan dikirim sebagai MP3. **Ini layanan internal
+   Microsoft, bukan API resmi**: tidak ada SLA, tidak ada kuota tertulis, dan
+   Microsoft dapat menutup atau mengubahnya kapan saja. Untuk produk komersial
+   pakailah Azure Speech resmi.
+2. **[VT] James dari EAS Tools** (`wagspuzzle.space`, VoiceText) — tetap
+   tersedia sebagai pilihan; batasnya 50 permintaan berhasil per IP per hari.
+3. **Google Translate** (`translate_tts`) — cadangan terakhir: banyak bahasa,
+   tapi terdengar kaku. Bukan layanan resmi Google dan dapat membatasi
+   permintaan.
+
+Bila penyedia pertama menolak, narasi turun satu tingkat dalam bahasa yang sama,
+lalu tetap berjalan tanpa suara sebagai upaya terakhir. Tidak ada audio yang
+disimpan ke disk; hasil render hanya di-cache di memori server selama beberapa
+jam.

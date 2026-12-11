@@ -13,16 +13,32 @@ from intellistar.webapp import build_server
 
 
 class FakeTts:
-    """Stand-in for EasTtsClient."""
+    """Stand-in for TtsService."""
+
+    _OK = {
+        "james", "paul", "julie", "kate",
+        "id-ID-GadisNeural", "id-ID-ArdiNeural", "en-US-GuyNeural", "id", "en-US",
+    }
 
     def __init__(self) -> None:
         self.calls: list[tuple] = []
+
+    def catalog(self):
+        return {
+            "voices": [
+                {"id": "id-ID-GadisNeural", "label": "Gadis", "locale": "id-ID",
+                 "language": "id", "gender": "female", "provider": "edge", "group": "id"},
+                {"id": "james", "label": "[VT] James", "locale": "en-US",
+                 "language": "en", "gender": "male", "provider": "eas", "group": "en"},
+            ],
+            "providers": {"edge": "neural"},
+        }
 
     def synthesize(self, text, voice="james"):
         self.calls.append((text, voice))
         if not str(text).strip():
             raise ValidationError("text is required")
-        if voice not in {"james", "paul", "julie", "kate"}:
+        if voice not in self._OK:
             raise ValidationError("unsupported voice")
         if str(text) == "offline":
             raise UpstreamError("tts unreachable")
@@ -242,6 +258,23 @@ class ServerTestCase(unittest.TestCase):
         status, _, body = self.post_tts({"text": "offline", "voice": "james"})
         self.assertEqual(status, 502)
         self.assertEqual(json.loads(body)["error"], "tts_unavailable")
+
+    def test_tts_voices_lists_the_catalogue(self):
+        request = urllib.request.Request(self.url("/api/tts/voices"))
+        with urllib.request.urlopen(request, timeout=5) as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.headers.get("Cache-Control"), "no-store")
+            payload = json.loads(response.read())
+        self.assertEqual(len(payload["voices"]), 2)
+        self.assertEqual(payload["voices"][0]["provider"], "edge")
+        self.assertIn("edge", payload["providers"])
+
+    def test_tts_endpoint_accepts_a_neural_voice(self):
+        status, content_type, body = self.post_tts({"text": "Halo.", "voice": "id-ID-GadisNeural"})
+        self.assertEqual(status, 200)
+        self.assertTrue(content_type.startswith("audio/"))
+        self.assertEqual(body, b"RIFF-fake-tts")
+        self.assertEqual(self.tts.calls[-1], ("Halo.", "id-ID-GadisNeural"))
 
     def test_options_allows_post(self):
         request = urllib.request.Request(self.url("/api/tts"), method="OPTIONS")

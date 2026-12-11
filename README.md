@@ -29,7 +29,7 @@ Proyek ini menggabungkan dua sumber inspirasi:
 | Cuaca global | Open-Meteo (tanpa API key) untuk kota, kecamatan, atau koordinat `lat,lon`. Kode pos/alamat dicari lewat Photon bila tersedia di OpenStreetMap. Nama wilayah juga dikenali: 50 negara bagian AS + DC dan 34 provinsi Indonesia (mis. "Arizona" → Arizona, United States; "Jawa Barat" → Indonesia) memakai koordinat ibu kota wilayah. Ada pencarian offline bawaan. |
 | Lokasi saya | Geolokasi browser + reverse geocoding. |
 | Radar global | Ubin radar RainViewer di atas peta **Esri** (tanpa kunci API — CARTO kini mewajibkan kunci), animasi 2 jam, marker lokasi. Ubin asli dibatasi zoom 7 (batas gratis RainViewer) lalu diperbesar Leaflet, jadi tidak muncul kotak "Zoom Level Not Supported". Fallback rapi bila offline. |
-| Narasi suara (TTS) | Suara dari layanan awan, **bukan TTS bawaan perangkat**: Bahasa Indonesia, English (US) — suara **[VT] James dari EAS Tools** (50 permintaan/hari, audio di-cache), dan English (UK). Narasi mengikuti halaman (Now, Hari Ini, Malam Ini, Besok, 7 Hari, Radar, alert), musik dikecilkan otomatis saat narator bicara. |
+| Narasi suara (TTS) | Suara neural **Microsoft Edge** yang dirender server — gratis, tanpa kunci API, **60+ suara dalam 27 bahasa**: Indonesia (Gadis, Ardi), Jawa (Siti, Dimas), Sunda (Tuti, Jajang), English US/UK/AU/IN, Melayu, Filipino, Thai, Vietnam, Hindi, Tamil, Jepang, Korea, Mandarin, Spanyol, Prancis, Jerman, Italia, Portugis, Belanda, Swedia, Denmark, Norwegia, Finlandia, Polandia, Ceko, Turki, Rusia, Ukraina, Arab, Ibrani, Yunani, Rumania, Hungaria. Pilihan **[VT] James dari EAS Tools** (50 permintaan/hari) tetap ada. Bila penyedia tidak terjangkau, narasi otomatis turun ke suara cadangan dalam bahasa yang sama. Narasi mengikuti halaman (Now, Hari Ini, Malam Ini, Besok, 7 Hari, Radar, alert), musik dikecilkan otomatis saat narator bicara. |
 | Mode ringan | Otomatis aktif di perangkat lama (≤ 4 core, RAM kecil, `prefers-reduced-motion`, atau Data Saver) dan bisa dinyalakan manual. Mematikan animasi latar, blur, bayangan besar, angka yang menghitung naik, serta memangkas frame radar. |
 | Ringan saat memuat | Leaflet (140 KB) baru diunduh ketika halaman radar pertama muncul, font siaran memakai `font-display: swap`, dan latar 1080p tidak dirender selama layar setup terbuka. |
 | Mode demo | Bila layanan cuaca tidak terjangkau, data contoh yang realistis dihasilkan secara deterministik agar semua halaman tetap bisa diputar. |
@@ -136,6 +136,7 @@ http://localhost:8000/?place=Bandung
 - **Radar:** [RainViewer](https://www.rainviewer.com/) + peta [CARTO](https://carto.com/) / [OpenStreetMap](https://www.openstreetmap.org/).
 - **Peringatan AS:** [api.weather.gov](https://www.weather.gov/documentation/services-web-api) (CAP resmi, termasuk kode wilayah SAME).
 - **Peringatan sedunia:** [GDACS](https://www.gdacs.org/) — RSS publik tanpa kunci untuk siklon tropis, banjir, kebakaran, gempa, dan gunung berapi.
+- **Narasi suara:** suara neural **Microsoft Edge Read Aloud** (tanpa kunci API; bukan API resmi, lihat [NOTICE.md](NOTICE.md)), **[VT] James dari EAS Tools**, dan **Google Translate TTS** sebagai cadangan.
 - **CAP international:** [Filtered Alert Hub (alert-hub.org)](https://www.alert-hub.org/fah) — feed RSS `cap-alerts.s3.amazonaws.com/unfiltered/rss.xml` yang mengumpulkan CAP dari 150+ negara; setiap dokumen CAP dibaca geometri (polygon/circle) dan tingkat keparahannya.
 
 Alur pengambilan data:
@@ -168,6 +169,8 @@ wilayah CAP. Bila layanan sedang tidak menyediakan peringatan, halaman ini dilew
 ├── server.py                  # entry point: python3 server.py
 ├── intellistar/
 │   ├── upstream.py            # klien Open-Meteo + NWS, cache TTL, validasi
+│   ├── tts.py                 # katalog suara + rantai cadangan Edge → EAS → Google
+│   ├── edgetts.py             # WebSocket RFC 6455 mini + protokol suara neural Edge
 │   └── webapp.py              # server HTTP: static + /api/*
 ├── web/
 │   ├── index.html             # kanvas tayangan + layar pengaturan
@@ -222,6 +225,9 @@ Cakupan uji:
 - Pencarian offline dan fallback berantai.
 - Server: static, MIME, traversal, 404, `/api/health`, validasi, dan kegagalan upstream → 502 dengan penanda demo.
 - Klien upstream: cache, validasi koordinat, normalisasi geocoding, alert AS.
+- Narasi: katalog suara, pemetaan bahasa untuk cadangan, pemotongan teks Google,
+  resep token `Sec-MS-GEC`, SSML, kodek WebSocket (frame, masking, ping), dan satu
+  handshake sungguhan melawan server socket lokal.
 - Struktur markup: LDL, timeline, logo, badge, dan hint wajib berada di dalam kanvas
   `#render-frame` yang diskalakan, dan setiap tautan CSS/JS wajib membawa tag versi build.
 
@@ -233,7 +239,7 @@ Cakupan uji:
 - Peringatan cuaca resmi hanya untuk AS, dan hanya muncul bila dijalankan lewat `server.py` (butuh proxy).
 - Radar memerlukan internet; jika gagal, halaman radar menampilkan panel "radar tidak tersedia" dan tayangan lanjut. Ubin radar asli berhenti di zoom 7 (batas API gratis RainViewer), jadi zoom lebih dalam menampilkan ubin yang diperbesar.
 - Musik adalah sintesis Web Audio sederhana, bukan lagu asli TWC.
-- Narasi suara memakai endpoint TTS publik Google Translate (tanpa kunci API, sama seperti gTTS). Endpoint ini tidak resmi dan bisa membatasi permintaan per IP; bila gagal, muncul pemberitahuan dan tayangan tetap berjalan tanpa suara.
+- Narasi suara memakai tiga layanan publik tanpa kunci API. Yang utama, suara neural Microsoft Edge, adalah layanan internal Microsoft (bukan API resmi) — bisa berubah sewaktu-waktu, jadi narasi punya cadangan berantai: Edge → Google Translate pada bahasa yang sama, dan suara [VT] James → Google English. Bila semuanya gagal, muncul pemberitahuan dan tayangan tetap berjalan tanpa suara.
 - Peta dasar radar memakai ubin Esri (gratis untuk penggunaan non-komersial) karena ubin raster CARTO sejak 2026 menampilkan tanda "API KEY REQUIRED".
 - Kualitas data bergantung pada Open-Meteo (model prakiraan global, resolusi lokal terbatas).
 

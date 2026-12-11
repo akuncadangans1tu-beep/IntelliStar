@@ -7,17 +7,21 @@
  * cloud endpoint and played through an <audio> element, so every device with
  * an internet connection hears the same voice.
  *
- * Two sources are used:
+ * Voices come in two shapes:
  *
- * - Indonesian and English (UK) keep the Google Translate `translate_tts`
- *   endpoint; it only renders ~200 characters per request, so the text is split
- *   into small chunks that are queued and played one after another.
- * - English (US) uses the EAS Tools voice **[VT] James** from the community TTS
- *   service at wagspuzzle.space (see https://eas.tools/tts-docs.html). It
- *   accepts long chunks, so one request covers a whole page. The service allows
- *   50 successful requests per IP per day, therefore every rendered chunk is
- *   cached for the session and the local server can proxy + cache it too. If it
- *   is unreachable the narration quietly falls back to Google.
+ * - **Cloud voices** (`cloud: true`) are rendered by the local server through
+ *   `POST /api/tts`: Microsoft Edge neural voices (the realistic, keyless,
+ *   many-language provider — Indonesian, Javanese, and Sundanese included) and
+ *   the EAS Tools [VT] voices. One request covers a whole page, and the server
+ *   caches what it renders.
+ * - **Google voices** are played straight from `translate_tts`. That endpoint
+ *   only renders ~200 characters per request, so the text is split into small
+ *   chunks. It is also what a static host (no server) can still play, and the
+ *   automatic fallback when a cloud voice is unreachable.
+ *
+ * The voice list itself comes from `GET /api/tts/voices`, so adding a language
+ * never means touching the front end. Without that endpoint (GitHub Pages) the
+ * built-in list below is used.
  */
 
 import { t } from './i18n.js';
@@ -31,12 +35,84 @@ export const TTS_VOICES = [
 ];
 
 export function voiceById(id) {
-  return TTS_VOICES.find((voice) => voice.id === id) || TTS_VOICES[0];
+  return catalog.find((voice) => voice.id === id) || TTS_VOICES[0];
+}
+
+/**
+ * The selectable voices: the built-ins until `GET /api/tts/voices` answers,
+ * then whatever the server offers.
+ */
+let catalog = TTS_VOICES.slice();
+
+/** Every selectable voice, in catalogue order. */
+export function ttsVoiceList() {
+  return catalog.slice();
+}
+
+/**
+ * Turn one entry of `/api/tts/voices` into the shape the player expects.
+ * Pure function, so the mapping is unit-tested.
+ */
+export function fromServerVoice(entry) {
+  const provider = String(entry?.provider || 'edge');
+  const locale = String(entry?.locale || entry?.language || 'en');
+  const base = locale.split('-')[0].toLowerCase();
+  const cloud = provider === 'edge' || provider === 'eas';
+  return {
+    id: String(entry?.id || ''),
+    label: String(entry?.label || entry?.id || ''),
+    provider,
+    group: String(entry?.group || 'other'),
+    locale,
+    lang: String(entry?.language || base),
+    cloud,
+    eas: provider === 'eas',
+    tl: cloud ? null : locale,
+    fallbackTl: base,
+  };
+}
+
+/** Replace the catalogue (off first, then the server's list, no duplicates). */
+export function setVoices(list) {
+  const seen = new Set();
+  const voices = (Array.isArray(list) ? list : [])
+    .filter((voice) => voice && voice.id && voice.id !== 'off')
+    .filter((voice) => (seen.has(voice.id) ? false : seen.add(voice.id)));
+  if (!voices.length) return catalog;
+  catalog = [TTS_VOICES[0], ...voices];
+  return catalog;
+}
+
+/**
+ * Ask the server which voices exist. A static host has no `/api/tts/voices`,
+ * so a failure simply keeps the built-in four.
+ */
+export async function loadVoices(fetcher = typeof fetch === 'function' ? fetch : null) {
+  if (!fetcher) return catalog;
+  try {
+    const url = new URL('api/tts/voices', typeof location !== 'undefined' ? location.href : 'http://localhost/');
+    const response = await fetcher(url.toString(), { headers: { Accept: 'application/json' } });
+    if (!response.ok) return catalog;
+    const payload = await response.json();
+    const voices = Array.isArray(payload?.voices) ? payload.voices.map(fromServerVoice) : [];
+    if (voices.length) setVoices(voices);
+  } catch {
+    /* offline or static: keep what we have */
+  }
+  return catalog;
 }
 
 /* ------------------------------------------------------------------ *
  * EAS Tools TTS — [VT] James (English US)
  * ------------------------------------------------------------------ */
+
+/** Long-text cloud endpoints take a whole page in one request. */
+export const CLOUD_CHUNK_LIMIT = 560;
+
+/** Chunk size for a voice: cloud voices take pages, Google takes sentences. */
+export function chunkLimitFor(voice) {
+  return voice && (voice.cloud || voice.eas) ? CLOUD_CHUNK_LIMIT : 170;
+}
 
 export const EAS_TTS = Object.freeze({
   voice: 'james',
@@ -133,11 +209,12 @@ function audioBlobFrom(blob) {
   return URL.createObjectURL(blob);
 }
 
-async function easViaProxy(text) {
+async function cloudViaProxy(text, voice) {
+  const spoken = voice && voice.eas ? easText(text) : String(text ?? '');
   const response = await fetch(ttsProxyUrl(), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'audio/*, application/json' },
-    body: JSON.stringify({ text: easText(text), voice: EAS_TTS.voice }),
+    body: JSON.stringify({ text: spoken, voice: (voice && voice.id) || EAS_TTS.voice }),
   });
   const type = response.headers?.get?.('Content-Type') || '';
   if (!response.ok || !type.includes('audio')) {
@@ -174,12 +251,13 @@ async function easDirect(text) {
 }
 
 /**
- * Playable object URL for a chunk of English (US) narration.
+ * Playable object URL for one chunk of cloud narration (Edge neural or EAS).
  * @returns {Promise<string>}
  */
-export function easAudioUrl(text) {
-  const key = easText(text);
-  if (!key) return Promise.reject(new Error('empty text'));
+export function cloudAudioUrl(text, voice = voiceById('en-US')) {
+  const spoken = voice && voice.eas ? easText(text) : String(text ?? '').replace(/\s+/g, ' ').trim();
+  if (!spoken) return Promise.reject(new Error('empty text'));
+  const key = `${(voice && voice.id) || 'james'}|${spoken}`;
   const cached = easCache.get(key);
   if (cached) return cached;
 
@@ -188,8 +266,11 @@ export function easAudioUrl(text) {
     // The proxy is tried first when this server provides one: it keeps the
     // audio (and the daily quota) out of the browser and survives a missing
     // CORS header. On a static host the 404 switches it off for the session.
-    if (easProxyState !== 'off') attempts.push(() => easViaProxy(key));
-    attempts.push(() => easDirect(key));
+    if (easProxyState !== 'off') attempts.push(() => cloudViaProxy(spoken, voice));
+    // Only the EAS service can be called straight from the browser; a neural
+    // voice needs this server, so on a static host it falls through to the
+    // Google voice in the same language.
+    if (!voice || voice.eas) attempts.push(() => easDirect(spoken));
 
     let lastError = null;
     for (let index = 0; index < attempts.length; index += 1) {
@@ -215,6 +296,11 @@ export function easAudioUrl(text) {
     easCache.delete(key);
   });
   return pending;
+}
+
+/** Kept for callers that only know the EAS voice. */
+export function easAudioUrl(text) {
+  return cloudAudioUrl(text, voiceById('en-US'));
 }
 
 /**
@@ -366,7 +452,7 @@ export class Speech {
   }
 
   get enabled() {
-    return Boolean(this.voice.tl);
+    return Boolean(this.voice && (this.voice.cloud || this.voice.tl));
   }
 
   /** True while a script is queued or playing. */
@@ -387,7 +473,7 @@ export class Speech {
    */
   speak(text) {
     if (!this.enabled) return Promise.resolve(false);
-    const chunks = chunkText(text, this.voice.eas ? EAS_TTS.chunkLimit : 170);
+    const chunks = chunkText(text, chunkLimitFor(this.voice));
     if (!chunks.length) return Promise.resolve(false);
     this.cancel();
     const token = this.token;
@@ -537,13 +623,13 @@ export class Speech {
    */
   prefetch(text) {
     if (!text) return;
-    const chunks = chunkText(text, this.voice.eas ? EAS_TTS.chunkLimit : 170);
+    const chunks = chunkText(text, chunkLimitFor(this.voice));
     if (!chunks.length) return;
-    if (this.voice.eas) {
+    if (this.voice.cloud) {
       // A POST cannot be warmed through an <audio> element; start the request
       // itself so the audio is ready when its turn comes. Rendered audio is
       // cached, so this also spends the daily quota only once per sentence.
-      chunks.forEach((chunk) => easAudioUrl(chunk).catch(() => {}));
+      chunks.forEach((chunk) => cloudAudioUrl(chunk, this.voice).catch(() => {}));
       return;
     }
     if (typeof Audio !== 'function') return;
@@ -559,14 +645,14 @@ export class Speech {
   }
 
   async playChunk(text, token = this.token) {
-    if (this.voice.eas) {
+    if (this.voice.cloud) {
       try {
-        const url = await easAudioUrl(text);
+        const url = await cloudAudioUrl(text, this.voice);
         // The show may have moved on while the audio was rendering.
         if (token !== this.token) return { latencyMs: null, playedMs: null };
         return await this.playOnce(url, token);
       } catch (error) {
-        console.warn('[IntelliStar] EAS Tools TTS unavailable, using the fallback voice', error);
+        console.warn('[IntelliStar] cloud narration unavailable, using the fallback voice', error);
       }
     }
     const codes = [this.voice.tl, this.voice.fallbackTl].filter(Boolean)
