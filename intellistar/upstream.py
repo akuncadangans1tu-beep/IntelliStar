@@ -601,10 +601,10 @@ class OpenMeteoClient:
         self.cache.set(key, results, ttl=86400)
         return results
 
-    def _get_text(self, url: str) -> str:
+    def _get_text(self, url: str, timeout: float | None = None) -> str:
         request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
         try:
-            with self._opener(request, timeout=self.timeout) as response:
+            with self._opener(request, timeout=timeout or self.timeout) as response:
                 return response.read().decode("utf-8", "replace")
         except urllib.error.HTTPError as exc:
             raise UpstreamError(f"upstream status {exc.code}") from exc
@@ -621,7 +621,7 @@ class OpenMeteoClient:
         text = self.cache.get("gdacs:rss")
         if text is None:
             try:
-                text = self._get_text(GDACS_URL)
+                text = self._get_text(GDACS_URL, timeout=3.5)
             except UpstreamError:
                 return []
             self.cache.set("gdacs:rss", text, ttl=300.0)
