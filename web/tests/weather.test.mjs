@@ -50,6 +50,13 @@ import {
   chunkText,
   easAudioUrl,
   easFormBody,
+  cloudAudioUrl,
+  chunkLimitFor,
+  fromServerVoice,
+  loadVoices,
+  setVoices,
+  ttsVoiceList,
+  CLOUD_CHUNK_LIMIT,
   resetEasProxyProbe,
   easText,
   extractEasDownloadLink,
@@ -1638,11 +1645,128 @@ test('the Generation 1 skin uses the reference artwork it ships with', async () 
 
 test('a stored pre-version-2 flavour cannot keep hiding whole sections', async () => {
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
-  assert.ok(app.includes('const SETTINGS_VERSION = 2'));
-  assert.ok(app.includes('if ((saved.v || 1) < SETTINGS_VERSION) state.flavor = \'auto\''));
+  // The flavour migration is pinned to version 2; later versions migrate other
+  // settings and must not keep resetting the flavour.
+  assert.ok(/const SETTINGS_VERSION = \d+/.test(app));
+  assert.ok(app.includes('if ((saved.v || 1) < 2) state.flavor = \'auto\''));
   assert.ok(app.includes('v: SETTINGS_VERSION,'), { message: 'the version is written back' });
 
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(html.includes('id="flavor-pages"'), 'the setup lists the pages of the flavour');
   assert.ok(app.includes('function updateFlavorPreview'));
+});
+
+test('server voices map onto the player shape', () => {
+  const neural = fromServerVoice({
+    id: 'su-ID-TutiNeural',
+    label: 'Tuti · Sunda',
+    locale: 'su-ID',
+    language: 'id',
+    group: 'id',
+    provider: 'edge',
+  });
+  assert.equal(neural.cloud, true, 'a neural voice needs the server proxy');
+  assert.equal(neural.eas, false);
+  assert.equal(neural.tl, null, 'it is not played through translate_tts');
+  assert.equal(neural.fallbackTl, 'su', 'the fallback stays in the same language');
+  assert.equal(neural.lang, 'id');
+  assert.equal(neural.group, 'id');
+
+  const eas = fromServerVoice({ id: 'james', provider: 'eas', locale: 'en-US', language: 'en' });
+  assert.equal(eas.cloud, true);
+  assert.equal(eas.eas, true, 'EAS can also be called straight from the browser');
+
+  const google = fromServerVoice({ id: 'ja-JP', provider: 'google', locale: 'ja-JP', language: 'ja' });
+  assert.equal(google.cloud, false);
+  assert.equal(google.tl, 'ja-JP');
+  assert.equal(google.fallbackTl, 'ja');
+});
+
+test('the catalogue grows with the server and tolerates a missing endpoint', async () => {
+  const originalFetch = globalThis.fetch;
+
+  // A static host has no /api/tts/voices: the built-in four stay.
+  globalThis.fetch = async () => ({ ok: false, status: 404, json: async () => ({}) });
+  setVoices(TTS_VOICES.slice(1));
+  const before = ttsVoiceList().map((voice) => voice.id);
+  assert.deepEqual(before, ['off', 'id', 'en-US', 'en-GB']);
+
+  try {
+    globalThis.fetch = async (input) => {
+      assert.ok(String(input).includes('api/tts/voices'));
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          voices: [
+            { id: 'id-ID-GadisNeural', label: 'Gadis', locale: 'id-ID', language: 'id', group: 'id', provider: 'edge' },
+            { id: 'en-US-AriaNeural', label: 'Aria', locale: 'en-US', language: 'en', group: 'en', provider: 'edge' },
+          ],
+        }),
+      };
+    };
+    const list = await loadVoices();
+    const ids = list.map((voice) => voice.id);
+    assert.equal(ids[0], 'off', 'off is always first');
+    assert.ok(ids.includes('id-ID-GadisNeural'));
+    assert.equal(voiceById('id-ID-GadisNeural').label, 'Gadis');
+    assert.equal(voiceById('nope').id, 'off', 'an unknown saved voice falls back to off');
+    assert.equal(voiceById('id').provider, undefined, 'the built-ins are replaced, not merged');
+  } finally {
+    globalThis.fetch = originalFetch;
+    setVoices(TTS_VOICES.slice(1));
+  }
+
+  assert.equal(voiceById('id-ID-GadisNeural').id, 'off', 'the catalogue is restored');
+});
+
+test('a cloud voice is enabled and takes a whole page per request', () => {
+  setVoices([
+    fromServerVoice({ id: 'id-ID-GadisNeural', provider: 'edge', locale: 'id-ID', language: 'id' }),
+  ]);
+  try {
+    const neural = voiceById('id-ID-GadisNeural');
+    const speech = new Speech();
+    speech.setVoice('id-ID-GadisNeural');
+    assert.equal(speech.enabled, true, 'a voice without tl still narrates');
+
+    assert.equal(chunkLimitFor(neural), CLOUD_CHUNK_LIMIT);
+    assert.equal(chunkLimitFor(voiceById('off')), 170, 'off keeps the small chunk size');
+    const page = 'Scattered thunderstorms this afternoon with a high near eighty. '.repeat(9);
+    assert.ok(chunkText(page, chunkLimitFor(neural)).length < chunkText(page, 170).length);
+
+    speech.setVoice('off');
+    assert.equal(speech.enabled, false);
+  } finally {
+    setVoices(TTS_VOICES.slice(1));
+  }
+});
+
+test('a neural voice is rendered by the proxy with its own id', async () => {
+  resetEasProxyProbe();
+  setVoices([
+    fromServerVoice({ id: 'id-ID-GadisNeural', provider: 'edge', locale: 'id-ID', language: 'id' }),
+  ]);
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (input, init) => {
+    calls.push({ url: String(input), init });
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: () => 'audio/mpeg' },
+      blob: async () => new Blob([new Uint8Array([73, 68, 51])], { type: 'audio/mpeg' }),
+    };
+  };
+  try {
+    const url = await cloudAudioUrl('Halo Palembang.', voiceById('id-ID-GadisNeural'));
+    assert.ok(url.startsWith('blob:'));
+    assert.equal(calls.length, 1, 'the neural voice needs no browser-side fallback request');
+    const body = JSON.parse(calls[0].init.body);
+    assert.equal(body.voice, 'id-ID-GadisNeural', 'the chosen voice travels to the server');
+    assert.equal(body.text, 'Halo Palembang.');
+  } finally {
+    globalThis.fetch = originalFetch;
+    setVoices(TTS_VOICES.slice(1));
+  }
 });

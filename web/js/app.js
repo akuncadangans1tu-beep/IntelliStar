@@ -30,7 +30,7 @@ import { Radar } from './radar.js';
 import { QUICK_PLACES, haversineKm, nearbyPlaces, searchLocalPlaces, repairStoredPlace } from './places.js';
 import { buildSegments, fitDuration } from './flavors.js';
 import { prefersLiteMode, applyLiteClass } from './perf.js';
-import { Speech, estimateSpeechMs, narrationFor, voiceById } from './tts.js';
+import { Speech, estimateSpeechMs, loadVoices, narrationFor, ttsVoiceList, voiceById } from './tts.js';
 import { Regional } from './regional.js';
 import {
   eventCode,
@@ -119,8 +119,17 @@ let suggestionsData = [];
 
 /* Bumped when a stored choice would now mean something different. Version 1
    builds wrote `flavor: 'compact'` for a show that had no map, regional map,
-   almanac or air-quality page; that choice silently hid whole sections. */
-const SETTINGS_VERSION = 2;
+   almanac or air-quality page; that choice silently hid whole sections.
+   Version 3 moved narration to the neural voices. */
+const SETTINGS_VERSION = 3;
+
+/* The old ids named a provider, not a voice. Anyone who never touched the
+   setting gets the natural neural voice in their language; anyone who did pick
+   a voice keeps it, because the id they chose is stored verbatim. */
+const VOICE_MIGRATION = {
+  id: 'id-ID-GadisNeural',
+  'en-GB': 'en-GB-SoniaNeural',
+};
 
 function loadSettings() {
   try {
@@ -136,7 +145,7 @@ function loadSettings() {
     state.units = saved.units === 'imperial' ? 'imperial' : 'metric';
     state.flavor = ['auto', 'full', 'compact', 'storm'].includes(saved.flavor) ? saved.flavor : 'auto';
     // Settings written before version 2 must not keep hiding the map pages.
-    if ((saved.v || 1) < SETTINGS_VERSION) state.flavor = 'auto';
+    if ((saved.v || 1) < 2) state.flavor = 'auto';
     state.duration = ['auto', '60', '90', '120'].includes(saved.duration) ? saved.duration : 'auto';
     state.ldl = ['both', 'obs', 'crawl', 'off'].includes(saved.ldl) ? saved.ldl : 'both';
     state.visual = VISUALS.includes(saved.visual) ? saved.visual : 'classic';
@@ -145,7 +154,10 @@ function loadSettings() {
     state.greeting = typeof saved.greeting === 'string' ? saved.greeting : '';
     state.crawl = typeof saved.crawl === 'string' ? saved.crawl : '';
     state.lite = typeof saved.lite === 'boolean' ? saved.lite : prefersLiteMode();
-    state.tts = ['off', 'id', 'en-US', 'en-GB'].includes(saved.tts) ? saved.tts : (state.lang === 'en' ? 'en-US' : 'id');
+    state.tts = typeof saved.tts === 'string' && saved.tts
+      ? saved.tts
+      : (state.lang === 'en' ? 'en-US' : 'id');
+    if ((saved.v || 1) < 3) state.tts = VOICE_MIGRATION[state.tts] || state.tts;
     if (saved.place && Number.isFinite(saved.place.lat) && Number.isFinite(saved.place.lon)) {
       // Older builds could store the wrong country for a region name.
       state.place = repairStoredPlace(saved.place);
@@ -235,6 +247,58 @@ function updateSelectedPlaceLabel() {
 /* ================================================================== *
  * Setup screen
  * ================================================================== */
+
+/** Group labels for the narrator list, in the current language. */
+const VOICE_GROUPS = {
+  id: 'tts.groupId',
+  en: 'tts.groupEn',
+  other: 'tts.groupOther',
+};
+
+/**
+ * Build the narrator list from whatever the server offers. Every voice is
+ * grouped by language family so the common ones stay at the top of a long
+ * list; a saved voice that no longer exists falls back to "off" instead of
+ * silently narrating with something else.
+ */
+function populateVoiceSelect() {
+  const select = $('tts-select');
+  if (!select) return;
+  const voices = ttsVoiceList();
+  const known = new Set(voices.map((voice) => voice.id));
+
+  if (state.tts !== 'off' && !known.has(state.tts)) {
+    state.tts = VOICE_MIGRATION[state.tts] || (state.lang === 'en' ? 'en-US' : 'id');
+    if (!known.has(state.tts)) state.tts = 'off';
+    saveSettings();
+  }
+
+  select.textContent = '';
+  voices
+    .filter((voice) => voice.id === 'off')
+    .forEach((voice) => {
+      const option = document.createElement('option');
+      option.value = 'off';
+      option.textContent = t('id', 'tts.off');
+      option.dataset.i18n = 'tts.off';
+      select.appendChild(option);
+    });
+
+  for (const group of ['id', 'en', 'other']) {
+    const items = voices.filter((voice) => voice.id !== 'off' && (voice.group || 'other') === group);
+    if (!items.length) continue;
+    const optgroup = document.createElement('optgroup');
+    optgroup.label = t(state.lang, VOICE_GROUPS[group]);
+    for (const voice of items) {
+      const option = document.createElement('option');
+      option.value = voice.id;
+      option.textContent = voice.label;
+      optgroup.appendChild(option);
+    }
+    select.appendChild(optgroup);
+  }
+  select.value = state.tts;
+}
 
 function syncControls() {
   document.querySelectorAll('#lang-control button').forEach((btn) => {
@@ -528,6 +592,7 @@ function initSetupEvents() {
     state.lang = normalizeLang(button.dataset.value);
     syncControls();
     refreshI18n();
+    populateVoiceSelect();
     saveSettings();
     const query = $('place-input').value;
     if (query && !$('suggestions').hidden) runSearch(query);
@@ -2136,6 +2201,13 @@ function init() {
   applyLiteMode();
   refreshI18n();
   initSetupEvents();
+  // The voice list lives on the server (Edge neural voices come and go), so it
+  // arrives after the first paint. A static host answers 404 and the built-in
+  // four voices stay, exactly as before.
+  loadVoices().then(() => {
+    populateVoiceSelect();
+    speech.setVoice(state.tts);
+  });
 
   window.IntelliStar = {
     applyVisual,

@@ -35,7 +35,7 @@ The project draws on two sources of inspiration:
 | Global weather | Open-Meteo (no API key) for a city, district, or `lat,lon` coordinates. ZIP codes and addresses go through Photon when OpenStreetMap has them. Region names are recognised too: the 50 US states + DC and 34 Indonesian provinces (e.g. "Arizona" → Arizona, United States; "Jawa Barat" → Indonesia) using the regional capital's coordinates. There is a built-in offline search as well. |
 | My location | Browser geolocation plus reverse geocoding. |
 | Global radar | RainViewer radar tiles over an **Esri** basemap (no API key — CARTO now requires one), two hours of animation, a location marker. The native tiles are capped at zoom 7 (RainViewer's free tier) and then upscaled by Leaflet, so the "Zoom Level Not Supported" box never appears. Graceful fallback when offline. |
-| Voice narration (TTS) | Voices from a cloud service, **not** the device's built-in TTS: Bahasa Indonesia, English (US) — the **[VT] James voice from EAS Tools** (50 requests/day, audio cached), and English (UK). Narration follows the page (Now, Today, Tonight, Tomorrow, 7-Day, Radar, alerts) and the music ducks automatically while the narrator speaks. |
+| Voice narration (TTS) | **Microsoft Edge neural voices** rendered by the server — free, no API key, **60+ voices in 27 languages**: Indonesian (Gadis, Ardi), Javanese (Siti, Dimas), Sundanese (Tuti, Jajang), English US/UK/AU/IN, Malay, Filipino, Thai, Vietnamese, Hindi, Tamil, Japanese, Korean, Mandarin, Spanish, French, German, Italian, Portuguese, Dutch, Swedish, Danish, Norwegian, Finnish, Polish, Czech, Turkish, Russian, Ukrainian, Arabic, Hebrew, Greek, Romanian, Hungarian. The **[VT] James voice from EAS Tools** (50 requests/day) is still selectable. When a provider is unreachable, narration drops to the fallback voice in the same language. Narration follows the page (Now, Today, Tonight, Tomorrow, 7-Day, Radar, alerts) and the music ducks automatically while the narrator speaks. |
 | Light mode | Turns on automatically on older devices (≤ 4 cores, small RAM, `prefers-reduced-motion`, or Data Saver) and can be enabled by hand. It disables background animation, blur, large shadows, count-up numbers, and trims radar frames. |
 | Light on load | Leaflet (140 KB) is only fetched when the radar page first appears, the broadcast fonts use `font-display: swap`, and the 1080p background is not rendered while the setup screen is open. |
 | Demo mode | When the weather services are unreachable, realistic sample data is generated deterministically so every page can still play. |
@@ -165,6 +165,9 @@ http://localhost:8000/?place=Bandung
   (official CAP, including SAME area codes).
 - **Global alerts:** [GDACS](https://www.gdacs.org/) — a public keyless RSS feed for tropical
   cyclones, floods, wildfires, earthquakes, and volcanoes.
+- **Voice narration:** **Microsoft Edge Read Aloud** neural voices (keyless; not an
+  official API — see [NOTICE.md](NOTICE.md)), **[VT] James from EAS Tools**, and
+  **Google Translate TTS** as the fallback.
 - **International CAP:** [Filtered Alert Hub (alert-hub.org)](https://www.alert-hub.org/fah) — the
   `cap-alerts.s3.amazonaws.com/unfiltered/rss.xml` RSS feed that collects CAP from 150+ countries;
   each CAP document is read for geometry (polygon/circle) and severity.
@@ -201,6 +204,8 @@ When no service has an active alert, the page is skipped.
 ├── server.py                  # entry point: python3 server.py
 ├── intellistar/
 │   ├── upstream.py            # Open-Meteo + NWS client, TTL cache, validation
+│   ├── tts.py                 # voice catalogue + Edge → EAS → Google fallback chain
+│   ├── edgetts.py             # a small RFC 6455 WebSocket + the Edge neural protocol
 │   └── webapp.py              # HTTP server: static files + /api/*
 ├── web/
 │   ├── index.html             # broadcast canvas + setup screen
@@ -256,6 +261,9 @@ What the tests cover:
 - Server: static files, MIME types, traversal, 404, `/api/health`, validation, and upstream
   failures → 502 with a demo marker.
 - Upstream client: caching, coordinate validation, geocoding normalisation, US alerts.
+- Narration: the voice catalogue, language mapping for fallbacks, Google text splitting, the
+  `Sec-MS-GEC` token recipe, SSML, the WebSocket codec (frames, masking, ping), and one real
+  handshake against a local socket server.
 - Markup structure: the lower third, timeline, logo, badge, and hint must sit inside the scaled
   `#render-frame` canvas, and every stylesheet/script link must carry the build tag.
 
@@ -272,9 +280,11 @@ What the tests cover:
   broadcast continues. Native radar tiles stop at zoom 7 (RainViewer's free API limit), so deeper
   zooms show upscaled tiles.
 - The music is simple Web Audio synthesis, not the real TWC cues.
-- Voice narration uses a public Google Translate TTS endpoint (no API key, same as gTTS). That
-  endpoint is unofficial and may rate-limit per IP; on failure a notice appears and the broadcast
-  continues silently.
+- Voice narration uses three public keyless services. The main one, Microsoft Edge's neural
+  voices, is an internal Microsoft service (not an official API) and can change at any time, so
+  narration has a fallback chain: Edge → Google Translate in the same language, and the [VT] James
+  voice → Google English. If all of them fail, a notice appears and the broadcast continues
+  silently.
 - The radar basemap uses Esri tiles (free for non-commercial use) because CARTO raster tiles have
   shown an "API KEY REQUIRED" watermark since 2026.
 - Data quality depends on Open-Meteo (global forecast models, limited local resolution).
