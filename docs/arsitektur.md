@@ -196,6 +196,15 @@ klien, untuk caching, dan untuk menyembunyikan User-Agent NWS yang diwajibkan.
 
 ### `js/weather.js` — logika murni
 
+Selain view model utama, ada dua produk gaya IntelliStar 1 yang murni dan diuji:
+
+- `buildAlmanac(raw, {lang, units})` — matahari terbit/terbenam (format 24 jam
+  untuk `id`, 12 jam untuk `en`), panjang siang (`formatDaylight`), tertinggi/
+  terendah hari ini, dan pita UV (`uvBand`, skala WHO).
+- `buildAirQuality(payload, {lang})` — AQI (skala US EPA, enam pita warna lewat
+  `AQI_SCALE`/`aqiCategory`), daftar polutan, dan perkiraan polutan utama
+  (konsentrasi dibanding batas atas pita "good").
+
 - `ICONS`: 27 kode WMO → ikon siang/malam yang tersedia di aset.
 - `conditionText` / `conditionShort`: teks lengkap dan versi ringkas untuk kotak
   7 hari.
@@ -254,6 +263,9 @@ Flavor:
   langsung menghasilkan Indonesia. Kode dua huruf hanya berlaku bila diketik
   huruf besar agar kata biasa seperti "in" tidak dibajak.
 - `reversePlace`: BigDataCloud, dengan fallback koordinat.
+- `fetchAirQuality`: Open-Meteo Air Quality (tanpa kunci) untuk `us_aqi`,
+  PM2.5/PM10/O₃/NO₂/SO₂/CO. Gagal → `null`, dan halaman udara otomatis
+  dilewati dari flavor (bukan halaman kosong).
 - `fetchAlerts`: `/api/alerts` (US saja).
 - `fetchRadarFrames`: RainViewer, di-cache 5 menit.
 

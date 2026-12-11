@@ -99,6 +99,25 @@ export function narrationFor(page, vm, lang, extra = {}) {
   if (p === 'tomorrow-page') return vm?.tomorrow?.narrative || '';
   if (p === 'tomorrow-night-page') return vm?.tomorrowNight?.narrative || '';
   if (p === '7day-page') return t(lang, 'tts.outlook', { place });
+  if (p === 'almanac-page') {
+    const almanac = extra.almanac || vm?.almanac || {};
+    return t(lang, 'tts.almanac', {
+      sunrise: almanac.sunrise || '—',
+      sunset: almanac.sunset || '—',
+      daylight: almanac.daylight || '—',
+      high: almanac.high || '—',
+      low: almanac.low || '—',
+    });
+  }
+  if (p === 'air-page') {
+    const air = extra.air;
+    if (!air || air.aqi === null || air.aqi === undefined) return t(lang, 'tts.airUnavailable');
+    return t(lang, 'tts.air', {
+      category: air.category?.label || '',
+      aqi: air.aqi,
+      primary: air.primary ? `${air.primary.label} ${air.primary.value}` : '—',
+    });
+  }
   if (p === 'radar-page') return t(lang, 'tts.radar');
   if (p === 'zoomed-radar-page') return t(lang, 'tts.radarZoom');
   if (p === 'single-alert-page' || p === 'multiple-alerts-page') {

@@ -24,6 +24,8 @@
   <link rel="stylesheet" href="css/background.css">
   <link rel="stylesheet" href="css/crawl.css">
   <link rel="stylesheet" href="css/currentconditions.css">
+  <link rel="stylesheet" href="css/almanac.css">
+  <link rel="stylesheet" href="css/air.css">
   <link rel="stylesheet" href="css/forecast.css">
   <link rel="stylesheet" href="css/greeting.css">
   <link rel="stylesheet" href="css/infobar.css">
@@ -195,6 +197,11 @@
         </div>
         <div class="page-content-container">
           <div id="radar-container" class="radar-container"></div>
+          <div class="radar-legend regular-text" aria-hidden="true">
+            <span data-i18n="radar.light">ringan</span>
+            <span class="radar-legend-bar"></span>
+            <span data-i18n="radar.heavy">lebat</span>
+          </div>
           <div id="radar-fallback" class="radar-fallback regular-text" hidden>
             <div class="radar-fallback-inner">
               <div class="radar-crosshair"></div>
@@ -211,6 +218,58 @@
         </div>
         <div class="page-content-container">
           <div id="zoomed-radar-container" class="radar-container"></div>
+        </div>
+      </div>
+
+      <!-- Almanac Page (IntelliStar 1 style) -->
+      <div id="almanac-page" class="page-container regular-page-container">
+        <div class="page-title-bar regular-text" data-i18n="page.almanac">Almanak</div>
+        <div class="page-content-container almanac-content">
+          <div class="almanac-sun">
+            <div class="almanac-row">
+              <span class="almanac-label regular-text" data-i18n="almanac.sunrise">Matahari terbit</span>
+              <span id="almanac-sunrise" class="almanac-value strong-text">--</span>
+            </div>
+            <div class="almanac-row">
+              <span class="almanac-label regular-text" data-i18n="almanac.sunset">Matahari terbenam</span>
+              <span id="almanac-sunset" class="almanac-value strong-text">--</span>
+            </div>
+            <div class="almanac-row">
+              <span class="almanac-label regular-text" data-i18n="almanac.daylight">Panjang siang</span>
+              <span id="almanac-daylight" class="almanac-value regular-text">--</span>
+            </div>
+          </div>
+          <div class="almanac-temps">
+            <div class="almanac-row">
+              <span class="almanac-label regular-text" data-i18n="almanac.high">Tertinggi hari ini</span>
+              <span id="almanac-high" class="almanac-value strong-text">--</span>
+            </div>
+            <div class="almanac-row">
+              <span class="almanac-label regular-text" data-i18n="almanac.low">Terendah hari ini</span>
+              <span id="almanac-low" class="almanac-value strong-text">--</span>
+            </div>
+            <div class="almanac-row">
+              <span class="almanac-label regular-text" data-i18n="almanac.uv">Indeks UV</span>
+              <span id="almanac-uv" class="almanac-value regular-text">--</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Air Quality Page (IntelliStar 1 style) -->
+      <div id="air-page" class="page-container regular-page-container">
+        <div class="page-title-bar regular-text" data-i18n="page.air">Kualitas Udara</div>
+        <div class="page-content-container air-content">
+          <div class="air-gauge">
+            <div id="air-aqi" class="air-aqi-value strong-text">--</div>
+            <div id="air-category" class="air-category regular-text">--</div>
+            <div class="air-scale"><span id="air-scale-dot" class="air-scale-dot"></span></div>
+            <div id="air-primary" class="air-primary regular-text"></div>
+          </div>
+          <div class="air-details">
+            <ul id="air-pollutants" class="air-list regular-text"></ul>
+            <div class="air-source regular-text" data-i18n="air.source">Sumber: Open-Meteo · skala AQI (US EPA)</div>
+          </div>
         </div>
       </div>
 

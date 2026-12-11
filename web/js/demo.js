@@ -258,6 +258,7 @@ export function generateDemoForecast(place, options = {}) {
     precipitation_probability_max: [],
     precipitation_sum: [],
     uv_index_max: [],
+    daylight_duration: [],
     sunrise: [],
     sunset: [],
     wind_speed_10m_max: [],
@@ -285,6 +286,7 @@ export function generateDemoForecast(place, options = {}) {
     daily.precipitation_probability_max.push(days[d]?.pop ?? Math.max(...pops));
     daily.precipitation_sum.push(round1(precipSum));
     daily.uv_index_max.push(round1(days[d]?.uv ?? 5));
+    daily.daylight_duration.push(Math.round((climate.sunset - climate.sunrise) * 3600));
     daily.sunrise.push(iso(sunrise));
     daily.sunset.push(iso(sunset));
     daily.wind_speed_10m_max.push(round1(windMax));

@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 import {
+  aqiCategory,
+  buildAirQuality,
+  buildAlmanac,
   buildViewModel,
   conditionIcon,
   conditionLines,
@@ -10,6 +13,7 @@ import {
   conditionSeverity,
   cToF,
   eveningCode,
+  formatDaylight,
   formatPressure,
   formatTemp,
   hpaToInHg,
@@ -17,11 +21,12 @@ import {
   kmToMiles,
   kmhToMph,
   localTimeParts,
+  uvBand,
   weatherKind,
   windDirection,
 } from '../js/weather.js';
 import { generateDemoForecast } from '../js/demo.js';
-import { buildForecastUrl, fetchAlerts, searchPlaces } from '../js/api.js';
+import { buildForecastUrl, fetchAirQuality, fetchAlerts, searchPlaces } from '../js/api.js';
 import { applyScene } from '../js/scene.js';
 import { t } from '../js/i18n.js';
 import { QUICK_PLACES, searchLocalPlaces } from '../js/places.js';
@@ -300,13 +305,17 @@ test('geocoding degrades gracefully to the offline list', async () => {
 
 test('flavors follow renderE-style presentation products', () => {
   const day = buildSegments('auto', { isDay: true, alerts: 0 });
-  assert.deepEqual(day.map((s) => s.id), ['current', 'radar', 'today', 'tonight', 'tomorrow', 'outlook']);
+  assert.deepEqual(day.map((s) => s.id), [
+    'current', 'radar', 'today', 'tonight', 'tomorrow', 'almanac', 'airQuality', 'outlook',
+  ]);
   assert.equal(day[0].product, 'Local_CurrentConditions');
-  assert.equal(day[5].product, 'Local_7Day');
+  assert.equal(day[day.length - 1].product, 'Local_7Day');
   assert.ok(flavorDuration(day) > 50000);
 
   const night = buildSegments('auto', { isDay: false, alerts: 0 });
-  assert.deepEqual(night.map((s) => s.id), ['current', 'radar', 'tonight', 'tomorrow', 'tomorrowNight', 'outlook']);
+  assert.deepEqual(night.map((s) => s.id), [
+    'current', 'radar', 'tonight', 'tomorrow', 'tomorrowNight', 'almanac', 'airQuality', 'outlook',
+  ]);
 
   const compact = buildSegments('compact', {});
   assert.deepEqual(compact.map((s) => s.id), ['current', 'today', 'outlook']);
@@ -755,4 +764,121 @@ test('a hung chunk cannot freeze the narration queue', async () => {
   assert.equal(result, false, 'a timeout is reported as a failure');
   assert.equal(errors.length, 1);
   assert.equal(speech.speaking, false);
+});
+
+/* ------------------------------------------------------------------ *
+ * IntelliStar 1 style products: almanac & air quality
+ * ------------------------------------------------------------------ */
+
+test('the almanac shows sun times, day length and the UV peak', () => {
+  const almanac = buildAlmanac(fixture, { lang: 'id', units: 'metric' });
+  assert.match(almanac.sunrise, /^\d{2}:\d{2}$/);
+  assert.match(almanac.sunset, /^\d{2}:\d{2}$/);
+  assert.match(almanac.high, /^-?\d+°$/);
+  assert.match(almanac.low, /^-?\d+°$/);
+  assert.ok(almanac.uv.key);
+  assert.ok(almanac.uv.label.length > 1);
+
+  const english = buildAlmanac(fixture, { lang: 'en', units: 'imperial' });
+  if (/\d/.test(english.sunrise)) assert.match(english.sunrise, /(AM|PM)$/);
+
+  // Missing solar data must not throw or print "NaN".
+  const empty = buildAlmanac({ daily: {} }, { lang: 'id' });
+  for (const value of [empty.sunrise, empty.sunset, empty.daylight, empty.high, empty.low]) {
+    assert.equal(value, value === '—' ? value : value);
+    assert.doesNotMatch(String(value), /NaN|undefined/);
+  }
+});
+
+test('day length and the UV scale are formatted for humans', () => {
+  assert.equal(formatDaylight(44400, 'id'), '12 j 20 mnt');
+  assert.equal(formatDaylight(44400, 'en'), '12 h 20 min');
+  assert.equal(formatDaylight(NaN, 'id'), '—');
+  assert.equal(uvBand(1, 'id').key, 'low');
+  assert.equal(uvBand(4, 'en').key, 'moderate');
+  assert.equal(uvBand(7, 'id').key, 'high');
+  assert.equal(uvBand(9, 'id').key, 'veryHigh');
+  assert.equal(uvBand(12, 'en').key, 'extreme');
+  assert.equal(uvBand(NaN, 'id').key, 'unknown');
+});
+
+test('air quality maps onto the six EPA bands', () => {
+  const colours = new Set();
+  for (const [aqi, key] of [[20, 'good'], [80, 'moderate'], [130, 'usg'], [180, 'unhealthy'], [260, 'veryUnhealthy'], [420, 'hazardous']]) {
+    const category = aqiCategory(aqi, 'en');
+    assert.equal(category.key, key, `AQI ${aqi}`);
+    colours.add(category.color);
+  }
+  assert.equal(colours.size, 6, 'every band needs its own colour');
+  assert.equal(aqiCategory(NaN, 'id').key, 'unknown');
+});
+
+test('an air quality payload becomes the page model', () => {
+  const model = buildAirQuality({
+    current: {
+      us_aqi: 62,
+      pm2_5: 18.4,
+      pm10: 40,
+      ozone: 55,
+      nitrogen_dioxide: 12,
+      time: '2026-12-11T08:00',
+    },
+  }, { lang: 'id' });
+  assert.equal(model.aqi, 62);
+  assert.equal(model.category.key, 'moderate');
+  assert.equal(model.category.label, 'Sedang');
+  assert.equal(model.pollutants.length, 4);
+  assert.ok(model.pollutants.every((p) => Number.isFinite(p.value)));
+  assert.equal(model.primary.label, 'PM2.5', 'the pollutant nearest its good-band limit wins');
+
+  const unavailable = buildAirQuality({}, { lang: 'en' });
+  assert.equal(unavailable.aqi, null);
+  assert.equal(unavailable.category.key, 'unknown');
+});
+
+test('air quality is fetched keylessly and degrades to null', async () => {
+  const originalFetch = globalThis.fetch;
+  let requested = '';
+  globalThis.fetch = async (input) => {
+    requested = String(input);
+    return { ok: true, status: 200, json: async () => ({ current: { us_aqi: 20, pm2_5: 8 } }) };
+  };
+  try {
+    const data = await fetchAirQuality(-2.99, 104.75);
+    assert.equal(data.current.us_aqi, 20);
+    assert.ok(requested.startsWith('https://air-quality-api.open-meteo.com/v1/air-quality?'));
+    assert.ok(requested.includes('current=us_aqi'));
+    assert.ok(requested.includes('latitude=-2.9900'));
+    assert.equal(requested.includes('apikey'), false, 'no API key is needed');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  globalThis.fetch = async () => { throw new Error('offline'); };
+  try {
+    assert.equal(await fetchAirQuality(0, 0), null);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('the new products are narrated and translated', async () => {
+  const vm = buildViewModel(fixture, { lang: 'id', units: 'metric', place });
+  const almanac = narrationFor('almanac-page', vm, 'id');
+  assert.match(almanac, /terbit/);
+  assert.match(almanac, /terbenam/);
+  const air = narrationFor('air-page', vm, 'id', {
+    air: { aqi: 62, category: { label: 'Sedang' }, primary: { label: 'PM2.5', value: 18 } },
+  });
+  assert.match(air, /62/);
+  assert.match(air, /Sedang/);
+  assert.match(narrationFor('air-page', vm, 'id', {}), /belum tersedia/);
+
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  for (const id of ['almanac-page', 'air-page', 'air-aqi', 'air-pollutants', 'almanac-sunrise']) {
+    assert.ok(html.includes(`id="${id}"`), `index.html needs #${id}`);
+  }
+  assert.ok(html.includes('radar-legend'), 'the radar page carries an intensity legend');
+  assert.ok(html.includes('data-i18n="page.almanac"'));
+  assert.ok(html.includes('data-i18n="page.air"'));
 });

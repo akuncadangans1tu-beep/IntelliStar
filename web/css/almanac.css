@@ -1,0 +1,46 @@
+/* Almanac page (IntelliStar 1 style): sun times on the left, temperatures on
+   the right, both resting on the shared shaded panel. */
+
+.almanac-content {
+  display: flex;
+  gap: 40px;
+  padding: 30px 40px 0;
+  box-sizing: border-box;
+  height: 525px;
+}
+
+.almanac-sun,
+.almanac-temps {
+  flex: 1 1 0;
+  background-color: rgba(0, 0, 0, 0.25);
+  padding: 26px 32px;
+  box-sizing: border-box;
+}
+
+.almanac-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 12px 0;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.16);
+}
+
+.almanac-row:last-child {
+  border-bottom: 0;
+}
+
+.almanac-label {
+  font-size: 38px;
+  opacity: 0.85;
+}
+
+.almanac-value {
+  font-size: 56px;
+  white-space: nowrap;
+}
+
+.almanac-label,
+.almanac-value {
+  line-height: 1.15;
+}

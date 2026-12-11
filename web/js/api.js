@@ -14,6 +14,7 @@ const GEOCODE_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 const REVERSE_URL = 'https://api.bigdatacloud.net/data/reverse-geocode-client';
 const PHOTON_URL = 'https://photon.komoot.io/api/';
 const RADAR_URL = 'https://api.rainviewer.com/public/weather-maps.json';
+const AIR_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality';
 
 const FORECAST_FIELDS = {
   current: [
@@ -327,6 +328,27 @@ export async function searchPlaces(query, lang = 'id') {
   }
 
   return rankPlaces(mergePlaces(direct, local), text).slice(0, 8);
+}
+
+/**
+ * Current air quality (Open-Meteo, keyless). Returns null when the service is
+ * unreachable so the air page can say "unavailable" instead of breaking the
+ * show.
+ */
+export async function fetchAirQuality(lat, lon) {
+  const params = new URLSearchParams({
+    latitude: Number(lat).toFixed(4),
+    longitude: Number(lon).toFixed(4),
+    current: 'us_aqi,european_aqi,pm2_5,pm10,ozone,nitrogen_dioxide,sulphur_dioxide,carbon_monoxide',
+    timezone: 'auto',
+  });
+  try {
+    const data = await fetchJson(`${AIR_URL}?${params.toString()}`, DIRECT_TIMEOUT);
+    return data && data.current ? data : null;
+  } catch (error) {
+    console.warn('[IntelliStar] air quality unavailable', error);
+    return null;
+  }
 }
 
 export async function reversePlace(lat, lon, lang = 'id') {

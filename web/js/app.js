@@ -8,8 +8,18 @@
  */
 
 import { t, applyTranslations, normalizeLang } from './i18n.js';
-import { buildViewModel, localTimeParts } from './weather.js';
-import { searchPlaces, reversePlace, fetchForecastRaw, fetchAlerts } from './api.js';
+import {
+  buildAirQuality,
+  buildViewModel,
+  localTimeParts,
+} from './weather.js';
+import {
+  fetchAirQuality,
+  fetchAlerts,
+  fetchForecastRaw,
+  reversePlace,
+  searchPlaces,
+} from './api.js';
 import { generateDemoForecast } from './demo.js';
 import { applyScene } from './scene.js';
 import { Music } from './music.js';
@@ -38,6 +48,7 @@ const state = {
   place: { ...QUICK_PLACES[0] },
   vm: null,
   alerts: [],
+  air: null,
   demo: false,
   starting: false,
   segments: [],
@@ -602,7 +613,12 @@ async function loadWeatherData() {
   state.raw = raw;
   state.vmAlt = {};
   state.vm = buildViewModel(raw, { lang: state.lang, units: state.units, place });
-  state.alerts = await fetchAlerts(place.lat, place.lon);
+  const [alerts, airPayload] = await Promise.all([
+    fetchAlerts(place.lat, place.lon),
+    fetchAirQuality(place.lat, place.lon),
+  ]);
+  state.alerts = alerts;
+  state.air = airPayload ? buildAirQuality(airPayload, { lang: state.lang }) : null;
   if (demo) {
     setStatus(t(state.lang, 'setup.demo'));
   } else {
@@ -638,6 +654,8 @@ function applyViewModel() {
   renderCurrent(vm);
   renderForecastPages(vm);
   renderOutlook(vm);
+  renderAlmanac(vm);
+  renderAir();
   renderAlerts();
   updateClock();
   document.title = `${vm.place.name} · IntelliStar`;
@@ -716,6 +734,58 @@ function renderOutlook(vm) {
     const weekend = !Number.isNaN(date.getTime()) && (date.getDay() === 0 || date.getDay() === 6);
     container.style.backgroundColor = weekend ? 'transparent' : '';
   });
+}
+
+function renderAlmanac(vm) {
+  const almanac = vm.almanac || {};
+  $('almanac-sunrise').textContent = almanac.sunrise || '—';
+  $('almanac-sunset').textContent = almanac.sunset || '—';
+  $('almanac-daylight').textContent = almanac.daylight || '—';
+  $('almanac-high').textContent = almanac.high || '—';
+  $('almanac-low').textContent = almanac.low || '—';
+  const uv = almanac.uv || {};
+  $('almanac-uv').textContent = Number.isFinite(uv.value)
+    ? `${uv.value} · ${uv.label}`
+    : (uv.label || '—');
+}
+
+function renderAir() {
+  const air = state.air;
+  const list = $('air-pollutants');
+  list.innerHTML = '';
+
+  if (!air || air.aqi === null) {
+    $('air-aqi').textContent = '--';
+    $('air-category').textContent = t(state.lang, 'air.unavailable');
+    $('air-category').style.color = '';
+    $('air-primary').textContent = '';
+    $('air-scale-dot').style.left = '0%';
+    return;
+  }
+
+  $('air-aqi').textContent = String(air.aqi);
+  $('air-aqi').style.color = air.category.color;
+  $('air-category').textContent = air.category.label;
+  $('air-category').style.color = air.category.color;
+
+  // Marker position across the six EPA bands (0-300+).
+  const ratio = Math.min(1, Math.max(0, air.aqi / 300));
+  $('air-scale-dot').style.left = `${(ratio * 100).toFixed(1)}%`;
+
+  $('air-primary').textContent = air.primary
+    ? `${t(state.lang, 'air.primary')}: ${air.primary.label} ${air.primary.value} ${t(state.lang, 'unit.ugm3')}`
+    : '';
+
+  for (const pollutant of air.pollutants) {
+    const item = document.createElement('li');
+    const name = document.createElement('span');
+    name.textContent = pollutant.label;
+    const value = document.createElement('span');
+    value.className = 'air-pollutant-value';
+    value.textContent = `${pollutant.value} ${t(state.lang, 'unit.ugm3')}`;
+    item.append(name, value);
+    list.appendChild(item);
+  }
 }
 
 function alertText(alert, { compact = false } = {}) {
@@ -1229,7 +1299,11 @@ function scriptFor(page) {
   if (!speech.enabled) return '';
   const view = voiceViewModel();
   if (!view) return '';
-  return narrationFor(page, view.vm, view.lang, { alerts: state.alerts }) || '';
+  return narrationFor(page, view.vm, view.lang, {
+    alerts: state.alerts,
+    almanac: view.vm.almanac,
+    air: state.air,
+  }) || '';
 }
 
 /** Speak a page script; returns the completion promise (or null). */
@@ -1256,7 +1330,10 @@ async function runShow() {
   if (!vm) return;
   document.body.classList.remove('setup-open');
 
-  const segments = buildSegments(state.flavor, { alerts: state.alerts.length, isDay: vm.isDay });
+  let segments = buildSegments(state.flavor, { alerts: state.alerts.length, isDay: vm.isDay });
+  // No air-quality service tonight? Drop that page instead of showing an empty
+  // one; the timeline is built from the same list, so the two stay in sync.
+  if (!state.air) segments = segments.filter((segment) => segment.id !== 'airQuality');
   state.segments = segments;
   buildTimeline(segments);
   // From here on the stage is live: a hidden tab pauses and resumes it, even
