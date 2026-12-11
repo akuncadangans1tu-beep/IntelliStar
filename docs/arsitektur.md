@@ -39,6 +39,31 @@ Tayangan digambar pada kanvas tetap 1920×1080 yang diskalakan dengan
   di halaman.
 - **Font siaran memakai `font-display: swap`** sehingga teks tidak pernah
   hilang menunggu Akko Pro selesai diunduh.
+- **Transisi halaman, timeline, dan progress bar memakai `transform`**, bukan
+  `left`/`top`/`width`. Animasi properti layout memaksa perhitungan ulang tata
+  letak seluruh panel 1235×590 pada setiap frame — penyebab utama tersendat di
+  perangkat lama. `#progressbar` sekarang `scaleX()`, bukan perubahan `width`.
+
+## 1c. Narasi suara (TTS)
+
+`web/js/tts.js` memisahkan tiga hal:
+
+1. **Pemecahan teks** (`chunkText`) — endpoint hanya merender ~200 karakter per
+   permintaan, jadi teks dipecah per kalimat, lalu per klausa, lalu per kata.
+   Fungsi ini murni dan diuji unit.
+2. **Skrip per halaman** (`narrationFor`) — memilih kalimat yang tepat untuk
+   Now / Hari Ini / Malam Ini / Besok / 7 Hari / Radar / alert. Bila bahasa
+   suara berbeda dari bahasa antarmuka, `app.js` membangun view model kedua
+   lewat `buildViewModel(raw, { lang })` supaya teks yang diucapkan tetap benar.
+3. **Antrean pemutaran** (`Speech`) — membuat `<audio>` dari endpoint TTS publik
+   Google Translate (`tl=id`, `en-US`, `en-GB`), memutar potongan berurutan, dan
+   membatalkannya saat halaman berganti. Tidak memakai `speechSynthesis`
+   sehingga suara tidak bergantung pada TTS perangkat. Musik dikecilkan
+   (`Music.duck`) selama narasi berbicara.
+
+Endpoint ini tidak resmi; bila gagal, aplikasi memberi tahu dan lanjut tanpa
+suara. Dokumen HTML memuat `<meta name="referrer" content="no-referrer">`
+karena endpoint menolak permintaan yang mengirim referer.
 
 ## 1b. Batas radar
 
@@ -46,6 +71,10 @@ RainViewer (API gratis) hanya menyediakan ubin radar sampai **zoom 7**; di atas
 itu servernya mengembalikan ubin placeholder "Zoom Level Not Supported". Karena
 itu `RADAR_NATIVE_MAX_ZOOM = 7` dan Leaflet diatur `maxNativeZoom: 7` sehingga
 zoom lebih dalam memakai ubin yang diperbesar, bukan ubin rusak.
+
+Peta dasarnya memakai **Esri World Dark Gray Canvas** yang bebas kunci. Ubin
+raster CARTO sejak 2026 mewajibkan kunci API dan menampilkan tanda air
+"API KEY REQUIRED"; karena itu `basemaps.cartocdn.com` tidak dipakai lagi.
 
 ## 2. Alur data
 

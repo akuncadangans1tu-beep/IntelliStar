@@ -20,8 +20,13 @@ import { radarQuality } from './perf.js';
 export const RADAR_NATIVE_MAX_ZOOM = 7;
 
 const LEAFLET_URL = 'vendor/leaflet/leaflet.js';
-const BASE_TILE = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-const BASE_ATTRIB = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a> · Radar <a href="https://www.rainviewer.com/">RainViewer</a>';
+/**
+ * CARTO's raster basemaps started returning "API KEY REQUIRED" watermark tiles
+ * in 2026, and OSM's tile servers now block many browser requests, so the
+ * basemap uses Esri's public (key-less) dark canvas instead.
+ */
+const BASE_TILE = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}';
+const BASE_ATTRIB = 'Tiles &copy; <a href="https://www.esri.com/">Esri</a> — Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Radar <a href="https://www.rainviewer.com/">RainViewer</a>';
 
 const maps = {
   main: null,
@@ -115,10 +120,11 @@ function createMap(kind) {
   }).setView([location.lat, location.lon], viewZoom(kind));
 
   window.L.tileLayer(BASE_TILE, {
-    subdomains: 'abcd',
+    maxNativeZoom: 16,
     maxZoom: 19,
     updateWhenIdle: true,
     keepBuffer: 1,
+    detectRetina: false,
     attribution: BASE_ATTRIB,
   }).addTo(map);
 

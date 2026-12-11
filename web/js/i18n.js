@@ -24,6 +24,22 @@ const STRINGS = {
     'setup.flavor': 'Durasi tayangan',
     'setup.audio': 'Audio',
     'setup.music': 'Musik latar',
+    'setup.tts': 'Narasi suara',
+    'tts.off': 'Mati',
+    'tts.id': 'Indonesia',
+    'tts.enUS': 'English (US)',
+    'tts.enGB': 'English (UK)',
+    'tts.greeting': 'Ini cuaca Anda di {place}.',
+    'tts.current':
+      'Saat ini {condition}, suhu {temp} derajat, terasa seperti {feels} derajat. Kelembapan {humidity} persen. Angin {wind}.',
+    'tts.outlook': 'Berikut pandangan tujuh hari ke depan untuk {place}.',
+    'tts.radar': 'Radar curah hujan dua jam terakhir.',
+    'tts.radarZoom': 'Perbesaran radar di sekitar lokasi Anda.',
+    'tts.alert': 'Peringatan cuaca: {event}. {headline}',
+    'perf.autoLite':
+      'Mode ringan diaktifkan otomatis karena perangkat ini tersendat. Bisa dimatikan di Opsi lanjutan.',
+    'tts.unavailable':
+      'Narasi suara tidak tersedia saat ini. Layanan suara tidak merespons.',
     'setup.advanced': 'Opsi lanjutan',
     'setup.greeting': 'Teks sapaan',
     'setup.crawl': 'Teks berjalan (crawl)',
@@ -38,6 +54,11 @@ const STRINGS = {
     'setup.geoDenied': 'Izin lokasi ditolak. Silakan cari kota secara manual.',
     'setup.geoUnsupported': 'Perangkat ini tidak mendukung geolokasi.',
     'setup.geoError': 'Lokasi tidak dapat ditentukan. Coba lagi.',
+    'setup.geoIframe':
+      'Pratinjau ini berjalan di dalam iframe, jadi peramban memblokir lokasi. Buka di tab baru untuk mengizinkannya, atau cari kota secara manual.',
+    'setup.geoBlocked':
+      'Peramban masih memblokir lokasi untuk situs ini. Izinkan akses lokasi di pengaturan situs, lalu coba lagi.',
+    'setup.openNewTab': 'Buka di tab baru',
     'setup.selected': 'Lokasi dipilih',
     'setup.ready': 'SIAP',
     'setup.searchHint':
@@ -245,6 +266,21 @@ const STRINGS = {
     'setup.flavor': 'Presentation',
     'setup.audio': 'Audio',
     'setup.music': 'Background music',
+    'setup.tts': 'Voice narration',
+    'tts.off': 'Off',
+    'tts.id': 'Indonesian',
+    'tts.enUS': 'English (US)',
+    'tts.enGB': 'English (UK)',
+    'tts.greeting': 'Here is your weather for {place}.',
+    'tts.current':
+      'Right now: {condition}, {temp} degrees, feels like {feels}. Humidity {humidity} percent. Wind {wind}.',
+    'tts.outlook': 'Here is the seven day outlook for {place}.',
+    'tts.radar': 'Radar for the past two hours.',
+    'tts.radarZoom': 'A closer look at the radar around your location.',
+    'tts.alert': 'Weather alert: {event}. {headline}',
+    'perf.autoLite':
+      'Lite mode turned itself on because this device was dropping frames. You can switch it off in Advanced options.',
+    'tts.unavailable': 'Voice narration is unavailable right now. The voice service did not respond.',
     'setup.advanced': 'Advanced options',
     'setup.greeting': 'Greeting text',
     'setup.crawl': 'Crawl text',
@@ -259,6 +295,11 @@ const STRINGS = {
     'setup.geoDenied': 'Location permission denied. Search for a city instead.',
     'setup.geoUnsupported': 'This device does not support geolocation.',
     'setup.geoError': 'Could not determine your location. Please try again.',
+    'setup.geoIframe':
+      'This preview runs inside an iframe, so the browser blocks location access. Open it in a new tab to allow it, or search for a city instead.',
+    'setup.geoBlocked':
+      'The browser is still blocking location for this site. Allow location access in the site settings, then try again.',
+    'setup.openNewTab': 'Open in a new tab',
     'setup.selected': 'Selected location',
     'setup.ready': 'READY',
     'setup.searchHint':

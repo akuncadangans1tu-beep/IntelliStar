@@ -59,3 +59,10 @@ html.lite .radar-pin::before {
 html.lite #crawl-text.animate {
   will-change: auto;
 }
+
+/* Blurred text shadows on 40–60 px type are re-rasterised on every repaint. */
+html.lite .regular-text,
+html.lite .strong-text,
+html.lite .timeline-item {
+  text-shadow: none !important;
+}

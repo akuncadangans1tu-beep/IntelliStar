@@ -28,6 +28,7 @@ import { QUICK_PLACES, searchLocalPlaces } from '../js/places.js';
 import { buildSegments, flavorDuration, SEGMENTS } from '../js/flavors.js';
 import { RADAR_NATIVE_MAX_ZOOM } from '../js/radar.js';
 import { applyLiteClass, prefersLiteMode, radarQuality } from '../js/perf.js';
+import { TTS_VOICES, chunkText, narrationFor, Speech, voiceById } from '../js/tts.js';
 
 const fixture = JSON.parse(
   await readFile(new URL('./fixtures/palembang-openmeteo.json', import.meta.url), 'utf8'),
@@ -380,4 +381,125 @@ test('applyLiteClass toggles the lite hook on <html>', () => {
   assert.ok(classes.has('lite'));
   applyLiteClass(doc, false);
   assert.equal(classes.has('lite'), false);
+});
+
+/* ------------------------------------------------------------------ *
+ * Voice narration
+ * ------------------------------------------------------------------ */
+
+test('narration offers Indonesian, US English and British English', () => {
+  const ids = TTS_VOICES.map((voice) => voice.id);
+  assert.deepEqual(ids, ['off', 'id', 'en-US', 'en-GB']);
+  assert.equal(voiceById('en-GB').tl, 'en-GB');
+  assert.equal(voiceById('nope').id, 'off');
+  assert.equal(voiceById('off').lang, null);
+  assert.equal(voiceById('id').lang, 'id');
+  assert.equal(voiceById('en-US').lang, 'en');
+});
+
+test('narration is chunked below the endpoint limit and keeps every word', () => {
+  const text = 'Hari ini cerah dengan suhu tiga puluh derajat. '
+    + 'Malam ini diperkirakan hujan ringan di beberapa wilayah, terutama setelah pukul delapan malam, '
+    + 'dan angin bertiup dari arah tenggara dengan kecepatan sedang. Besok pagi langit berawan.';
+  const chunks = chunkText(text, 120);
+  assert.ok(chunks.length > 1);
+  for (const chunk of chunks) assert.ok(chunk.length <= 120, `too long: ${chunk.length}`);
+  const joined = chunks.join(' ').replace(/\s+/g, ' ').trim();
+  assert.equal(joined, text.replace(/\s+/g, ' ').trim());
+  assert.deepEqual(chunkText('   '), []);
+});
+
+test('a single long unpunctuated sentence still splits on words', () => {
+  const words = Array.from({ length: 90 }, (_, i) => `kata${i}`).join(' ');
+  const chunks = chunkText(words, 100);
+  assert.ok(chunks.length > 1);
+  for (const chunk of chunks) assert.ok(chunk.length <= 100);
+  assert.equal(chunks.join(' '), words);
+});
+
+test('narration picks the right script per broadcast page', () => {
+  const vm = {
+    place: { name: 'Palembang' },
+    current: { text: 'Berawan', temp: '30', feels: '33', humidity: 78, windText: 'Tenggara 8 km/jam' },
+    today: { narrative: 'Hari ini berawan.' },
+    tonight: { narrative: 'Malam ini cerah.' },
+    tomorrow: { narrative: 'Besok hujan.' },
+    tomorrowNight: { narrative: 'Besok malam berawan.' },
+  };
+  assert.match(narrationFor('current-page', vm, 'id'), /Berawan/);
+  assert.match(narrationFor('current-page', vm, 'id'), /78 persen/);
+  assert.equal(narrationFor('today-page', vm, 'id'), 'Hari ini berawan.');
+  assert.equal(narrationFor('tomorrow-night-page', vm, 'id'), 'Besok malam berawan.');
+  assert.match(narrationFor('7day-page', vm, 'id'), /Palembang/);
+  assert.match(narrationFor('radar-page', vm, 'id'), /Radar/);
+  assert.match(
+    narrationFor('single-alert-page', vm, 'en', { alerts: [{ event: 'Flood Warning', headline: 'River rising' }] }),
+    /Flood Warning/,
+  );
+  assert.equal(narrationFor('unknown-page', vm, 'id'), '');
+});
+
+test('speech stays silent when the voice is off', async () => {
+  const speech = new Speech();
+  speech.setVoice('off');
+  assert.equal(speech.enabled, false);
+  speech.speak('Tidak boleh berbunyi');
+  assert.equal(speech.queue.length, 0);
+});
+
+test('radar no longer depends on the key-walled CARTO basemap', async () => {
+  const source = await readFile(new URL('../js/radar.js', import.meta.url), 'utf8');
+  assert.equal(source.includes('cartocdn'), false);
+  assert.ok(source.includes('arcgisonline.com'));
+});
+
+test('setup exposes the voice narration control', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('id="tts-select"'));
+  assert.ok(html.includes('value="en-GB"'));
+  assert.ok(html.includes('name="referrer" content="no-referrer"'));
+});
+
+test('speech queue plays every chunk through the cloud endpoint', async () => {
+  class FakeAudio {
+    constructor() { this.urls = []; this._onended = null; this._onerror = null; }
+    set onended(fn) { this._onended = fn; }
+    get onended() { return this._onended; }
+    set onerror(fn) { this._onerror = fn; }
+    get onerror() { return this._onerror; }
+    set src(value) {
+      this.urls.push(value);
+      setTimeout(() => this._onended && this._onended(), 0);
+    }
+    get src() { return this.urls[this.urls.length - 1] || ''; }
+    load() {}
+    play() { return Promise.resolve(); }
+    pause() {}
+    removeAttribute() {}
+  }
+
+  const speech = new Speech();
+  speech.setVoice('en-GB');
+  const audio = new FakeAudio();
+  speech.audio = audio;
+  const script = 'Rain is moving in from the west across the whole metro area. '
+    + 'Take an umbrella if you are heading out this evening, especially after eight. '
+    + 'Winds will stay light and temperatures will hold near thirty degrees overnight. '
+    + 'Tomorrow looks drier with a few bright spells in the afternoon.';
+  const expected = chunkText(script).length;
+  assert.ok(expected > 1, 'script should need more than one request');
+  speech.speak(script);
+
+  for (let i = 0; i < 40 && (speech.running || speech.queue.length); i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+
+  assert.equal(audio.urls.length, expected);
+  for (const url of audio.urls) {
+    assert.ok(url.startsWith('https://translate.google.com/translate_tts?'));
+    assert.ok(url.includes('tl=en-GB'));
+    assert.ok(url.includes('client=tw-ob'));
+  }
+  assert.equal(speech.running, false);
+  assert.equal(speech.queue.length, 0);
 });

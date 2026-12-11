@@ -17,6 +17,7 @@ import { Radar } from './radar.js';
 import { QUICK_PLACES, searchLocalPlaces } from './places.js';
 import { buildSegments } from './flavors.js';
 import { prefersLiteMode, applyLiteClass } from './perf.js';
+import { Speech, narrationFor, voiceById } from './tts.js';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'intellistar.settings.v1';
@@ -29,6 +30,9 @@ const state = {
   music: true,
   loop: false,
   lite: false,
+  tts: 'id',
+  raw: null,
+  vmAlt: {},
   greeting: '',
   crawl: '',
   place: { ...QUICK_PLACES[0] },
@@ -41,6 +45,15 @@ const state = {
 };
 
 const music = new Music();
+
+const speech = new Speech({
+  onStart: () => music.duck(true),
+  onEnd: () => music.duck(false),
+  onError: () => {
+    music.duck(false);
+    toast(t(state.lang, 'tts.unavailable'));
+  },
+});
 
 let runToken = 0;
 const timers = new Map();
@@ -64,6 +77,7 @@ function loadSettings() {
       // Bahasa Indonesia is the default for this emulator.
       state.lang = 'id';
       state.lite = prefersLiteMode();
+      state.tts = 'id';
       return;
     }
     state.lang = normalizeLang(saved.lang);
@@ -74,6 +88,7 @@ function loadSettings() {
     state.greeting = typeof saved.greeting === 'string' ? saved.greeting : '';
     state.crawl = typeof saved.crawl === 'string' ? saved.crawl : '';
     state.lite = typeof saved.lite === 'boolean' ? saved.lite : prefersLiteMode();
+    state.tts = ['off', 'id', 'en-US', 'en-GB'].includes(saved.tts) ? saved.tts : (state.lang === 'en' ? 'en-US' : 'id');
     if (saved.place && Number.isFinite(saved.place.lat) && Number.isFinite(saved.place.lon)) {
       state.place = saved.place;
     }
@@ -91,6 +106,7 @@ function saveSettings() {
       music: state.music,
       loop: state.loop,
       lite: state.lite,
+      tts: state.tts,
       greeting: state.greeting,
       crawl: state.crawl,
       place: state.place,
@@ -162,6 +178,7 @@ function syncControls() {
   $('music-toggle').checked = state.music;
   $('loop-toggle').checked = state.loop;
   $('lite-toggle').checked = state.lite;
+  $('tts-select').value = state.tts;
   $('greeting-input').value = state.greeting;
   $('crawl-input').value = state.crawl;
   if (state.place) {
@@ -321,6 +338,12 @@ function initSetupEvents() {
     saveSettings();
   });
 
+  $('tts-select').addEventListener('change', (event) => {
+    state.tts = event.target.value;
+    speech.setVoice(state.tts);
+    saveSettings();
+  });
+
   $('lite-toggle').addEventListener('change', (event) => {
     state.lite = event.target.checked;
     applyLiteMode();
@@ -386,6 +409,33 @@ function initSetupEvents() {
   window.addEventListener('keydown', onGlobalKey);
 }
 
+/** Why the browser might refuse geolocation even after the user allowed it. */
+async function geolocationContext() {
+  let inFrame = false;
+  try {
+    inFrame = window.self !== window.top;
+  } catch {
+    inFrame = true; // cross-origin parent: we cannot escape the frame
+  }
+  let permission = 'unknown';
+  try {
+    if (navigator.permissions?.query) {
+      const status = await navigator.permissions.query({ name: 'geolocation' });
+      permission = status.state;
+    }
+  } catch {
+    /* Permissions API not available (Safari < 16, Firefox for geolocation) */
+  }
+  return { inFrame, permission };
+}
+
+function showGeolocateHelp(inFrame) {
+  const link = $('geo-newtab');
+  if (!link) return;
+  link.hidden = !inFrame;
+  if (inFrame) link.href = window.location.href;
+}
+
 async function onGeolocate() {
   const button = $('geo-btn');
   if (!navigator.geolocation) {
@@ -414,12 +464,21 @@ async function onGeolocate() {
       setPlace(place);
       $('place-input').value = place.name;
       button.classList.remove('is-busy');
+      showGeolocateHelp(false);
       setStatus('', 'ok');
     },
-    (error) => {
+    async (error) => {
       button.classList.remove('is-busy');
-      const key = error.code === 1 ? 'setup.geoDenied' : 'setup.geoError';
+      if (error.code !== 1) {
+        setStatus(t(state.lang, 'setup.geoError'), 'error');
+        return;
+      }
+      // "Permission denied" also happens when the page is embedded in an
+      // iframe without allow="geolocation" — the user did nothing wrong.
+      const { inFrame, permission } = await geolocationContext();
+      const key = inFrame ? 'setup.geoIframe' : permission === 'granted' ? 'setup.geoBlocked' : 'setup.geoDenied';
       setStatus(t(state.lang, key), 'error');
+      showGeolocateHelp(inFrame);
     },
     { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 },
   );
@@ -472,6 +531,8 @@ async function onStart(event) {
     }
   }
 
+  speech.setVoice(state.tts);
+
   try {
     await loadWeatherData();
   } catch (error) {
@@ -518,6 +579,8 @@ async function loadWeatherData() {
   }
   if (!raw.place) raw.place = { ...place };
   state.demo = demo;
+  state.raw = raw;
+  state.vmAlt = {};
   state.vm = buildViewModel(raw, { lang: state.lang, units: state.units, place });
   state.alerts = await fetchAlerts(place.lat, place.lon);
   if (demo) {
@@ -587,7 +650,7 @@ function renderCurrent(vm) {
   $('cc-pressuretrend').textContent = c.pressureTrend || '';
 
   document.querySelectorAll('.cc-vertical-group').forEach((group) => {
-    group.style.top = '80px';
+    group.style.transform = 'translate3d(0, 80px, 0)';
   });
 }
 
@@ -721,6 +784,7 @@ function sleep(ms, token) {
 
 function cancelRun() {
   runToken += 1;
+  speech.cancel();
   for (const [id, resolve] of timers) {
     clearTimeout(id);
     resolve(false);
@@ -770,10 +834,11 @@ function buildTimeline(segments) {
 }
 
 function setTimelinePosition(index, segments) {
-  $('timeline-event-container').style.left = `${-280 * index}px`;
-  $('progress-stack').style.left = `${-280 * index}px`;
+  // Offsets are exposed as --tx and applied with a transform in the stylesheet.
+  $('timeline-event-container').style.setProperty('--tx', `${-280 * index}px`);
+  $('progress-stack').style.setProperty('--tx', `${-280 * index}px`);
   const logoIndex = state.logoOrder.indexOf(segments[index].logo);
-  $('logo-stack').style.left = `${-(85 + 20) * Math.max(logoIndex, 0)}px`;
+  $('logo-stack').style.setProperty('--tx', `${-(85 + 20) * Math.max(logoIndex, 0)}px`);
 }
 
 function revealTimeline() {
@@ -781,40 +846,39 @@ function revealTimeline() {
     $(id).classList.add('shown');
   });
   document.querySelectorAll('.timeline-item').forEach((item) => {
-    item.style.top = '0px';
+    item.style.transform = 'translate3d(0, 0, 0)';
   });
 }
 
+const PAGE_ENTER_UP = 'translate3d(0, 101%, 0)';
+const PAGE_ENTER_RIGHT = 'translate3d(101%, 0, 0)';
+const PAGE_HOME = 'translate3d(0, 0, 0)';
+const PAGE_EXIT_LEFT = 'translate3d(-101%, 0, 0)';
+
 function preparePage(el, first) {
   if (!el) return;
-  if (first) {
-    el.style.left = '0px';
-    el.style.top = el.id === 'current-page' ? '100%' : '101%';
-    forceReflow(el);
-    requestAnimationFrame(() => {
-      el.style.top = '0px';
-    });
-  } else {
-    el.style.top = '0px';
-    el.style.left = '101%';
-    forceReflow(el);
-    requestAnimationFrame(() => {
-      el.style.left = '0px';
-    });
-  }
+  // No transition while the page is teleported off-screen, otherwise the
+  // browser animates the jump as well as the entrance.
+  el.style.transition = 'none';
+  el.style.transform = first ? PAGE_ENTER_UP : PAGE_ENTER_RIGHT;
+  forceReflow(el);
+  el.style.transition = '';
+  requestAnimationFrame(() => {
+    el.style.transform = PAGE_HOME;
+  });
 }
 
 function hidePage(el) {
   if (!el) return;
-  el.style.left = '-101%';
+  el.style.transform = PAGE_EXIT_LEFT;
 }
 
 function resetProgress() {
   const bar = $('progressbar');
   bar.classList.remove('progress');
   bar.style.transitionDuration = '0ms';
-  // Let the base stylesheet (#progressbar { width: 0% }) take over again.
-  bar.style.width = '';
+  // The stylesheet keeps #progressbar at scaleX(0); no width juggling needed.
+  bar.style.transform = '';
 }
 
 function startProgress(duration) {
@@ -872,10 +936,10 @@ function animateCurrent(duration, token) {
   const c = state.vm.current;
   const target = Number(c.temp);
   const groups = document.querySelectorAll('.cc-vertical-group');
-  groups.forEach((group) => { group.style.top = '80px'; });
+  groups.forEach((group) => { group.style.transform = 'translate3d(0, 80px, 0)'; });
   forceReflow($('current-page'));
   requestAnimationFrame(() => {
-    groups.forEach((group) => { group.style.top = '0px'; });
+    groups.forEach((group) => { group.style.transform = 'translate3d(0, 0, 0)'; });
   });
 
   const visibilityTarget = parseFloat(c.visibility) || 0;
@@ -915,7 +979,7 @@ function animateCurrent(duration, token) {
   const scrollDelay = Math.min(4600, Math.max(3200, duration * 0.45));
   sleep(scrollDelay, token).then((alive) => {
     if (!alive) return;
-    groups.forEach((group) => { group.style.top = '-80px'; });
+    groups.forEach((group) => { group.style.transform = 'translate3d(0, -80px, 0)'; });
   });
 }
 
@@ -1003,11 +1067,11 @@ function resetStage() {
   $('source-badge').classList.remove('is-visible');
 
   document.querySelectorAll('.page-container').forEach((page) => {
-    page.style.left = '';
-    page.style.top = '';
+    page.style.transition = '';
+    page.style.transform = '';
   });
   document.querySelectorAll('.cc-vertical-group').forEach((group) => {
-    group.style.top = '';
+    group.style.transform = '';
   });
 
   [
@@ -1026,12 +1090,12 @@ function resetStage() {
   $('greeting-text').classList.remove('shown', 'hidden');
   $('timeline-container').style.visibility = '';
 
-  $('timeline-event-container').style.left = '';
-  $('progress-stack').style.left = '';
+  $('timeline-event-container').style.removeProperty('--tx');
+  $('progress-stack').style.removeProperty('--tx');
+  $('logo-stack').style.removeProperty('--tx');
   $('progress-stack').innerHTML = '';
   $('timeline-event-container').innerHTML = '';
   $('logo-stack').innerHTML = '';
-  $('logo-stack').style.left = '';
   resetProgress();
 
   ['outlook-titlebar', 'forecast-left-container', 'forecast-right-container'].forEach((id) => {
@@ -1067,6 +1131,64 @@ function showSetup() {
  * Broadcast run
  * ================================================================== */
 
+/* ------------------------------------------------------------------ *
+ * Narration
+ * ------------------------------------------------------------------ */
+
+/**
+ * Spoken text may use a different language than the interface (e.g. English
+ * voice with the Indonesian UI), so keep a view model per narration language.
+ */
+function voiceViewModel() {
+  const voice = voiceById(state.tts);
+  if (!voice.lang) return null;
+  if (voice.lang === state.lang || !state.raw) {
+    return { vm: state.vm, lang: state.lang };
+  }
+  const lang = voice.lang;
+  if (!state.vmAlt[lang]) {
+    state.vmAlt[lang] = buildViewModel(state.raw, { lang, units: state.units, place: state.place });
+  }
+  return { vm: state.vmAlt[lang], lang };
+}
+
+/**
+ * Watch the frame rate for a moment while the broadcast runs. If the device is
+ * clearly struggling, switch lite mode on by itself — the user should not have
+ * to discover a setting to stop the stutter.
+ */
+function startPerfWatch(token) {
+  if (state.lite || typeof requestAnimationFrame !== 'function') return;
+  let frames = 0;
+  let started = performance.now();
+  const tick = (now) => {
+    if (token !== runToken) return;
+    frames += 1;
+    const elapsed = now - started;
+    if (elapsed < 1500) {
+      requestAnimationFrame(tick);
+      return;
+    }
+    if (document.hidden) return; // a background tab is throttled, not slow
+    const fps = (frames * 1000) / elapsed;
+    if (fps < 26) {
+      state.lite = true;
+      applyLiteMode();
+      saveSettings();
+      toast(t(state.lang, 'perf.autoLite'), 5200);
+    }
+  };
+  requestAnimationFrame(tick);
+}
+
+function narrate(page) {
+  if (!speech.enabled) return;
+  const view = voiceViewModel();
+  if (!view) return;
+  const text = narrationFor(page, view.vm, view.lang, { alerts: state.alerts });
+  if (text) speech.speak(text);
+}
+
 async function runShow() {
   cancelRun();
   const token = runToken;
@@ -1079,6 +1201,10 @@ async function runShow() {
   buildTimeline(segments);
 
   revealGreeting();
+  if (speech.enabled) {
+    const voice = voiceById(state.tts);
+    speech.speak(t(voice.lang || state.lang, 'tts.greeting', { place: vm.place.name }));
+  }
   if (!(await sleep(2700, token))) return;
 
   clearGreeting();
@@ -1091,6 +1217,8 @@ async function runShow() {
 
   if (!(await sleep(1200, token))) return;
 
+  startPerfWatch(token);
+
   for (let i = 0; i < segments.length; i += 1) {
     if (token !== runToken) return;
     const segment = segments[i];
@@ -1102,9 +1230,11 @@ async function runShow() {
     if (segment.id === 'current') animateCurrent(segment.dur, token);
     if (segment.page === 'radar-page') Radar.show('main');
     if (segment.page === 'zoomed-radar-page') Radar.show('zoom');
+    narrate(segment.page);
 
     if (!(await sleep(segment.dur, token))) return;
 
+    speech.cancel();
     hidePage(page);
     if (segment.page === 'radar-page' || segment.page === 'zoomed-radar-page') Radar.hide();
     if (!(await sleep(650, token))) return;
@@ -1116,6 +1246,7 @@ async function runShow() {
 }
 
 async function endShow(token) {
+  speech.cancel();
   hideCrawl();
   ['infobar-twc-logo', 'infobar-local-logo', 'infobar-location-container', 'infobar-time-container'].forEach((id) => {
     $(id).classList.add('hidden');
