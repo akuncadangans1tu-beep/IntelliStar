@@ -1597,8 +1597,11 @@ test('the Generation 1 skin uses the reference artwork it ships with', async () 
     const file = new URL(ref, cssPath);
     const bytes = await readFile(file).catch(() => null);
     assert.ok(bytes && bytes.length > 0, `${ref} exists and is not empty`);
-    // A 0-byte or HTML fallback would still "exist"; make sure it is a PNG.
-    assert.equal(bytes.subarray(1, 4).toString(), 'PNG', `${ref} is a PNG`);
+    // A 0-byte file or an HTML fallback would still "exist": check the magic
+    // bytes so a missing render or a 404 page cannot pass as artwork.
+    const isPng = bytes.subarray(1, 4).toString() === 'PNG';
+    const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8;
+    assert.ok(isPng || isJpeg, `${ref} is a real image`);
   }
 
   // The imported art is GPL-3.0, the code is MIT: both licences must ship.
@@ -1607,6 +1610,17 @@ test('the Generation 1 skin uses the reference artwork it ships with', async () 
   const credits = await readFile(new URL('../images/gen1/README.md', import.meta.url), 'utf8');
   assert.ok(credits.includes('GPL'), 'asset credits name the licence');
   assert.ok(credits.includes('MistWeatherMedia/intellistar-1'), 'asset credits name the source');
+
+  // The reference frame has a place-name band, a NOW tab and clock/temperature
+  // plates; they must live in the page and stay hidden for the other skins.
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  for (const id of ['city-strip', 'city-strip-name', 'ldl-now', 'ldl-city', 'ldl-time', 'ldl-temp', 'ldl-brand', 'gen1-logo']) {
+    assert.ok(html.includes(`id="${id}"`), `#${id} exists`);
+  }
+  const crawl = await readFile(new URL('../css/crawl.css', import.meta.url), 'utf8');
+  assert.ok(crawl.includes('#city-strip {'), 'the new nodes default to hidden');
+  const appSource = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.ok(appSource.includes('updateGen1Labels'), 'the skin labels are filled from state');
 
   // Alert products sit on the dark bulletin box, so their copy is light.
   assert.ok(

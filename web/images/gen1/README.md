@@ -19,6 +19,9 @@ Seluruh berkas gambar di direktori ini diambil apa adanya dari
 | `scrolltextbox.png` | kotak crawl di bawah LDL |
 | `Top.png`, `Temp.png`, `Time.png`, `tabcap.png`, `CrawlTab.png`, `TabLine.png` | tab dan aksen LDL |
 
+Latar langit yang dipakai skin ini **tidak** ada di sini: `web/assets/backgrounds/gen1-sky.jpg`
+dibuat khusus untuk proyek ini dan tetap MIT.
+
 ## Lisensi
 
 Aset di direktori ini **bukan** MIT. Isinya berasal dari proyek `intellistar-1`
