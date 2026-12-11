@@ -33,6 +33,7 @@ Proyek ini menggabungkan dua sumber inspirasi:
 | Mode demo | Bila layanan cuaca tidak terjangkau, data contoh yang realistis dihasilkan secara deterministik agar semua halaman tetap bisa diputar. |
 | Tayangan lengkap | Sapaan, Now, Radar, Hari Ini, Malam Ini, Besok, Besok Malam, Prakiraan 7 Hari, crawl berjalan, timeline, dan ending. |
 | Visual | Tiga pilihan di halaman awal: **Visual Hitam** (panel gelap transparan di atas foto), **Visual Putih** (panel frosted terang, teks navy, aksen amber — IntelliStar 2 XD), dan **Visual Generasi 1** (panel kaca biru muda dengan judul putih di atas foto, garis emas, LDL biru tua bergaris biru — IntelliStar 1). Pilihan disimpan dan bisa diganti kapan saja. |
+| LDL | Baris bacaan di bawah layar: label kecil di atas angka besar. Lebarnya tidak pernah dipotong — bila teks terlalu panjang, hurufnya yang mengecil. |
 | Flavor tayangan | Otomatis (siang/malam), Lengkap, Ringkas, dan Fokus Badai — port konsep flavor renderE. |
 | Peringatan | Tiga sumber: NWS (AS), GDACS (bahaya sedunia dalam radius 750 km), dan **CAP international dari [Filtered Alert Hub](https://www.alert-hub.org/fah)** untuk negara lain. Diurutkan dari yang paling berat, lengkap dengan kode peristiwa SAME dan header `ZCZC`. |
 | Musik | Musik latar jazz dan jingle disintesis dengan Web Audio API — tanpa file audio besar. |

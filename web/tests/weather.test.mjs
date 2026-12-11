@@ -959,7 +959,28 @@ test('the LDL reads its labels and markup from the page', async () => {
   assert.ok(html.includes('id="crawl-viewport"'), 'the marquee still has its own box');
 
   const css = await readFile(new URL('../css/crawl.css', import.meta.url), 'utf8');
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.ok(css.includes('.ldl-both') && css.includes('.ldl-obs') && css.includes('.ldl-crawl'));
+
+  // The observation block must never be squeezed: a shrinking flex item is what
+  // cut "Pressure 1010 mb" off mid-word in the live preview.
+  assert.ok(
+    !/#ldl-container\s*\{[^}]*max-width:\s*62%/.test(css),
+    'the LDL block does not cap itself at 62% of the bar',
+  );
+  assert.ok(
+    /#ldl-container\s*\{[^}]*flex:\s*0 0 auto/.test(css),
+    'the LDL block keeps its natural width',
+  );
+  assert.ok(
+    /#crawl-viewport\s*\{[^}]*min-width:\s*0/.test(css),
+    'the crawl viewport is the part that gives up space',
+  );
+
+  // Readings render as a label over a value so the reference LDL can set the
+  // gold header and the big number separately.
+  assert.ok(app.includes("className = 'ldl-label'"), 'LDL builds a label span');
+  assert.ok(app.includes("className = 'ldl-value'"), 'LDL builds a value span');
 
   for (const key of ['both', 'obs', 'crawl', 'off']) {
     assert.ok(t('id', `ldl.${key}`).length > 0, `id ldl.${key}`);

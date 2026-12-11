@@ -42,6 +42,9 @@ body.visual-gen1 .page-title-bar {
   text-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
   border-bottom: none;
   padding-left: 18px;
+  /* the reference stretches the product name: `.header { scaleX(1.1) }` */
+  transform: scaleX(1.06);
+  transform-origin: left center;
 }
 
 body.visual-gen1 .alert-title-bar {
@@ -130,33 +133,96 @@ body.visual-gen1 .alert-empty {
   color: rgba(23, 23, 23, 0.72);
 }
 
-/* Lower display line: the reference "blue LDL" — navy with a blue glow, gold
-   labels and a bright blue bottom rule. */
+/* Lower display line: the reference "blue LDL". It is two rows — the readings
+   on the navy/blue template, the crawl on its own navy strip under it — with a
+   gold label over every value, exactly like `.ldl-blue .obsheader` + `.info`. */
 body.visual-gen1 #crawler-container {
-  background:
-    linear-gradient(90deg, #021340 0%, #114598 45%, #0b3f74 70%, #021340 100%);
-  border-top: 2px solid #3174e3;
-  border-bottom: 4px solid #0082ea;
-  border-left: 12px solid #ffe26d;
+  /* The bar grows downwards from its usual spot: the panel above it ends at
+     815px and the timeline starts at 930px, so nothing has to move. */
+  top: 820px;
+  height: 96px;
+  flex-direction: column;
+  background-color: #001239;
+  border-left: none;
+  border-top: 3px solid #3174e3;
+  border-bottom: none;
 }
 
 body.visual-gen1 #ldl-container {
-  background-color: rgba(0, 18, 57, 0.55);
-  border-left-color: rgba(255, 226, 109, 0.55);
+  order: 0;
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 100%;
+  gap: 64px;
+  padding: 0 34px;
+  justify-content: center;
+  background: linear-gradient(
+    90deg,
+    #021340 0%,
+    #114598 45%,
+    #0b3f74 70%,
+    #021340 100%
+  );
+  border-left: none;
 }
 
-body.visual-gen1 #crawler-container .ldl-field {
-  color: #ffffff;
-  text-shadow: none;
+/* Readings stack: small gold label over a big white number. */
+body.visual-gen1 .ldl-field {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+  line-height: 1;
+  opacity: 1;
 }
 
-body.visual-gen1 #crawler-container .ldl-field:nth-child(odd) {
+body.visual-gen1 .ldl-label {
   color: #ffe26d;
+  font-size: 19px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  transform: scaleY(0.95);
+}
+
+body.visual-gen1 .ldl-value {
+  color: #ffffff;
+  font-size: 38px;
+  font-weight: bold;
+  text-shadow: 2px 4px 1px rgba(20, 20, 20, 0.5);
+  transform: scaleY(0.92);
+}
+
+body.visual-gen1 .ldl-compact .ldl-label {
+  font-size: 16px;
+}
+
+body.visual-gen1 .ldl-compact .ldl-value {
+  font-size: 30px;
+}
+
+/* Crawl strip under the readings, with the bright blue rule between them. */
+body.visual-gen1 #crawl-viewport {
+  order: 1;
+  flex: 0 0 34px;
+  background-color: #001239;
+  border-top: 2px solid #0082ea;
 }
 
 body.visual-gen1 #crawl-text {
+  line-height: 32px;
+  font-size: 24px;
   color: #f2f6ff;
   text-shadow: none;
+}
+
+/* Single-row modes shrink the bar back to one line. */
+body.visual-gen1 #crawler-container.ldl-crawl,
+body.visual-gen1 #crawler-container.ldl-obs {
+  height: 62px;
+}
+
+body.visual-gen1 #crawler-container.ldl-crawl #crawl-viewport {
+  flex: 1 1 auto;
 }
 
 /* Product strip: navy band with a blue tab, like the i1 "up next" strip. */
@@ -194,10 +260,19 @@ body.visual-gen1 .infobar-text {
 }
 
 /* Legends, map labels and fallbacks on the light panel. */
+/* Radar and satellite labels sit on a white plate with dark italic type, the
+   IntelliStar 1 banner. */
 body.visual-gen1 .radar-legend,
 body.visual-gen1 .radar-fallback {
-  color: #17242e;
+  color: #171717;
   text-shadow: none;
+}
+
+body.visual-gen1 .radar-legend {
+  background-color: rgba(255, 255, 255, 0.86);
+  padding: 10px 18px;
+  border-radius: 6px;
+  font-style: italic;
 }
 
 body.visual-gen1 .radar-fallback-inner {

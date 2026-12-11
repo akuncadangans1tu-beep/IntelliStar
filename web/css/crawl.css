@@ -38,10 +38,11 @@
 }
 
 #ldl-container{
-  /* Never let the observation block push past the bar: it takes what it needs
-     up to 62% of the width, and the crawl keeps the rest. */
-  flex: 0 1 auto;
-  max-width: 62%;
+  /* The observation block keeps its natural width — shrinking it here is what
+     used to cut the readings off mid-word ("Pressure 10"). The crawl viewport
+     gives up the space instead, so the numbers are always readable. */
+  flex: 0 0 auto;
+  max-width: 100%;
   overflow: hidden;
   display: none;
   align-items: center;
@@ -68,9 +69,26 @@
 }
 
 .ldl-field{
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35em;
   font-size: 34px;
   line-height: 50px;
   opacity: 0.92;
+  white-space: nowrap;
+}
+
+/* Step the type down when a long reading would otherwise overrun the bar. */
+.ldl-compact .ldl-field{
+  font-size: 26px;
+  gap: 0.3em;
+}
+
+/* Observations only: the block owns the whole bar. */
+#crawler-container.ldl-obs #ldl-container{
+  flex: 1 1 auto;
+  justify-content: space-evenly;
 }
 
 #crawler-container.hidden{

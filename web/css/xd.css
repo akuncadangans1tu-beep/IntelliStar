@@ -9,14 +9,17 @@
  */
 
 body.visual-xd #content-container {
+  /* White glass: a milky sheet over the scene, not a painted gradient — the
+     panel has to stay see-through so the photo still shows behind it. */
   background: linear-gradient(
-    155deg,
-    rgba(249, 252, 255, 0.94) 0%,
-    rgba(219, 234, 250, 0.90) 52%,
-    rgba(196, 219, 242, 0.88) 100%
+    160deg,
+    rgba(255, 255, 255, 0.66) 0%,
+    rgba(247, 251, 255, 0.54) 55%,
+    rgba(233, 243, 253, 0.52) 100%
   );
-  box-shadow: 0 26px 80px rgba(3, 20, 40, 0.45);
-  backdrop-filter: none;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow: 0 22px 70px rgba(3, 20, 40, 0.38);
+  backdrop-filter: blur(16px) saturate(115%);
 }
 
 /* Amber spine on the left edge of the product panel. */

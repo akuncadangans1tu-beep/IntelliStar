@@ -347,6 +347,13 @@ mengubah yang lain:
   biru `#3174e3`. Warna dan geometri diambil dari `webroot/css/intellistar-32-2009.css` dan
   `webroot/images/boxes/*.png` milik [MistWeatherMedia/intellistar-1](https://github.com/MistWeatherMedia/intellistar-1).
 
+LDL dipakai bersama ketiga visual: `renderLdl()` menulis tiap bacaan sebagai
+`.ldl-label` + `.ldl-value`, jadi skin bisa menumpuk label kecil di atas angka besar (Generasi 1)
+atau menaruhnya sebaris (Hitam/Putih). Blok bacaan tidak boleh menyusut — dulu `max-width: 62%`
+membuat "Pressure 1010 mb" terpotong; sekarang `#ldl-container` memakai `flex: 0 0 auto` dan
+giliran `#crawl-viewport` yang menyerahkan ruang, ditambah cadangan `.ldl-compact` yang mengecilkan
+huruf bila terjemahan terlalu panjang.
+
 `state.visual` (`'classic'` | `'xd'` | `'gen1'`) disimpan di `localStorage` bersama setelan lain dan
 diterapkan oleh `applyVisual()` yang hanya membalik kelas di `<body>`; karena itu pilihan bisa
 diganti tanpa memuat ulang, bahkan saat siaran berjalan. Styling kartu pemilih tinggal di
