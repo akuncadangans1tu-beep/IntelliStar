@@ -340,6 +340,20 @@ lebih awal sehingga LDL dan timeline keluar dari kanvas: keduanya tidak ikut dis
 melenceng dan terpotong di **semua** visual. `tests/test_markup.py` sekarang mengunci susunan itu
 dengan `html.parser`.
 
+### Panel "Now": label dan nilai dua kolom
+
+Setiap baris kondisi memakai grid `minmax(0,1fr) auto` + `column-gap: 30px`: label menempel
+kiri, nilai menempel kanan, jadi nilai selalu rata dalam satu kolom berapa pun panjang label
+atau angkanya. Teks tidak boleh `wrap` — tinggi baris 80 px dengan `overflow: hidden`, dan
+label yang terlipat dulu terpotong jadi "LIKE" saja.
+
+### Cache aset
+
+`index.html` menambahkan `?v=<versi>` pada setiap CSS/JS lokal, dan server mengirim
+`Cache-Control: no-store` untuk `.html/.css/.js/.json`. Tanpa itu, CSS lama yang tersimpan di
+browser bisa bercampur dengan markup baru dan membuat perbaikan tata letak terlihat tidak
+jalan.
+
 ### Tiga visual (Hitam, Putih, Generasi 1)
 
 Ketiga visual memakai DOM, animasi, dan data yang sama; yang berbeda hanya lapisan CSS. Tiap skin

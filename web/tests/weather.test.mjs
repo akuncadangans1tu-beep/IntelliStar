@@ -1547,8 +1547,14 @@ test('the start screen offers three visuals, each scoped to its own body class',
   for (const value of ['classic', 'xd', 'gen1']) {
     assert.ok(html.includes(`data-value="${value}"`), `${value} option`);
   }
-  assert.ok(html.includes('href="css/xd.css"'));
-  assert.ok(html.includes('href="css/gen1.css"'));
+  assert.ok(/href="css\/xd\.css(\?[^"]*)?"/.test(html));
+  assert.ok(/href="css\/gen1\.css(\?[^"]*)?"/.test(html));
+
+  // Stylesheets and scripts carry the build tag, so a cached copy from an
+  // older build can never be mixed with fresh markup and mimic a layout bug.
+  const pkg = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
+  assert.ok(html.includes(`?v=${pkg.version}`), 'assets are tagged with the build version');
+  assert.ok(!/href="css\/[a-z0-9-]+\.css"/.test(html), 'no stylesheet is linked without the tag');
 
   const setup = await readFile(new URL('../css/setup.css', import.meta.url), 'utf8');
   assert.ok(setup.includes('.visual-picker'), 'the picker styling lives with the setup screen');
