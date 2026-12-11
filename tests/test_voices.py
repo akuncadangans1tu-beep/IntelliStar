@@ -94,5 +94,50 @@ class LabelResolutionTest(unittest.TestCase):
         self.assertRegex(html, r'<option value="en-US" data-i18n="tts\.enUS">')
 
 
+class NarrationCoverageTest(unittest.TestCase):
+    """Every voice in the menu speaks in its own language.
+
+    Indonesian and English are written by hand in `i18n.js`; every other voice
+    reads from a pack in `web/js/narration-packs-*.js`. This check starts from
+    the Python catalogue (the source of truth) so adding a voice cannot quietly
+    leave it speaking English.
+    """
+
+    PACK_FILES = sorted((ROOT / "web" / "js").glob("narration-packs-*.js"))
+
+    def packed(self) -> set[str]:
+        langs = set()
+        for path in self.PACK_FILES:
+            for match in re.finditer(r"^  ([a-z]{2,3}): \[$", path.read_text(encoding="utf-8"), flags=re.MULTILINE):
+                langs.add(match.group(1))
+        return langs
+
+    def test_there_are_pack_files(self):
+        self.assertEqual(len(self.PACK_FILES), 4, [path.name for path in self.PACK_FILES])
+
+    def test_every_catalogue_language_has_a_script(self):
+        packed = self.packed()
+        missing = set()
+        for voice in VOICES:
+            lang = voice.language.lower()
+            if lang in {"id", "en"}:
+                continue
+            if lang in {"nb", "nn"}:
+                lang = "no"
+            if lang not in packed:
+                missing.add(lang)
+        self.assertEqual(missing, set(), "voices that would still read English")
+
+    def test_the_hand_written_languages_are_not_duplicated(self):
+        packed = self.packed()
+        for lang in ("id", "en"):
+            self.assertNotIn(lang, packed, f"{lang} has its long script in i18n.js")
+
+    def test_a_pack_is_used_by_the_app(self):
+        app = APP_JS.read_text(encoding="utf-8")
+        self.assertIn("from './narration.js'", app, "the app narrates through the packs")
+        self.assertNotIn("narrationFor,", app.split("from './tts.js'")[0].split("import")[-1], "tts.js no longer owns narration")
+
+
 if __name__ == "__main__":
     unittest.main()
