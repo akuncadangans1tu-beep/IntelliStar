@@ -360,7 +360,7 @@ export async function fetchNearbyCities(lat, lon, { radiusKm = 350, limit = 6 } 
   const radius = Math.round(radiusKm * 1000);
   const query = `[out:json][timeout:8];node[place~"^(city|town)$"](around:${radius},${lat},${lon});out body ${limit * 4};`;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 9000);
+  const timer = setTimeout(() => controller.abort(), 6000);
   try {
     const response = await fetch(OVERPASS_URL, {
       method: 'POST',
