@@ -57,9 +57,10 @@ jobs:
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
-        # The build itself does not need a Pages site, so a repository that has
-        # not enabled Pages yet can still run tests and package the artifact.
-        continue-on-error: true
+        # Pull requests should still build on a fork that has not enabled Pages.
+        # On main a missing Pages site must fail loudly instead of silently
+        # uploading an artifact nobody deploys.
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
