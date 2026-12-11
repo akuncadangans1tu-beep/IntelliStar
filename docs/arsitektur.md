@@ -234,6 +234,9 @@ produk tersebut menjadi definisi segmen:
 | `Local_Tomorrow` | `tomorrow`, `tomorrowNight` | 10 s |
 | `Local_7Day` | `outlook` | 13 s |
 | `Local_Alert` | `singleAlert`, `multipleAlerts` | 7 s |
+| `Local_Regional` | `regional` | 9 s |
+| `Local_Almanac` | `almanac` | 8 s |
+| `Local_AirQuality` | `airQuality` | 8 s |
 
 Flavor:
 
@@ -245,6 +248,13 @@ Flavor:
 - **compact** — Now, Hari Ini, 7 Hari (cocok untuk klip pendek).
 - **storm** — peringatan (jika ada), Now, Radar, Radar detail, Hari Ini,
   7 Hari.
+
+**Dial durasi 60/90/120 s.** `fitDuration(segments, target)` mengalikan durasi
+setiap halaman dengan `target / flavorDuration(segments)`, lalu mengurung tiap
+halaman di `5–18 s` (`SEGMENT_MIN_MS`/`SEGMENT_MAX_MS`). Karena ada pengurungan,
+total bisa meleset sedikit (mis. 120 s → 117 s) — itu disengaja: halaman tidak
+boleh menjadi sekilas atau menggantung. `auto`/`null` memakai tempo bawaan dan
+flavor asli tidak pernah dimutasi.
 
 ### `js/api.js`
 
@@ -263,11 +273,31 @@ Flavor:
   langsung menghasilkan Indonesia. Kode dua huruf hanya berlaku bila diketik
   huruf besar agar kata biasa seperti "in" tidak dibajak.
 - `reversePlace`: BigDataCloud, dengan fallback koordinat.
+- `fetchNearbyCities`: Overpass API (OpenStreetMap, tanpa kunci) untuk
+  `place=city|town` dalam radius 350 km, diurutkan berdasar populasi lalu
+  dipotong 6. Gagal/timeout 9 s → `[]`, dan `nearbyPlaces()` dari daftar kota
+  offline dipakai sebagai gantinya.
+- `fetchMultiPointCurrent`: satu permintaan Open-Meteo dengan banyak koordinat
+  (`latitude=` dipisah koma) untuk `temperature_2m,weather_code,is_day` semua
+  kota sekaligus — bukan satu permintaan per kota.
 - `fetchAirQuality`: Open-Meteo Air Quality (tanpa kunci) untuk `us_aqi`,
   PM2.5/PM10/O₃/NO₂/SO₂/CO. Gagal → `null`, dan halaman udara otomatis
   dilewati dari flavor (bukan halaman kosong).
 - `fetchAlerts`: `/api/alerts` (US saja).
 - `fetchRadarFrames`: RainViewer, di-cache 5 menit.
+
+### `js/regional.js` — peta regional
+
+- Satu peta Leaflet (ubin Esri Dark Gray, sama seperti radar) di halaman
+  `regional-page`; Leaflet dimuat lewat `ensureLeaflet()` milik `radar.js`.
+- Tiap kota tetangga menjadi marker DOM (`divIcon`): suhu, ikon kondisi, dan
+  nama kota. Kota terpilih ditandai `is-center` dengan cincin biru.
+- `fitBounds` ke semua titik supaya seluruh wilayah masuk layar; peta tidak
+  bisa digeser/zoom (tayangan pasif, hemat GPU).
+- Leaflet gagal dimuat → `#regional-fallback` tampil, tayangan lanjut. Bila
+  tidak ada satu pun titik bersuhu, segmen `regional` dilewati dari flavor.
+- `buildRegionalModel()` (di `weather.js`) yang memadukan kota + ramalan
+  menjadi `{points[]}` — bebas DOM sehingga bisa diuji unit.
 
 ### `js/radar.js`
 
@@ -283,6 +313,17 @@ Flavor:
 - Semua suara dibuat dengan osilator/noise buffer; tidak ada aset audio.
 - `arm()` membuat AudioContext di dalam gesture pengguna dan tidak pernah
   menggantung (resume dibatasi 700 ms).
+
+### LDL — garis data bawah
+
+- `#crawler-container` kini dua bagian: `#crawl-viewport` (marquee) dan
+  `#ldl-container` (blok data observasi), seperti LDL IntelliStar 1.
+- Empat tipe (`setup.ldl`): `both` (crawl + observasi), `obs` (observasi saja),
+  `crawl` (marquee saja), `off`. Kelas `ldl-*` pada kontainer yang mengatur
+  tampilan, jadi tidak ada layout yang dihitung ulang saat berganti.
+- Blok observasi berganti tiap 4,2 s: suhu/terasa → lembap/titik embun →
+  angin/hembusan → tekanan/jarak pandang. Timer dimatikan di `hideCrawl()` dan
+  `resetStage()`.
 
 ### `js/i18n.js`
 

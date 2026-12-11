@@ -54,6 +54,9 @@ export const SEGMENTS = {
   airQuality: {
     page: 'air-page', label: 'timeline.air', product: 'Local_AirQuality', dur: 8000, logo: 'thermometer.svg',
   },
+  regional: {
+    page: 'regional-page', label: 'timeline.regional', product: 'Local_Regional', dur: 9000, logo: 'radar1.svg',
+  },
 };
 
 export const FLAVOR_IDS = ['auto', 'full', 'compact', 'storm'];
@@ -77,14 +80,14 @@ export function buildSegments(flavor, { alerts = 0, isDay = true } = {}) {
   } else if (flavor === 'full') {
     ids = [
       ...alertSegments,
-      'current', 'radar', 'today', 'tonight', 'tomorrow', 'tomorrowNight', 'almanac', 'airQuality', 'outlook',
+      'current', 'radar', 'regional', 'today', 'tonight', 'tomorrow', 'tomorrowNight', 'almanac', 'airQuality', 'outlook',
     ];
   } else if (alerts > 0) {
-    ids = [...alertSegments, 'current', 'radar', 'zoomedRadar', 'today', 'tonight', 'almanac', 'airQuality', 'outlook'];
+    ids = [...alertSegments, 'current', 'radar', 'zoomedRadar', 'regional', 'today', 'tonight', 'almanac', 'airQuality', 'outlook'];
   } else if (isDay) {
-    ids = ['current', 'radar', 'today', 'tonight', 'tomorrow', 'almanac', 'airQuality', 'outlook'];
+    ids = ['current', 'radar', 'regional', 'today', 'tonight', 'tomorrow', 'almanac', 'airQuality', 'outlook'];
   } else {
-    ids = ['current', 'radar', 'tonight', 'tomorrow', 'tomorrowNight', 'almanac', 'airQuality', 'outlook'];
+    ids = ['current', 'radar', 'regional', 'tonight', 'tomorrow', 'tomorrowNight', 'almanac', 'airQuality', 'outlook'];
   }
 
   return ids.map((id) => {
@@ -96,4 +99,28 @@ export function buildSegments(flavor, { alerts = 0, isDay = true } = {}) {
 /** Total runtime of a flavor in milliseconds. */
 export function flavorDuration(segments) {
   return segments.reduce((sum, segment) => sum + segment.dur, 0);
+}
+
+/** Shortest/longest a page may run once a flavor target is applied. */
+export const SEGMENT_MIN_MS = 5000;
+export const SEGMENT_MAX_MS = 18000;
+
+/**
+ * Scale a flavor so the whole loop lands near `targetSeconds` (the IntelliStar
+ * "60 / 90 / 120 s" dial). Each page is clamped so nothing becomes a blink or a
+ * stall, which means the result is approximate by design.
+ *
+ * @param {Array<{dur:number}>} segments
+ * @param {number|null} targetSeconds null/0 keeps the built-in timing.
+ */
+export function fitDuration(segments, targetSeconds) {
+  const target = Number(targetSeconds) * 1000;
+  if (!Number.isFinite(target) || target <= 0 || !segments.length) return segments;
+  const base = flavorDuration(segments);
+  if (!base) return segments;
+  const factor = target / base;
+  return segments.map((segment) => ({
+    ...segment,
+    dur: Math.round(Math.min(SEGMENT_MAX_MS, Math.max(SEGMENT_MIN_MS, segment.dur * factor))),
+  }));
 }

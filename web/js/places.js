@@ -313,3 +313,28 @@ export function repairStoredPlace(place) {
   }
   return place;
 }
+
+/** Great-circle distance in kilometres. */
+export function haversineKm(a, b) {
+  if (!a || !b) return Infinity;
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLon = toRad(b.lon - a.lon);
+  const lat1 = toRad(a.lat);
+  const lat2 = toRad(b.lat);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/**
+ * Nearby cities from the offline list — the fallback when the map services are
+ * unreachable. Always returns the closest matches, sorted by distance.
+ */
+export function nearbyPlaces(lat, lon, radiusKm = 500, limit = 6) {
+  const origin = { lat, lon };
+  return PLACES
+    .map((place) => ({ ...place, distanceKm: haversineKm(origin, place) }))
+    .filter((place) => place.distanceKm <= radiusKm)
+    .sort((a, b) => a.distanceKm - b.distanceKm)
+    .slice(0, limit);
+}

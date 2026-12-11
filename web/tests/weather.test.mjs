@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import {
   aqiCategory,
   buildAirQuality,
+  buildRegionalModel,
   buildAlmanac,
   buildViewModel,
   conditionIcon,
@@ -26,11 +27,18 @@ import {
   windDirection,
 } from '../js/weather.js';
 import { generateDemoForecast } from '../js/demo.js';
-import { buildForecastUrl, fetchAirQuality, fetchAlerts, searchPlaces } from '../js/api.js';
+import {
+  buildForecastUrl,
+  fetchAirQuality,
+  fetchAlerts,
+  fetchMultiPointCurrent,
+  fetchNearbyCities,
+  searchPlaces,
+} from '../js/api.js';
 import { applyScene } from '../js/scene.js';
 import { t } from '../js/i18n.js';
-import { QUICK_PLACES, searchLocalPlaces } from '../js/places.js';
-import { buildSegments, flavorDuration, SEGMENTS } from '../js/flavors.js';
+import { QUICK_PLACES, haversineKm, nearbyPlaces, searchLocalPlaces } from '../js/places.js';
+import { buildSegments, fitDuration, flavorDuration, SEGMENT_MAX_MS, SEGMENT_MIN_MS, SEGMENTS } from '../js/flavors.js';
 import { RADAR_NATIVE_MAX_ZOOM } from '../js/radar.js';
 import { applyLiteClass, prefersLiteMode, radarQuality } from '../js/perf.js';
 import {
@@ -306,7 +314,7 @@ test('geocoding degrades gracefully to the offline list', async () => {
 test('flavors follow renderE-style presentation products', () => {
   const day = buildSegments('auto', { isDay: true, alerts: 0 });
   assert.deepEqual(day.map((s) => s.id), [
-    'current', 'radar', 'today', 'tonight', 'tomorrow', 'almanac', 'airQuality', 'outlook',
+    'current', 'radar', 'regional', 'today', 'tonight', 'tomorrow', 'almanac', 'airQuality', 'outlook',
   ]);
   assert.equal(day[0].product, 'Local_CurrentConditions');
   assert.equal(day[day.length - 1].product, 'Local_7Day');
@@ -314,7 +322,7 @@ test('flavors follow renderE-style presentation products', () => {
 
   const night = buildSegments('auto', { isDay: false, alerts: 0 });
   assert.deepEqual(night.map((s) => s.id), [
-    'current', 'radar', 'tonight', 'tomorrow', 'tomorrowNight', 'almanac', 'airQuality', 'outlook',
+    'current', 'radar', 'regional', 'tonight', 'tomorrow', 'tomorrowNight', 'almanac', 'airQuality', 'outlook',
   ]);
 
   const compact = buildSegments('compact', {});
@@ -881,4 +889,202 @@ test('the new products are narrated and translated', async () => {
   assert.ok(html.includes('radar-legend'), 'the radar page carries an intensity legend');
   assert.ok(html.includes('data-i18n="page.almanac"'));
   assert.ok(html.includes('data-i18n="page.air"'));
+});
+
+/* ------------------------------------------------------------------ *
+ * Show length dial (60 / 90 / 120 s)
+ * ------------------------------------------------------------------ */
+
+test('the duration dial rescales a flavor to the requested length', () => {
+  const day = buildSegments('auto', { isDay: true, alerts: 0 });
+  const builtIn = flavorDuration(day);
+
+  for (const target of [60, 90, 120]) {
+    const fitted = fitDuration(day, target);
+    const total = flavorDuration(fitted);
+    assert.equal(fitted.length, day.length, 'no page is dropped');
+    assert.deepEqual(fitted.map((s) => s.id), day.map((s) => s.id), 'order is preserved');
+    assert.ok(
+      Math.abs(total - target * 1000) <= target * 1000 * 0.08,
+      `${target}s target landed at ${Math.round(total / 1000)}s`,
+    );
+    for (const segment of fitted) {
+      assert.ok(segment.dur >= SEGMENT_MIN_MS, `${segment.id} is not a blink`);
+      assert.ok(segment.dur <= SEGMENT_MAX_MS, `${segment.id} is not a stall`);
+    }
+    assert.equal(day[0].dur, 9000, 'the source flavor is not mutated');
+  }
+
+  assert.ok(flavorDuration(fitDuration(day, 60)) < flavorDuration(day));
+  assert.ok(flavorDuration(fitDuration(day, 120)) > flavorDuration(day));
+  assert.ok(flavorDuration(fitDuration(day, 60)) < builtIn + 1);
+
+  // "auto" (null / 0 / garbage) keeps the built-in timing.
+  assert.deepEqual(fitDuration(day, null).map((s) => s.dur), day.map((s) => s.dur));
+  assert.deepEqual(fitDuration(day, 0).map((s) => s.dur), day.map((s) => s.dur));
+  assert.deepEqual(fitDuration(day, 'x').map((s) => s.dur), day.map((s) => s.dur));
+  assert.deepEqual(fitDuration([], 60), []);
+});
+
+test('every segment is still reachable when the show is squeezed', () => {
+  const full = buildSegments('full', { isDay: false, alerts: 2 });
+  const fitted = fitDuration(full, 60);
+  assert.equal(fitted[0].id, 'multipleAlerts');
+  assert.ok(fitted.every((segment) => SEGMENTS[segment.id].page === segment.page));
+});
+
+/* ------------------------------------------------------------------ *
+ * LDL (lower display line)
+ * ------------------------------------------------------------------ */
+
+test('the LDL reads its labels and markup from the page', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('id="ldl-select"'), 'LDL type selector exists');
+  assert.ok(html.includes('id="ldl-container"'));
+  assert.ok(html.includes('id="ldl-a"') && html.includes('id="ldl-b"'));
+  assert.ok(html.includes('id="crawl-viewport"'), 'the marquee still has its own box');
+
+  const css = await readFile(new URL('../css/crawl.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('.ldl-both') && css.includes('.ldl-obs') && css.includes('.ldl-crawl'));
+
+  for (const key of ['both', 'obs', 'crawl', 'off']) {
+    assert.ok(t('id', `ldl.${key}`).length > 0, `id ldl.${key}`);
+    assert.ok(t('en', `ldl.${key}`).length > 0, `en ldl.${key}`);
+    assert.ok(html.includes(`value="${key}"`) || html.includes(`ldl-${key}`) || key === 'off');
+  }
+  for (const key of ['temp', 'feels', 'humidity', 'dew', 'wind', 'gusts', 'pressure', 'visibility']) {
+    assert.notEqual(t('id', `ldl.${key}`), `ldl.${key}`, `id ldl.${key} translated`);
+    assert.notEqual(t('en', `ldl.${key}`), `ldl.${key}`, `en ldl.${key} translated`);
+  }
+});
+
+/* ------------------------------------------------------------------ *
+ * Regional map
+ * ------------------------------------------------------------------ */
+
+test('nearby cities come from the built-in list when the map service is down', () => {
+  const near = nearbyPlaces(-2.9909, 104.7565, 600, 6);
+  assert.ok(near.length >= 3);
+  assert.equal(near[0].name, 'Palembang', 'the selected city is the closest match');
+  assert.ok(near.every((city) => city.distanceKm <= 600));
+  const distances = near.map((city) => city.distanceKm);
+  assert.deepEqual(distances, [...distances].sort((a, b) => a - b), 'sorted by distance');
+
+  const jkt = haversineKm({ lat: -2.9909, lon: 104.7565 }, { lat: -6.2088, lon: 106.8456 });
+  assert.ok(jkt > 400 && jkt < 460, `Palembang→Jakarta ≈ ${Math.round(jkt)} km`);
+  assert.equal(haversineKm({ lat: 0, lon: 0 }, { lat: 0, lon: 0 }), 0);
+  assert.equal(nearbyPlaces(0, 0, 10).length, 0, 'empty ocean has no neighbours');
+});
+
+test('the regional model pairs each town with its current conditions', () => {
+  const model = buildRegionalModel(
+    {
+      center: { name: 'Palembang', lat: -2.9909, lon: 104.7565 },
+      cities: [
+        { name: 'Jambi', lat: -1.6, lon: 103.6 },
+        { name: 'Bandar Lampung', lat: -5.43, lon: 105.26 },
+        { name: 'Nowhere', lat: 0, lon: 0 },
+      ],
+    },
+    {
+      units: 'metric',
+      lang: 'id',
+      forecasts: [
+        { current: { temperature_2m: 31, weather_code: 2, is_day: 1 } },
+        { current: { temperature_2m: 29, weather_code: 61, is_day: 1 } },
+        { current: { temperature_2m: 27, weather_code: 3, is_day: 0 } },
+        {},
+      ],
+    },
+  );
+
+  assert.equal(model.points.length, 3, 'points without a temperature are dropped');
+  assert.equal(model.points[0].center, true);
+  assert.equal(model.points[0].name, 'Palembang');
+  assert.equal(model.points[0].temp, '31°');
+  assert.equal(model.points[0].icon, 'partlycloudy');
+  assert.equal(model.points[1].name, 'Jambi');
+  assert.equal(model.points[1].icon, 'chancerain');
+  assert.equal(model.points[2].icon, 'nt_cloudy');
+  assert.equal(model.points[1].center, false);
+
+  const imperial = buildRegionalModel(
+    { center: { name: 'Miami', lat: 25.7, lon: -80.2 }, cities: [] },
+    { units: 'imperial', lang: 'en', forecasts: [{ current: { temperature_2m: 30, weather_code: 0, is_day: 1 } }] },
+  );
+  assert.equal(imperial.points[0].temp, '86°');
+});
+
+test('nearby cities and their forecasts are fetched without an API key', async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (input, init) => {
+    calls.push({ url: String(input), init });
+    if (String(input).includes('overpass')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          elements: [
+            { lat: -1.6, lon: 103.6, tags: { name: 'Jambi', place: 'city', population: '600000' } },
+            { lat: -5.43, lon: 105.26, tags: { name: 'Bandar Lampung', place: 'city', population: '1100000' } },
+            { lat: -2.98, lon: 104.75, tags: { name: 'Palembang', place: 'city', population: '1700000' } },
+            { lat: -3.0, lon: 104.7, tags: { place: 'town' } },
+            { lat: -3.0, lon: 104.7, tags: { name: 'Palembang' } },
+          ],
+        }),
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ([
+        { current: { temperature_2m: 31, weather_code: 2, is_day: 1 } },
+        { current: { temperature_2m: 30, weather_code: 1, is_day: 1 } },
+      ]),
+    };
+  };
+
+  try {
+    const cities = await fetchNearbyCities(-2.9909, 104.7565, { radiusKm: 350, limit: 2 });
+    assert.equal(cities.length, 2, 'limit respected');
+    assert.equal(cities[0].name, 'Palembang', 'biggest population first');
+    assert.ok(calls[0].url.includes('overpass-api.de'), 'keyless OpenStreetMap service');
+    assert.equal(calls[0].url.includes('apikey'), false);
+    assert.ok(String(calls[0].init.body).includes('city%7Ctown'), 'only cities and towns are queried');
+
+    const forecasts = await fetchMultiPointCurrent([
+      { lat: -2.9909, lon: 104.7565 },
+      { lat: -1.6, lon: 103.6 },
+    ]);
+    assert.equal(forecasts.length, 2);
+    const url = calls[1].url;
+    assert.ok(url.startsWith('https://api.open-meteo.com/v1/forecast?'));
+    assert.ok(url.includes('latitude=-2.9909%2C-1.6000'), `multiple coordinates in one call: ${url}`);
+    assert.ok(url.includes('current=temperature_2m'));
+    assert.equal(url.includes('apikey'), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  globalThis.fetch = async () => { throw new Error('offline'); };
+  try {
+    assert.deepEqual(await fetchNearbyCities(0, 0), []);
+    assert.deepEqual(await fetchMultiPointCurrent([{ lat: 0, lon: 0 }]), []);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('the regional page ships with its own segment and styles', async () => {
+  assert.equal(SEGMENTS.regional.page, 'regional-page');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('id="regional-page"'));
+  assert.ok(html.includes('id="regional-container"'));
+  assert.ok(html.includes('css/regional.css'));
+  assert.ok(html.includes('data-i18n="page.regional"'));
+  assert.notEqual(t('id', 'regional.unavailable'), 'regional.unavailable');
+  const css = await readFile(new URL('../css/regional.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('.regional-pin'));
+  assert.ok(css.includes('.regional-pin.is-center'));
 });

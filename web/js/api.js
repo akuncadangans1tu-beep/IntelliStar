@@ -15,6 +15,7 @@ const REVERSE_URL = 'https://api.bigdatacloud.net/data/reverse-geocode-client';
 const PHOTON_URL = 'https://photon.komoot.io/api/';
 const RADAR_URL = 'https://api.rainviewer.com/public/weather-maps.json';
 const AIR_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality';
+const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
 
 const FORECAST_FIELDS = {
   current: [
@@ -348,6 +349,70 @@ export async function fetchAirQuality(lat, lon) {
   } catch (error) {
     console.warn('[IntelliStar] air quality unavailable', error);
     return null;
+  }
+}
+
+/**
+ * Nearby cities around a point (OpenStreetMap via Overpass, keyless).
+ * Returns [] on failure — the caller falls back to the built-in place list.
+ */
+export async function fetchNearbyCities(lat, lon, { radiusKm = 350, limit = 6 } = {}) {
+  const radius = Math.round(radiusKm * 1000);
+  const query = `[out:json][timeout:8];node[place~"^(city|town)$"](around:${radius},${lat},${lon});out body ${limit * 4};`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6000);
+  try {
+    const response = await fetch(OVERPASS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `data=${encodeURIComponent(query)}`,
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new ApiError(`geonames ${response.status}`);
+    const data = await response.json();
+    const seen = new Set();
+    return (data.elements || [])
+      .filter((node) => node?.tags?.name && Number.isFinite(node.lat) && Number.isFinite(node.lon))
+      .map((node) => ({
+        name: node.tags.name,
+        lat: Number(node.lat),
+        lon: Number(node.lon),
+        population: Number(node.tags.population) || 0,
+      }))
+      .filter((place) => {
+        const key = place.name.toLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .sort((a, b) => b.population - a.population)
+      .slice(0, limit);
+  } catch (error) {
+    console.warn('[IntelliStar] nearby cities unavailable', error);
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Current conditions for several coordinates in one Open-Meteo request.
+ * `points[0]` is the selected location, the rest are its neighbours.
+ */
+export async function fetchMultiPointCurrent(points) {
+  if (!points.length) return [];
+  const params = new URLSearchParams({
+    latitude: points.map((point) => Number(point.lat).toFixed(4)).join(','),
+    longitude: points.map((point) => Number(point.lon).toFixed(4)).join(','),
+    current: 'temperature_2m,weather_code,is_day',
+    timezone: 'auto',
+  });
+  try {
+    const data = await fetchJson(`${FORECAST_URL}?${params.toString()}`, DIRECT_TIMEOUT);
+    return Array.isArray(data) ? data : [data];
+  } catch (error) {
+    console.warn('[IntelliStar] regional forecast unavailable', error);
+    return [];
   }
 }
 

@@ -19,6 +19,9 @@ Proyek ini menggabungkan dua sumber inspirasi:
 | Fitur | Keterangan |
 | --- | --- |
 | Bahasa Indonesia | Seluruh teks tayangan, nama kondisi WMO, narasi prakiraan, arah angin, nama hari, jam 24 jam, dan pesan kesalahan. Tersedia juga English. |
+| Peta regional | Halaman **Regional** menampilkan peta wilayah sekitar kota terpilih (ubin Esri, tanpa kunci API) dengan suhu, ikon kondisi, dan nama kota tetangga. Daftar kota dari OpenStreetMap/Overpass, kondisi semuanya diambil lewat satu permintaan Open-Meteo. Bila layanan peta tidak terjangkau, halaman menampilkan catatan rapi — bukan peta kosong. |
+| Durasi tayangan | Pilihan panjang tayangan **60 / 90 / 120 detik** (atau bawaan). Seluruh halaman diskalakan proporsional, tiap halaman dikurung 5–18 detik agar tidak ada yang sekilas atau menggantung. |
+| Garis data bawah (LDL) | Strip bawah ala IntelliStar 1: teks berjalan plus blok observasi bergilir (suhu/terasa, lembap/titik embun, angin/hembusan, tekanan/jarak pandang). Mode **crawl + observasi**, **observasi saja**, **crawl saja**, atau **mati**. |
 | Almanak & kualitas udara | Halaman **Almanak** (matahari terbit/terbenam, panjang siang, indeks UV) dan **Kualitas Udara** (AQI skala US EPA dengan warna per pita) — dua produk khas IntelliStar 1. Data AQI dari Open-Meteo Air Quality, tanpa kunci API. |
 | Cuaca global | Open-Meteo (tanpa API key) untuk kota, kecamatan, atau koordinat `lat,lon`. Kode pos/alamat dicari lewat Photon bila tersedia di OpenStreetMap. Nama wilayah juga dikenali: 50 negara bagian AS + DC dan 34 provinsi Indonesia (mis. "Arizona" → Arizona, United States; "Jawa Barat" → Indonesia) memakai koordinat ibu kota wilayah. Ada pencarian offline bawaan. |
 | Lokasi saya | Geolokasi browser + reverse geocoding. |

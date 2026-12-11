@@ -10,6 +10,7 @@
 import { t, applyTranslations, normalizeLang } from './i18n.js';
 import {
   buildAirQuality,
+  buildRegionalModel,
   buildViewModel,
   localTimeParts,
 } from './weather.js';
@@ -17,6 +18,8 @@ import {
   fetchAirQuality,
   fetchAlerts,
   fetchForecastRaw,
+  fetchMultiPointCurrent,
+  fetchNearbyCities,
   reversePlace,
   searchPlaces,
 } from './api.js';
@@ -24,10 +27,11 @@ import { generateDemoForecast } from './demo.js';
 import { applyScene } from './scene.js';
 import { Music } from './music.js';
 import { Radar } from './radar.js';
-import { QUICK_PLACES, searchLocalPlaces, repairStoredPlace } from './places.js';
-import { buildSegments } from './flavors.js';
+import { QUICK_PLACES, haversineKm, nearbyPlaces, searchLocalPlaces, repairStoredPlace } from './places.js';
+import { buildSegments, fitDuration } from './flavors.js';
 import { prefersLiteMode, applyLiteClass } from './perf.js';
 import { Speech, estimateSpeechMs, narrationFor, voiceById } from './tts.js';
+import { Regional } from './regional.js';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'intellistar.settings.v1';
@@ -37,6 +41,8 @@ const state = {
   lang: 'id',
   units: 'metric',
   flavor: 'auto',
+  duration: 'auto',
+  ldl: 'both',
   music: true,
   loop: false,
   lite: false,
@@ -49,6 +55,7 @@ const state = {
   vm: null,
   alerts: [],
   air: null,
+  regional: null,
   demo: false,
   starting: false,
   segments: [],
@@ -113,6 +120,8 @@ function loadSettings() {
     state.lang = normalizeLang(saved.lang);
     state.units = saved.units === 'imperial' ? 'imperial' : 'metric';
     state.flavor = ['auto', 'full', 'compact', 'storm'].includes(saved.flavor) ? saved.flavor : 'auto';
+    state.duration = ['auto', '60', '90', '120'].includes(saved.duration) ? saved.duration : 'auto';
+    state.ldl = ['both', 'obs', 'crawl', 'off'].includes(saved.ldl) ? saved.ldl : 'both';
     state.music = saved.music !== false;
     state.loop = saved.loop === true;
     state.greeting = typeof saved.greeting === 'string' ? saved.greeting : '';
@@ -134,6 +143,8 @@ function saveSettings() {
       lang: state.lang,
       units: state.units,
       flavor: state.flavor,
+      duration: state.duration,
+      ldl: state.ldl,
       music: state.music,
       loop: state.loop,
       lite: state.lite,
@@ -224,6 +235,10 @@ function applyLiteMode() {
   Radar.setLite(state.lite);
   const toggle = $('lite-toggle');
   if (toggle) toggle.checked = state.lite;
+  const durationSelect = $('duration-select');
+  if (durationSelect) durationSelect.value = state.duration;
+  const ldlSelect = $('ldl-select');
+  if (ldlSelect) ldlSelect.value = state.ldl;
 }
 
 function setPlace(place) {
@@ -356,6 +371,18 @@ function initSetupEvents() {
 
   $('flavor-select').addEventListener('change', (event) => {
     state.flavor = event.target.value;
+    saveSettings();
+  });
+
+  $('duration-select').addEventListener('change', (event) => {
+    state.duration = event.target.value;
+    saveSettings();
+  });
+
+  $('ldl-select').addEventListener('change', (event) => {
+    state.ldl = event.target.value;
+    applyLdlMode();
+    if (stage.active) startLdl();
     saveSettings();
   });
 
@@ -613,12 +640,14 @@ async function loadWeatherData() {
   state.raw = raw;
   state.vmAlt = {};
   state.vm = buildViewModel(raw, { lang: state.lang, units: state.units, place });
-  const [alerts, airPayload] = await Promise.all([
+  const [alerts, airPayload, regional] = await Promise.all([
     fetchAlerts(place.lat, place.lon),
     fetchAirQuality(place.lat, place.lon),
+    loadRegional(place),
   ]);
   state.alerts = alerts;
   state.air = airPayload ? buildAirQuality(airPayload, { lang: state.lang }) : null;
+  state.regional = regional;
   if (demo) {
     setStatus(t(state.lang, 'setup.demo'));
   } else {
@@ -631,12 +660,38 @@ async function loadWeatherData() {
  * Rendering the view model into the broadcast DOM
  * ================================================================== */
 
+/**
+ * Nearby towns for the regional map: OpenStreetMap first, the built-in place
+ * list as a fallback, then one Open-Meteo request for all of their conditions.
+ */
+async function loadRegional(place) {
+  const name = String(place.name || '').toLowerCase();
+  // The selected city is the centre of the map, so it must not come back as
+  // one of its own neighbours (Overpass returns it inside the radius).
+  const isCentre = (city) => String(city.name || '').toLowerCase() === name
+    || haversineKm(city, place) < 25;
+  let cities = (await fetchNearbyCities(place.lat, place.lon, { radiusKm: 350, limit: 8 }))
+    .filter((city) => !isCentre(city))
+    .slice(0, 6);
+  if (!cities.length) {
+    cities = nearbyPlaces(place.lat, place.lon, 600, 8).filter((city) => !isCentre(city)).slice(0, 6);
+  }
+  const forecasts = await fetchMultiPointCurrent([place, ...cities]);
+  const model = buildRegionalModel(
+    { center: { name: place.name, lat: place.lat, lon: place.lon }, cities },
+    { units: state.units, lang: state.lang, forecasts },
+  );
+  return model.points.length ? model : null;
+}
+
 function applyViewModel() {
   const vm = state.vm;
   if (!vm) return;
 
   applyTranslations(document, state.lang);
   applyScene($('background-image'), vm);
+
+  Regional.setData(state.regional, state.lang);
 
   Radar.setLocation({
     lat: vm.place.lat,
@@ -1091,12 +1146,68 @@ function animateCurrent(duration, token) {
  * Crawl / chrome
  * ================================================================== */
 
+/* ================================================================== *
+ * LDL — the lower display line
+ * ================================================================== */
+
+let ldlTimer = null;
+let ldlIndex = 0;
+
+/** Rotating observation blocks, two fields at a time, like the real LDL. */
+function ldlBlocks(vm) {
+  const c = vm?.current;
+  if (!c) return [];
+  return [
+    [`${t(state.lang, 'ldl.temp')} ${c.temp}°`, `${t(state.lang, 'ldl.feels')} ${c.feels}°`],
+    [`${t(state.lang, 'ldl.humidity')} ${c.humidity}%`, `${t(state.lang, 'ldl.dew')} ${c.dew}°`],
+    [`${t(state.lang, 'ldl.wind')} ${c.windText}`, `${t(state.lang, 'ldl.gusts')} ${c.gustsText}`],
+    [`${t(state.lang, 'ldl.pressure')} ${c.pressure.value} ${c.pressure.unit}`, `${t(state.lang, 'ldl.visibility')} ${c.visibility} ${c.visibilityUnit}`],
+  ];
+}
+
+function renderLdl() {
+  const blocks = ldlBlocks(state.vm);
+  if (!blocks.length) return;
+  const [a, b] = blocks[ldlIndex % blocks.length];
+  $('ldl-a').textContent = a;
+  $('ldl-b').textContent = b;
+}
+
+function startLdl() {
+  stopLdl();
+  if (state.ldl === 'off' || state.ldl === 'crawl') return;
+  ldlIndex = 0;
+  renderLdl();
+  ldlTimer = setInterval(() => {
+    ldlIndex += 1;
+    renderLdl();
+  }, 4200);
+}
+
+function stopLdl() {
+  if (ldlTimer) clearInterval(ldlTimer);
+  ldlTimer = null;
+}
+
+/** Apply the chosen LDL type to the crawler strip. */
+function applyLdlMode() {
+  const container = $('crawler-container');
+  if (!container) return;
+  ['ldl-both', 'ldl-obs', 'ldl-crawl', 'ldl-off'].forEach((name) => container.classList.remove(name));
+  container.classList.add(`ldl-${state.ldl}`);
+  if (state.ldl === 'off') container.classList.add('hidden');
+}
+
 function showCrawl() {
+  applyLdlMode();
+  if (state.ldl === 'off') return;
   const text = $('crawl-text');
-  if (!text || !text.textContent.trim()) return;
+  const hasCrawl = Boolean(text && text.textContent.trim());
+  if (!hasCrawl && state.ldl === 'crawl') return;
   $('crawler-container').classList.remove('hidden');
   $('crawler-container').classList.add('shown');
-  setTimeout(() => startCrawl(), 450);
+  if (hasCrawl) setTimeout(() => startCrawl(), 450);
+  startLdl();
 }
 
 function startCrawl() {
@@ -1112,6 +1223,18 @@ function startCrawl() {
   else if (length > screenTime * fast) seconds = length / fast;
   else seconds = screenTime;
 
+  // With the LDL block on the right the marquee viewport is narrower than the
+  // strip, so start the text just past its edge instead of at a fixed 1250 px
+  // (otherwise it spends the first seconds travelling off-screen). The travel
+  // distance changes, so the duration is scaled to keep the reading speed.
+  const viewport = $('crawl-viewport');
+  const startOffset = Math.max(560, Math.round((viewport?.clientWidth || 800) + 24));
+  const width = el.scrollWidth || 0;
+  const distance = startOffset + width;
+  const baseDistance = 1250 + width;
+  seconds = width ? seconds * (distance / baseDistance) : seconds;
+  el.style.setProperty('--crawl-start', `${startOffset}px`);
+
   el.classList.remove('animate');
   forceReflow(el);
   el.style.animationDuration = `${Math.max(seconds, 12)}s`;
@@ -1119,6 +1242,7 @@ function startCrawl() {
 }
 
 function hideCrawl() {
+  stopLdl();
   $('crawler-container').classList.add('hidden');
   $('crawler-container').classList.remove('shown');
   $('crawl-text').classList.remove('animate');
@@ -1178,6 +1302,8 @@ function resetStage() {
   stage.pausedIndex = null;
   stopClock();
   hideCrawl();
+  stopLdl();
+  Regional.reset();
   clearTimeout(hintTimer);
   $('run-hint').classList.remove('is-visible');
   $('source-badge').classList.remove('is-visible');
@@ -1334,6 +1460,9 @@ async function runShow() {
   // No air-quality service tonight? Drop that page instead of showing an empty
   // one; the timeline is built from the same list, so the two stay in sync.
   if (!state.air) segments = segments.filter((segment) => segment.id !== 'airQuality');
+  if (!state.regional) segments = segments.filter((segment) => segment.id !== 'regional');
+  // The 60/90/120 s dial rescales the whole loop; "auto" keeps the built-in pace.
+  segments = fitDuration(segments, state.duration === 'auto' ? null : Number(state.duration));
   state.segments = segments;
   buildTimeline(segments);
   // From here on the stage is live: a hidden tab pauses and resumes it, even
@@ -1395,6 +1524,7 @@ async function playSegments(segments, startIndex, token) {
     if (segment.id === 'current') animateCurrent(holdMs, token);
     if (segment.page === 'radar-page') Radar.show('main');
     if (segment.page === 'zoomed-radar-page') Radar.show('zoom');
+    if (segment.page === 'regional-page') Regional.show();
     const narration = narrate(segment.page, script);
 
     if (!(await sleep(holdMs, token))) return;
@@ -1416,6 +1546,7 @@ async function playSegments(segments, startIndex, token) {
 
     hidePage(page);
     if (segment.page === 'radar-page' || segment.page === 'zoomed-radar-page') Radar.hide();
+    if (segment.page === 'regional-page') Regional.hide();
     if (!(await sleep(650, token))) return;
     resetProgress();
   }

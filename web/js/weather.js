@@ -277,6 +277,59 @@ function narrativeFor(kind, day, lang, placeName) {
  * @param {object} opts  { lang, units, place, now }
  */
 /* ------------------------------------------------------------------ *
+ * Regional map model
+ * ------------------------------------------------------------------ */
+
+/**
+ * Turn the centre place + nearby cities + their current conditions into what
+ * the regional map draws. Points without a temperature are dropped.
+ *
+ * @param {{center:{name:string,lat:number,lon:number}, cities:Array<object>}} input
+ * @param {{units?:string, lang?:string, forecasts?:Array<object>}} opts
+ */
+export function buildRegionalModel(input, opts = {}) {
+  const units = opts.units === 'imperial' ? 'imperial' : 'metric';
+  const lang = opts.lang === 'en' ? 'en' : 'id';
+  const forecasts = opts.forecasts || [];
+  const center = input?.center || {};
+  const points = [];
+
+  const centreForecast = forecasts[0] || {};
+  const centreCurrent = centreForecast.current || {};
+  if (Number.isFinite(centreCurrent.temperature_2m)) {
+    const code = normalizeCode(centreCurrent.weather_code) ?? 3;
+    points.push({
+      name: center.name || '',
+      lat: Number(center.lat),
+      lon: Number(center.lon),
+      temp: formatTemp(centreCurrent.temperature_2m, units),
+      code,
+      icon: conditionIcon(code, centreCurrent.is_day !== 0),
+      text: conditionText(code, lang),
+      center: true,
+    });
+  }
+
+  (input?.cities || []).forEach((city, index) => {
+    const current = forecasts[index + 1]?.current || {};
+    if (!Number.isFinite(current.temperature_2m)) return;
+    const code = normalizeCode(current.weather_code) ?? 3;
+    points.push({
+      name: city.name,
+      lat: Number(city.lat),
+      lon: Number(city.lon),
+      temp: formatTemp(current.temperature_2m, units),
+      code,
+      icon: conditionIcon(code, current.is_day !== 0),
+      text: conditionText(code, lang),
+      center: false,
+    });
+  });
+
+  return { points, units, lang };
+}
+
+/* ------------------------------------------------------------------ *
  * Almanac & air quality — products borrowed from IntelliStar 1
  * ------------------------------------------------------------------ */
 
