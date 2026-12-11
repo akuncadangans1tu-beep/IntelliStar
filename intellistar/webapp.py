@@ -163,6 +163,13 @@ class Handler(BaseHTTPRequestHandler):
             except ValidationError as exc:
                 self._json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST, head_only=head_only)
                 return
+                alert_hub = getattr(self.upstream, "alert_hub_alerts", None)
+                if callable(alert_hub):
+                    alerts = alerts + alert_hub(
+                        float(params.get("lat")),
+                        float(params.get("lon")),
+                        params.get("cc") or None,
+                    )
             except (TypeError, ValueError) as exc:
                 self._json({"error": f"invalid coordinates: {exc}"}, status=HTTPStatus.BAD_REQUEST, head_only=head_only)
                 return

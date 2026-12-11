@@ -415,12 +415,25 @@ textarea.text-input {
 /* Explicit picker shown when a query matches several places. It lives in the
    form flow (not floating like the dropdown) so it stays visible while the
    start button has focus. */
+/* The picker hangs off the search box like a real combobox, so the choice
+   appears where the user is typing instead of further down the form. */
+.place-search {
+  position: relative;
+}
+
 .place-choices {
-  margin-top: 10px;
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
   padding: 12px 14px 10px;
   border: 1px solid var(--line);
   border-radius: 3px;
   background: #0a1c2c;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+  max-height: 340px;
+  overflow-y: auto;
 }
 
 .place-choices[hidden] {
@@ -921,4 +934,17 @@ textarea.text-input {
   .setup-subtitle {
     display: none;
   }
+}
+
+/* Reminder of the city that the button will start, right above it. */
+.start-summary {
+  margin: 14px 0 6px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--amber-soft);
+  text-align: center;
+}
+
+.start-summary:empty {
+  display: none;
 }

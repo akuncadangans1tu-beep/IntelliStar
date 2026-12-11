@@ -81,7 +81,12 @@
 
 
 #alert-message{
-  background-color: rgba(0,0,0, 0.50);
+  /* EAS style banner: a heavy left rule in alert amber on a near-black bar. */
+  background-color: rgba(4, 10, 16, 0.82);
+  border-left: 8px solid #ffb02e;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
   position: absolute;
   padding-left: 20px;
   padding-right: 20px;

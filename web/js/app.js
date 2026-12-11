@@ -210,6 +210,13 @@ function updateSelectedPlaceLabel() {
   const detail = [state.place.region, state.place.country].filter(Boolean).join(' · ');
   el.textContent = `${t(state.lang, 'setup.selected')}: ${state.place.name}${detail ? ` — ${detail}` : ''}`;
   el.hidden = false;
+
+  const summary = $('start-summary');
+  if (summary) {
+    const label = detail ? `${state.place.name} — ${detail}` : state.place.name;
+    summary.textContent = `${t(state.lang, 'setup.willShow', { place: label })} `
+      + t(state.lang, 'setup.confirmPlace');
+  }
 }
 
 /* ================================================================== *
@@ -422,6 +429,52 @@ function chooseSuggestion(index) {
   choosePlace(suggestionsData[index]);
 }
 
+/**
+ * Enter in the location field: take the highlighted suggestion, the only
+ * match, or resolve what was typed into a list the user can pick from.
+ */
+async function pickFromInput() {
+  const typed = $('place-input').value.trim();
+  if (activeSuggestion >= 0) {
+    chooseSuggestion(activeSuggestion);
+    return;
+  }
+  if (suggestionsData.length === 1) {
+    chooseSuggestion(0);
+    return;
+  }
+  if (suggestionsData.length > 1) {
+    // Copy first: hideSuggestions() empties suggestionsData.
+    const matches = suggestionsData.slice();
+    hideSuggestions();
+    renderPlaceChoices(matches, typed);
+    setStatus(t(state.lang, 'setup.pickLocation'));
+    return;
+  }
+  if (typed.length < 2) {
+    setStatus(t(state.lang, 'setup.needMore'), 'error');
+    return;
+  }
+  // Nothing cached yet: search now, then show the outcome as a list.
+  setStatus(t(state.lang, 'setup.searching'));
+  try {
+    const results = await searchPlaces(typed, state.lang);
+    if (!results.length) {
+      setStatus(t(state.lang, 'setup.noResults'), 'error');
+      return;
+    }
+    if (results.length === 1) {
+      choosePlace(results[0]);
+      return;
+    }
+    hideSuggestions();
+    renderPlaceChoices(results, typed);
+    setStatus(t(state.lang, 'setup.pickLocation'));
+  } catch {
+    setStatus(t(state.lang, 'setup.searchError'), 'error');
+  }
+}
+
 async function runSearch(query) {
   const text = String(query || '').trim();
   if (text.length < 2) {
@@ -444,7 +497,11 @@ async function runSearch(query) {
 }
 
 function initSetupEvents() {
-  $('setup-form').addEventListener('submit', onStart);
+  // A form submit would fire whenever Enter is pressed in any field, which used
+  // to start the broadcast with the previously selected city. Starting is now
+  // only ever a click on "Mulai".
+  $('setup-form').addEventListener('submit', (event) => event.preventDefault());
+  $('start-btn').addEventListener('click', onStart);
 
   $('lang-control').addEventListener('click', (event) => {
     const button = event.target.closest('button[data-value]');
@@ -540,21 +597,14 @@ function initSetupEvents() {
       event.preventDefault();
       setActiveSuggestion(activeSuggestion <= 0 ? items - 1 : activeSuggestion - 1);
     } else if (event.key === 'Enter') {
-      if (activeSuggestion >= 0) {
-        event.preventDefault();
-        chooseSuggestion(activeSuggestion);
-      } else if (suggestionsData.length === 1) {
-        event.preventDefault();
-        chooseSuggestion(0);
-      } else if (suggestionsData.length > 1) {
-        // Several matches: show the list and let the user choose instead of
-        // quietly using whichever result happened to rank first.
-        event.preventDefault();
-        setActiveSuggestion(0);
-        setStatus(t(state.lang, 'setup.chooseFirst'));
-      }
+      // Enter only ever picks a place. It never starts the broadcast, so a
+      // half-typed city can no longer be sent to the screen.
+      event.preventDefault();
+      pickFromInput();
     } else if (event.key === 'Escape') {
       hideSuggestions();
+      hidePlaceChoices();
+      setStatus('');
     }
   });
 
@@ -724,6 +774,13 @@ async function onStart(event) {
   saveSettings();
   $('setup').classList.add('is-hidden');
   $('setup').setAttribute('aria-hidden', 'true');
+  // Once the fade/slide is over the console is removed from the layout
+  // entirely. A half-finished transition used to leave a dark sliver of the
+  // setup card sitting over the broadcast.
+  clearTimeout(setupHideTimer);
+  setupHideTimer = setTimeout(() => {
+    if ($('setup').classList.contains('is-hidden')) $('setup').hidden = true;
+  }, 450);
 
   if (state.music) {
     music.setEnabled(true);
@@ -761,7 +818,7 @@ async function loadWeatherData() {
   state.vmAlt = {};
   state.vm = buildViewModel(raw, { lang: state.lang, units: state.units, place });
   const [alerts, airPayload, regional] = await Promise.all([
-    fetchAlerts(place.lat, place.lon),
+    fetchAlerts(place.lat, place.lon, place.countryCode || ''),
     fetchAirQuality(place.lat, place.lon),
     loadRegional(place),
   ]);
@@ -787,6 +844,15 @@ async function loadWeatherData() {
  * list as a fallback, then one Open-Meteo request for all of their conditions.
  */
 async function loadRegional(place) {
+  try {
+    return await buildRegional(place);
+  } catch (error) {
+    console.warn('[IntelliStar] regional data unavailable', error);
+    return null;
+  }
+}
+
+async function buildRegional(place) {
   const name = String(place.name || '').toLowerCase();
   // The selected city is the centre of the map, so it must not come back as
   // one of its own neighbours (Overpass returns it inside the radius).
@@ -1005,11 +1071,37 @@ function alertText(alert, { compact = false } = {}) {
   return `<strong>${event}</strong>${badge}${metaLine}${headline}${instruction}${body}`;
 }
 
+/**
+ * The on-screen banner: the location's own CAP/EAS headline, shown while an
+ * alert page is on air exactly like a real EAS crawl banner.
+ */
+export function showAlertBanner() {
+  const el = $('alert-message');
+  const alert = state.alerts?.[0];
+  if (!el) return;
+  if (!alert) {
+    hideAlertBanner();
+    return;
+  }
+  const label = alertEventLabel(alert, state.lang);
+  const code = eventCode(alert.event);
+  const parts = [code ? `${code} · ${label}` : label];
+  if (alert.area) parts.push(alert.area);
+  el.textContent = parts.join('  —  ');
+  el.classList.add('shown');
+}
+
+function hideAlertBanner() {
+  const el = $('alert-message');
+  if (el) el.classList.remove('shown');
+}
+
 export function renderAlerts() {
   const alerts = state.alerts;
   const easBar = $('alert-eas');
   if (!alerts.length) {
-    $('single-alert0').innerHTML = '';
+    // Never leave the alert page blank: an empty panel reads as a broken box.
+    $('single-alert0').innerHTML = `<span class="alert-empty">${escapeHtml(t(state.lang, 'alert.none'))}</span>`;
     ['alert0', 'alert1', 'alert2'].forEach((id) => { $(id).innerHTML = ''; });
     if (easBar) easBar.hidden = true;
     return;
@@ -1526,6 +1618,8 @@ function resetStage() {
 
 function showSetup() {
   cancelRun();
+  clearTimeout(setupHideTimer);
+  $('setup').hidden = false;
   document.body.classList.add('setup-open');
   clearTimeout(musicTimer);
   music.stop();
@@ -1629,10 +1723,9 @@ async function runShow() {
   document.body.classList.remove('setup-open');
 
   let segments = buildSegments(state.flavor, { alerts: state.alerts.length, isDay: vm.isDay });
-  // No air-quality service tonight? Drop that page instead of showing an empty
-  // one; the timeline is built from the same list, so the two stay in sync.
-  if (!state.air) segments = segments.filter((segment) => segment.id !== 'airQuality');
-  if (!state.regional) segments = segments.filter((segment) => segment.id !== 'regional');
+  // Every page stays in the show even when its data source is unreachable: the
+  // radar, regional and air pages each draw their own fallback notice. Filtering
+  // them out here made whole sections vanish from the broadcast.
   // The 60/90/120 s dial rescales the whole loop; "auto" keeps the built-in pace.
   segments = fitDuration(segments, state.duration === 'auto' ? null : Number(state.duration));
   state.segments = segments;
@@ -1699,6 +1792,9 @@ async function playSegments(segments, startIndex, token) {
     const holdMs = narrationHold(segment.dur, script);
     preparePage(page, i === 0);
     startProgress(holdMs);
+    // The alert banner belongs to the alert pages only.
+    if (segment.id === 'singleAlert' || segment.id === 'multipleAlerts') showAlertBanner();
+    else hideAlertBanner();
 
     if (segment.id === 'current') animateCurrent(holdMs, token);
     if (segment.page === 'radar-page') Radar.show('main');
@@ -1727,6 +1823,7 @@ async function playSegments(segments, startIndex, token) {
     }
 
     hidePage(page);
+    if (segment.id === 'singleAlert' || segment.id === 'multipleAlerts') hideAlertBanner();
     if (segment.page === 'radar-page' || segment.page === 'zoomed-radar-page') Radar.hide();
     if (segment.page === 'regional-page') Regional.hide();
     if (!(await sleep(650, token))) return;
@@ -1878,15 +1975,15 @@ function onGlobalKey(event) {
  * ================================================================== */
 
 const BASE_CANVAS = { width: 1920, height: 1080 };
+let setupHideTimer = 0;
 
 /** Scale the fixed 1920×1080 broadcast canvas to the viewport. */
 function resizeCanvas() {
   const frame = $('render-frame');
   if (!frame) return;
-  const scale = Math.min(
-    window.innerWidth / BASE_CANVAS.width,
-    window.innerHeight / BASE_CANVAS.height,
-  );
+  const width = window.innerWidth || document.documentElement.clientWidth || BASE_CANVAS.width;
+  const height = window.innerHeight || document.documentElement.clientHeight || BASE_CANVAS.height;
+  const scale = Math.min(width / BASE_CANVAS.width, height / BASE_CANVAS.height) || 1;
   frame.style.transform = `scale(${scale})`;
 }
 
@@ -1897,8 +1994,17 @@ function resizeCanvas() {
 function init() {
   loadSettings();
   resizeCanvas();
+  // Frames that are not laid out yet report 0×0: measure again on the next
+  // frame, after fonts settle, and whenever the visual viewport changes (mobile
+  // browser bars). Without this the 1920×1080 canvas stayed unscaled and the
+  // broadcast was cropped to its top-left corner.
+  requestAnimationFrame(resizeCanvas);
+  setTimeout(resizeCanvas, 250);
+  if (document.fonts?.ready) document.fonts.ready.then(resizeCanvas).catch(() => {});
+  window.addEventListener('load', resizeCanvas);
   window.addEventListener('resize', resizeCanvas);
   window.addEventListener('orientationchange', resizeCanvas);
+  window.visualViewport?.addEventListener('resize', resizeCanvas);
   syncControls();
   applyLiteMode();
   refreshI18n();

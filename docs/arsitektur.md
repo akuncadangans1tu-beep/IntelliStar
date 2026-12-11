@@ -191,6 +191,7 @@ raster CARTO sejak 2026 mewajibkan kunci API dan menampilkan tanda air
                      │    ├─ /api/forecast ─────────┼──► Open-Meteo
                      │    ├─ /api/geocode  ─────────┼──► Open-Meteo Geocoding
                      │    └─ /api/alerts   ─────────┼──► api.weather.gov (AS) + GDACS (dunia)
+                     │                               └──► CAP Alert Hub (negara lokasi)
                      └──────────────────────────────┘
                           intellistar/upstream.py
                           (cache TTL + validasi)
@@ -316,7 +317,9 @@ flavor asli tidak pernah dimutasi.
 - `fetchAirQuality`: Open-Meteo Air Quality (tanpa kunci) untuk `us_aqi`,
   PM2.5/PM10/O₃/NO₂/SO₂/CO. Gagal → `null`, dan halaman udara otomatis
   dilewati dari flavor (bukan halaman kosong).
-- `fetchAlerts`: `/api/alerts` (NWS untuk AS + GDACS sedunia, sudah digabung server).
+- `fetchAlerts`: `/api/alerts` (NWS + GDACS + CAP Alert Hub; server yang menggabungkan).
+- Halaman peta, peta regional, almanak, dan kualitas udara **selalu ikut tayangan**; bila datanya
+  tidak tersedia, halaman menampilkan pemberitahuan sendiri (tidak lagi dibuang dari urutan).
 - `alerts.js`: kode peristiwa SAME, header `ZCZC`, urutan keparahan, dan label GDACS dwibahasa.
 - `/api/geocode`: proxy yang kini juga memanggil GeoNames (username dari
   `INTELLISTAR_GEONAMES_USER`, bawaan `demo`), menggabungkan hasil dengan
@@ -410,7 +413,7 @@ flavor asli tidak pernah dimutasi.
 | `GET /api/health` | — | `{status, app, version, weather, demo_fallback, time}` |
 | `GET /api/forecast` | `lat`, `lon` | JSON Open-Meteo, cache 5 menit |
 | `GET /api/geocode` | `q`, `lang` | `{results: [...]}`, cache 24 jam |
-| `GET /api/alerts` | `lat`, `lon` | `{alerts: [...]}` — NWS (AS) + GDACS (radius 750 km), feed GDACS di-cache 5 menit |
+| `GET /api/alerts` | `lat`, `lon`, `cc` | `{alerts: [...]}` — NWS (AS) + GDACS (radius 750 km) + CAP Filtered Alert Hub (negara `cc`), feed di-cache 5 menit, dokumen CAP 30 menit |
 
 Kesalahan:
 

@@ -1346,7 +1346,8 @@ test('the suggestion list is an explicit picker', async () => {
   assert.ok(app.includes("'setup.results'"), 'the list announces how many results there are');
   assert.ok(app.includes('renderPlaceChoices(results, typed)'), 'an ambiguous query opens the list');
   assert.ok(app.includes("if (results.length > 1)"), 'the first result is no longer picked silently');
-  assert.ok(app.includes("setActiveSuggestion(0)"), 'Enter highlights instead of blind-submitting');
+  assert.ok(app.includes("event.preventDefault();\n      pickFromInput();"),
+    'Enter resolves the place instead of blind-submitting');
 
   const css = await readFile(new URL('../css/setup.css', import.meta.url), 'utf8');
   assert.ok(css.includes('.suggestion-head'));
@@ -1438,4 +1439,80 @@ test('the place picker is a real list, not only the focus-bound dropdown', async
   const css = await readFile(new URL('../css/setup.css', import.meta.url), 'utf8');
   assert.ok(css.includes('.place-choices'));
   assert.ok(css.includes('.place-choice-name'));
+});
+
+test('Enter in the location field never starts the broadcast', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const startTag = html.match(/<button[^>]*id="start-btn"[^>]*>/)[0];
+  assert.ok(startTag.includes('type="button"'), 'the start button is not a submit button');
+
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes("$('setup-form').addEventListener('submit', (event) => event.preventDefault())"),
+    'implicit form submission is blocked');
+  assert.ok(app.includes("$('start-btn').addEventListener('click', onStart)"),
+    'the broadcast starts from an explicit click');
+  assert.ok(app.includes('async function pickFromInput'), 'Enter resolves the typed place');
+  assert.equal(app.includes("addEventListener('submit', onStart)"), false,
+    'submitting no longer starts the show');
+});
+
+test('the broadcast keeps the map, regional, almanac and air pages', async () => {
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.equal(/segments\s*=\s*segments\.filter\(\s*\(segment\)\s*=>\s*segment\.id\s*!==\s*'airQuality'/.test(app), false,
+    'the air page is not dropped when the service is down');
+  assert.equal(/segments\s*=\s*segments\.filter\(\s*\(segment\)\s*=>\s*segment\.id\s*!==\s*'regional'/.test(app), false,
+    'the regional page is not dropped when the map service is down');
+  assert.ok(app.includes('async function buildRegional'), 'regional data is wrapped in a guard');
+  assert.ok(app.includes("console.warn('[IntelliStar] regional data unavailable'"), 'a failure is reported, not thrown');
+
+  const regional = await readFile(new URL('../js/regional.js', import.meta.url), 'utf8');
+  assert.ok(regional.includes('regional-fallback'), 'the map page has its own fallback');
+});
+
+test('CAP alerts from the Filtered Alert Hub are a supported source', async () => {
+  const api = await readFile(new URL('../js/api.js', import.meta.url), 'utf8');
+  assert.ok(api.includes('params.cc = String(countryCode).toUpperCase()'),
+    'the country code travels with the alert request');
+
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes("fetchAlerts(place.lat, place.lon, place.countryCode || '')"));
+
+  const upstream = await readFile(new URL('../../intellistar/upstream.py', import.meta.url), 'utf8');
+  assert.ok(upstream.includes('ALERT_HUB_RSS'));
+  assert.ok(upstream.includes('parse_cap_alert'));
+  assert.ok(upstream.includes('def alert_hub_alerts'));
+});
+
+test('the alert banner carries the location CAP product on air', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('id="alert-message"'));
+  assert.ok(html.includes('id="start-summary"'), 'the city is spelled out above the button');
+
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes('export function showAlertBanner'));
+  assert.ok(app.includes("if (segment.id === 'singleAlert' || segment.id === 'multipleAlerts') showAlertBanner()"));
+
+  const css = await readFile(new URL('../css/settings.css', import.meta.url), 'utf8');
+  assert.ok(/#alert-message\{[^}]*border-left/.test(css), 'the banner looks like an EAS bar');
+
+  const setup = await readFile(new URL('../css/setup.css', import.meta.url), 'utf8');
+  assert.ok(/\.place-choices\s*\{[^}]*position:\s*absolute/.test(setup),
+    'the picker is anchored to the search box');
+  assert.ok(setup.includes('.start-summary'));
+});
+
+test('the alert pages behave like every other page', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const single = html.match(/<div id="single-alert-page"[^>]*>/)[0];
+  assert.ok(single.includes('regular-page-container'), 'the alert page shares the page transform');
+  assert.equal(single.includes('top: 101%'), false);
+
+  const css = await readFile(new URL('../css/alert.css', import.meta.url), 'utf8');
+  assert.equal(/top:\s*101%/.test(css.replace(/\/\*[\s\S]*?\*\//g, '')), false,
+    'the old off-panel hack is gone');
+  assert.ok(css.includes('.alert-empty'), 'an empty alert page still says something');
+  assert.ok(/\.alert-content \.narrative-text/.test(css), 'long alert copy stays inside the panel');
+
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes("'alert.none'"), 'the empty state is localised');
 });

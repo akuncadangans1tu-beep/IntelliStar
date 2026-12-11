@@ -8,9 +8,27 @@
   border-bottom: 3px solid rgba(255, 255, 255, 0.75);
 }
 
+/* The alert pages are ordinary pages: they enter with the same transform as
+   every other panel. The old `top: 101%` hack fought with the transform and
+   could park the page half off the panel, which looked like an empty black
+   block where the alert should be. */
 .alert-page-container{
-  top: 101%;
-  left: 0px;
+  width: 100%;
+  height: 100%;
+}
+
+.alert-content{
+  width: 100%;
+  height: 525px;
+  overflow: hidden;
+}
+
+/* Shown instead of a blank page when the location has no active alert. */
+.alert-empty{
+  margin: 40px;
+  font-size: 44px;
+  line-height: 1.25;
+  color: rgba(238, 246, 255, 0.82);
 }
 
 .multiple-alert-text{
@@ -67,4 +85,14 @@
   display: block;
   margin-top: 6px;
   color: #eef6ff;
+}
+
+/* Alert copy is long: keep it inside the 525px panel instead of overflowing. */
+.alert-content .narrative-text,
+.alert-content #single-alert0 {
+  font-size: 40px;
+  line-height: 1.3;
+  margin: 18px 36px;
+  max-height: 470px;
+  overflow: hidden;
 }

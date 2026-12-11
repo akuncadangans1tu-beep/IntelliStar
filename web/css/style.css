@@ -1,5 +1,10 @@
+html,
 body{
   background-color: black;
+  /* A wide child must never create a sideways scroll that hides the left
+     column of the stage. */
+  max-width: 100%;
+  overflow-x: hidden;
 }
 
 ::selection {
