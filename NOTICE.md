@@ -13,6 +13,22 @@ trademarks, fonts, logos or data.
 
 ---
 
+## MistWeatherMedia/intellistar-1 — Visual Generasi 1 assets
+
+`web/images/gen1/*` (product panel artwork, the blue LDL template, tabs and
+banners) is copied from
+[MistWeatherMedia/intellistar-1](https://github.com/MistWeatherMedia/intellistar-1)
+(`webroot/images/`), which is released under **GNU GPL v3.0**. Those files are
+therefore **GPL-3.0, not MIT**; the full text ships as
+`web/images/gen1/LICENSE`. The MIT license at the root of this repository does
+not apply to that directory.
+
+Only the artwork is reused. No JavaScript or CSS from that project is copied —
+`web/css/gen1.css` is written for this app, using colour values read from
+`intellistar-32-2009.css` (with attribution).
+
+---
+
 ## qconrad/intellistar-emulator
 
 Large parts of the visual layer come from

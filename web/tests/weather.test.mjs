@@ -959,7 +959,28 @@ test('the LDL reads its labels and markup from the page', async () => {
   assert.ok(html.includes('id="crawl-viewport"'), 'the marquee still has its own box');
 
   const css = await readFile(new URL('../css/crawl.css', import.meta.url), 'utf8');
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.ok(css.includes('.ldl-both') && css.includes('.ldl-obs') && css.includes('.ldl-crawl'));
+
+  // The observation block must never be squeezed: a shrinking flex item is what
+  // cut "Pressure 1010 mb" off mid-word in the live preview.
+  assert.ok(
+    !/#ldl-container\s*\{[^}]*max-width:\s*62%/.test(css),
+    'the LDL block does not cap itself at 62% of the bar',
+  );
+  assert.ok(
+    /#ldl-container\s*\{[^}]*flex:\s*0 0 auto/.test(css),
+    'the LDL block keeps its natural width',
+  );
+  assert.ok(
+    /#crawl-viewport\s*\{[^}]*min-width:\s*0/.test(css),
+    'the crawl viewport is the part that gives up space',
+  );
+
+  // Readings render as a label over a value so the reference LDL can set the
+  // gold header and the big number separately.
+  assert.ok(app.includes("className = 'ldl-label'"), 'LDL builds a label span');
+  assert.ok(app.includes("className = 'ldl-value'"), 'LDL builds a value span');
 
   for (const key of ['both', 'obs', 'crawl', 'off']) {
     assert.ok(t('id', `ldl.${key}`).length > 0, `id ldl.${key}`);
@@ -1565,6 +1586,35 @@ test('the start screen offers three visuals, each scoped to its own body class',
     assert.notEqual(t(lang, 'setup.visual'), 'setup.visual');
   }
 });
+
+test('the Generation 1 skin uses the reference artwork it ships with', async () => {
+  const cssPath = new URL('../css/gen1.css', import.meta.url);
+  const css = await readFile(cssPath, 'utf8');
+  const urls = [...css.matchAll(/url\("([^"]+)"\)/g)].map((m) => m[1]);
+  assert.ok(urls.length >= 8, `gen1.css references the artwork (${urls.length} refs)`);
+
+  for (const ref of new Set(urls)) {
+    const file = new URL(ref, cssPath);
+    const bytes = await readFile(file).catch(() => null);
+    assert.ok(bytes && bytes.length > 0, `${ref} exists and is not empty`);
+    // A 0-byte or HTML fallback would still "exist"; make sure it is a PNG.
+    assert.equal(bytes.subarray(1, 4).toString(), 'PNG', `${ref} is a PNG`);
+  }
+
+  // The imported art is GPL-3.0, the code is MIT: both licences must ship.
+  const assetLicense = await readFile(new URL('../images/gen1/LICENSE', import.meta.url), 'utf8');
+  assert.ok(assetLicense.includes('GNU GENERAL PUBLIC LICENSE'), 'asset licence shipped');
+  const credits = await readFile(new URL('../images/gen1/README.md', import.meta.url), 'utf8');
+  assert.ok(credits.includes('GPL'), 'asset credits name the licence');
+  assert.ok(credits.includes('MistWeatherMedia/intellistar-1'), 'asset credits name the source');
+
+  // Alert products sit on the dark bulletin box, so their copy is light.
+  assert.ok(
+    /body\.visual-gen1 \.alert-content \.narrative-text \{[^}]*color: #f2f6ff/.test(css),
+    'alert copy is light on the bulletin box',
+  );
+});
+
 
 test('a stored pre-version-2 flavour cannot keep hiding whole sections', async () => {
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');

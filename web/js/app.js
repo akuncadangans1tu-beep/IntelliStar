@@ -1447,20 +1447,39 @@ let ldlIndex = 0;
 function ldlBlocks(vm) {
   const c = vm?.current;
   if (!c) return [];
+  const block = (label, value) => ({ label: t(state.lang, `ldl.${label}`), value });
   return [
-    [`${t(state.lang, 'ldl.temp')} ${c.temp}°`, `${t(state.lang, 'ldl.feels')} ${c.feels}°`],
-    [`${t(state.lang, 'ldl.humidity')} ${c.humidity}%`, `${t(state.lang, 'ldl.dew')} ${c.dew}°`],
-    [`${t(state.lang, 'ldl.wind')} ${c.windText}`, `${t(state.lang, 'ldl.gusts')} ${c.gustsText}`],
-    [`${t(state.lang, 'ldl.pressure')} ${c.pressure.value} ${c.pressure.unit}`, `${t(state.lang, 'ldl.visibility')} ${c.visibility} ${c.visibilityUnit}`],
+    [block('temp', `${c.temp}°`), block('feels', `${c.feels}°`)],
+    [block('humidity', `${c.humidity}%`), block('dew', `${c.dew}°`)],
+    [block('wind', c.windText), block('gusts', c.gustsText)],
+    [block('pressure', `${c.pressure.value} ${c.pressure.unit}`), block('visibility', `${c.visibility} ${c.visibilityUnit}`)],
   ];
+}
+
+/** One LDL reading: a small label over a big value, as on the IntelliStar 1 line. */
+function ldlField(el, field) {
+  const label = document.createElement('span');
+  label.className = 'ldl-label';
+  label.textContent = field.label;
+  const value = document.createElement('span');
+  value.className = 'ldl-value';
+  value.textContent = field.value;
+  el.replaceChildren(label, value);
 }
 
 function renderLdl() {
   const blocks = ldlBlocks(state.vm);
   if (!blocks.length) return;
   const [a, b] = blocks[ldlIndex % blocks.length];
-  $('ldl-a').textContent = a;
-  $('ldl-b').textContent = b;
+  ldlField($('ldl-a'), a);
+  ldlField($('ldl-b'), b);
+
+  // Belt and braces: a very long translation could still overrun the bar, so if
+  // the readings do not fit, step the type down instead of letting them clip.
+  const container = $('ldl-container');
+  if (!container) return;
+  const overflows = container.scrollWidth > container.clientWidth + 2;
+  container.classList.toggle('ldl-compact', overflows);
 }
 
 function startLdl() {
@@ -2069,6 +2088,7 @@ function init() {
 
   window.IntelliStar = {
     applyVisual,
+    renderLdl,
     toggleLoop,
     toggleMusic,
     showSetup,
