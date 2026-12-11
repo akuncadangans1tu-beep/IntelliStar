@@ -30,7 +30,8 @@ import { Radar } from './radar.js';
 import { QUICK_PLACES, haversineKm, nearbyPlaces, searchLocalPlaces, repairStoredPlace } from './places.js';
 import { buildSegments, fitDuration } from './flavors.js';
 import { prefersLiteMode, applyLiteClass } from './perf.js';
-import { Speech, estimateSpeechMs, loadVoices, narrationFor, ttsVoiceList, voiceById, voiceLabel } from './tts.js';
+import { Speech, estimateSpeechMs, loadVoices, ttsVoiceList, voiceById, voiceLabel } from './tts.js';
+import { greetingFor, narrationFor } from './narration.js';
 import {
   BroadcastRecorder,
   RECORD_FPS_OPTIONS,
@@ -2123,7 +2124,7 @@ async function runShow() {
   if (speech.enabled) {
     const voice = voiceById(state.tts);
     greetingSpeech = speech.speak(
-      t(voice.lang || state.lang, 'tts.greeting', { place: vm.place.name }),
+      greetingFor(voice.lang || state.lang, vm.place.name),
     );
   }
   if (!(await sleep(GREETING_HOLD_MS, token))) return;

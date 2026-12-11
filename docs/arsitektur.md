@@ -372,6 +372,32 @@ id                (google) ─► selesai
   WebSocket, dan **satu handshake nyata** melawan server socket lokal, supaya
   protokolnya terverifikasi tanpa jaringan luar.
 
+### Narasi dalam bahasa suara
+
+Teks di layar hanya ada dalam bahasa Indonesia dan Inggris, dan dulu narasi
+meminjam teks itu apa pun suara yang dipilih: suara Jepang membaca kalimat
+Inggris. Sekarang setiap bahasa di menu punya naskahnya sendiri.
+
+- `web/js/narration.js` adalah satu-satunya pintu narasi. Ia menerima id
+  halaman, view model, dan bahasa suara, lalu memilih sumber kalimat:
+  **id/en** → naskah panjang di `i18n.js` (produk aslinya), **29 bahasa lain**
+  → paket di `web/js/narration-packs-*.js`.
+- Satu paket berisi 15 kalimat (sapaan, kondisi saat ini, hari ini, malam ini,
+  besok, besok malam, tujuh hari, almanak, kualitas udara, radar, perbesaran
+  radar, peringatan, batas waktu peringatan, pesan tidak tersedia) ditambah
+  **29 nama kondisi WMO** dan **dua satuan angin yang dieja** — "kilometer per
+  jam", bukan "km/h", karena suara neural membacanya huruf per huruf.
+- Kalimat sengaja pendek dan kondisi berdiri sebagai kalimat sendiri
+  (`{condition}. Suhu {temp} …`) supaya urutan kata bahasa apa pun tetap wajar.
+- Angka, satuan suhu, dan waktu datang dari view model yang sama dengan
+  halaman, jadi yang berubah hanya kata-katanya, bukan datanya.
+- Bila sebuah bahasa belum punya paket, narasi kembali ke naskah Inggris —
+  tidak pernah menampilkan placeholder atau kalimat kosong.
+
+Uji `web/tests/narration.test.mjs` memeriksa ketiga puluh satu bahasa: setiap
+kalimat punya placeholder yang wajib, setiap kondisi punya kata, dan hasilnya
+tidak mengandung `{`, `undefined`, atau `NaN`.
+
 ### Katalog suara di sisi peramban
 
 Daftar suara dulu hanya datang dari `GET /api/tts/voices`. Dengan `server.py` itu

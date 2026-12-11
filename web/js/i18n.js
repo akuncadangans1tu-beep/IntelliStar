@@ -57,7 +57,7 @@ const STRINGS = {
     'tts.groupId': 'Bahasa Indonesia',
     'tts.groupEn': 'English',
     'tts.groupOther': 'Bahasa lain',
-    'tts.easHint': 'Suara neural Microsoft Edge — gratis, tanpa kunci API, 60+ bahasa termasuk Indonesia, Jawa, dan Sunda. [VT] James dari EAS Tools tetap tersedia (batas 50 permintaan/hari). Bila layanan tidak terjangkau, narasi memakai suara cadangan.',
+    'tts.easHint': 'Suara neural Microsoft Edge — gratis, tanpa kunci API, 60+ bahasa termasuk Indonesia, Jawa, dan Sunda. Narasi mengikuti bahasa suara yang dipilih, jadi suara Jepang membaca dalam bahasa Jepang. [VT] James dari EAS Tools tetap tersedia (batas 50 permintaan/hari). Bila layanan tidak terjangkau, narasi memakai suara cadangan.',
     'tts.greeting': 'Ini cuaca Anda di {place}.',
     'tts.current':
       'Saat ini {condition}, suhu {temp} derajat, terasa seperti {feels} derajat. Kelembapan {humidity} persen. Angin {wind}.',
@@ -405,7 +405,7 @@ const STRINGS = {
     'tts.groupId': 'Indonesian',
     'tts.groupEn': 'English',
     'tts.groupOther': 'Other languages',
-    'tts.easHint': 'Microsoft Edge neural voices — free, no API key, 60+ languages including Indonesian, Javanese, and Sundanese. The [VT] James voice from EAS Tools is still there (50 requests/day). If the service is unreachable, narration falls back to another voice.',
+    'tts.easHint': 'Microsoft Edge neural voices — free, no API key, 60+ languages including Indonesian, Javanese, and Sundanese. Narration follows the language of the chosen voice, so a Japanese voice reads in Japanese. The [VT] James voice from EAS Tools is still there (50 requests/day). If the service is unreachable, narration falls back to another voice.',
     'tts.greeting': 'Here is your weather for {place}.',
     'tts.current':
       'Right now: {condition}, {temp} degrees, feels like {feels}. Humidity {humidity} percent. Wind {wind}.',
