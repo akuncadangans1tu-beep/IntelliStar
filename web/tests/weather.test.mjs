@@ -1587,6 +1587,35 @@ test('the start screen offers three visuals, each scoped to its own body class',
   }
 });
 
+test('the Generation 1 skin uses the reference artwork it ships with', async () => {
+  const cssPath = new URL('../css/gen1.css', import.meta.url);
+  const css = await readFile(cssPath, 'utf8');
+  const urls = [...css.matchAll(/url\("([^"]+)"\)/g)].map((m) => m[1]);
+  assert.ok(urls.length >= 8, `gen1.css references the artwork (${urls.length} refs)`);
+
+  for (const ref of new Set(urls)) {
+    const file = new URL(ref, cssPath);
+    const bytes = await readFile(file).catch(() => null);
+    assert.ok(bytes && bytes.length > 0, `${ref} exists and is not empty`);
+    // A 0-byte or HTML fallback would still "exist"; make sure it is a PNG.
+    assert.equal(bytes.subarray(1, 4).toString(), 'PNG', `${ref} is a PNG`);
+  }
+
+  // The imported art is GPL-3.0, the code is MIT: both licences must ship.
+  const assetLicense = await readFile(new URL('../images/gen1/LICENSE', import.meta.url), 'utf8');
+  assert.ok(assetLicense.includes('GNU GENERAL PUBLIC LICENSE'), 'asset licence shipped');
+  const credits = await readFile(new URL('../images/gen1/README.md', import.meta.url), 'utf8');
+  assert.ok(credits.includes('GPL'), 'asset credits name the licence');
+  assert.ok(credits.includes('MistWeatherMedia/intellistar-1'), 'asset credits name the source');
+
+  // Alert products sit on the dark bulletin box, so their copy is light.
+  assert.ok(
+    /body\.visual-gen1 \.alert-content \.narrative-text \{[^}]*color: #f2f6ff/.test(css),
+    'alert copy is light on the bulletin box',
+  );
+});
+
+
 test('a stored pre-version-2 flavour cannot keep hiding whole sections', async () => {
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.ok(app.includes('const SETTINGS_VERSION = 2'));

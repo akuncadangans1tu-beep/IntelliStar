@@ -1,37 +1,79 @@
 /**
  * gen1.css — "Visual Generasi 1" (IntelliStar 1, the intellistar-32 package).
  *
- * The colours and geometry are taken from the reference emulator's own
- * stylesheet and panel artwork (MistWeatherMedia/intellistar-1,
- * webroot/css/intellistar-32-2009.css and webroot/images/boxes/*.png):
+ * The product panels, the blue LDL and the banners are the reference package's
+ * own artwork, imported from MistWeatherMedia/intellistar-1 (GPL-3.0 — see
+ * web/images/gen1/README.md). The colour values come from its stylesheet
+ * (webroot/css/intellistar-32-2009.css):
  *
- *   product panel  frosted blue-white, rgba(194,209,232) → rgba(238,242,239)
- *   product title  white, on the scene above the panel (i1 puts `.header`
- *                  above `.box`, not inside it)
  *   body copy      #171717 on the light panel
  *   navy / blue    #00133a / #0082ea / #3174e3
- *   gold accents   #ffe26d
- *   LDL            #001239 with a blue glow and a #0082ea bottom rule
+ *   gold accents   rgb(255,226,109)
+ *   LDL labels     gold uppercase over a big white value
  *
  * Everything is scoped to `body.visual-gen1`, so the black and white visuals
  * are untouched.
  */
 
 /* The panel starts below the title, like the reference: `.header` sits at 78px
-   and `.box` at 16% of a 1080-high frame. */
+   and `.box` at 16% of a 1080-high frame. The artwork itself hangs on the page
+   body (`.page-content-container`), so the container just holds the geometry. */
 body.visual-gen1 #content-container.shown {
   top: 290px;
   height: 525px;
-  background:
-    linear-gradient(
-      180deg,
-      rgba(194, 209, 232, 0.94) 0%,
-      rgba(226, 234, 242, 0.92) 42%,
-      rgba(238, 242, 239, 0.88) 100%
-    );
-  border: 2px solid rgba(255, 255, 255, 0.6);
-  border-radius: 16px;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  background: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Product body: the real box art, stretched to the frame like the reference
+   does with `background-size: 100% 100%`. */
+body.visual-gen1 .page-content-container {
+  position: relative;
+  background-image: url("../images/gen1/current_box.png");
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  border-radius: 14px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.42);
+}
+
+/* One box per product, exactly the mapping the reference uses. */
+body.visual-gen1 #today-page .page-content-container,
+body.visual-gen1 #tomorrow-page .page-content-container {
+  background-image: url("../images/gen1/text_forecast_box.png");
+}
+
+body.visual-gen1 #tonight-page .page-content-container,
+body.visual-gen1 #tomorrow-night-page .page-content-container {
+  background-image: url("../images/gen1/daypart_box.png");
+}
+
+body.visual-gen1 #7day-page .page-content-container {
+  background-image: url("../images/gen1/7_day_box.png");
+}
+
+body.visual-gen1 #almanac-page .page-content-container {
+  background-image: url("../images/gen1/alm_climo_box.png");
+}
+
+body.visual-gen1 #air-page .page-content-container {
+  background-image: url("../images/gen1/aq_1_box.png");
+}
+
+body.visual-gen1 #single-alert-page .page-content-container,
+body.visual-gen1 #multiple-alerts-page .page-content-container {
+  background-image: url("../images/gen1/nws_headlines_box.png");
+  box-shadow: none;
+}
+
+/* The map pages are covered by the map itself, so they get the plain box art
+   only as a frame; the banner lives on their title bar (see below). */
+body.visual-gen1 #radar-page .page-content-container,
+body.visual-gen1 #zoomed-radar-page .page-content-container,
+body.visual-gen1 #regional-page .page-content-container {
+  border-radius: 0;
+  box-shadow: none;
 }
 
 /* Product title: white, above the panel, over the scene. */
@@ -70,16 +112,16 @@ body.visual-gen1 .page-container .shaded-page-content {
   background-color: transparent;
 }
 
-/* Gold rule under the content, the i1 accent colour. */
-body.visual-gen1 .page-content-container::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 5px;
-  background: linear-gradient(90deg, #ffe26d 0%, #ffd23f 55%, #f2b705 100%);
-  opacity: 0.9;
+/* The map banner doubles as the title strip on the radar and map pages. */
+body.visual-gen1 #radar-page .page-title-bar,
+body.visual-gen1 #zoomed-radar-page .page-title-bar,
+body.visual-gen1 #regional-page .page-title-bar {
+  background-image: url("../images/gen1/radar_banner.png");
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  color: #171717;
+  font-style: italic;
+  text-shadow: none;
 }
 
 /* Seven day strip: white cards with navy type. */
@@ -97,40 +139,41 @@ body.visual-gen1 .outlook-day .day-condition {
   color: #223;
 }
 
-/* Alert page on the light panel. */
+/* Alert page: the bulletin box is the dark blue panel with the red band, so the
+   copy on it has to be light — the opposite of the product panels. */
 body.visual-gen1 .alert-content .narrative-text {
-  color: #171717;
-  text-shadow: none;
+  color: #f2f6ff;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
 }
 
 body.visual-gen1 .alert-eas {
-  border-bottom-color: rgba(0, 19, 58, 0.25);
+  border-bottom-color: rgba(255, 255, 255, 0.25);
 }
 
 body.visual-gen1 .alert-eas-source {
-  color: #8a5a00;
-  border-color: rgba(138, 90, 0, 0.55);
-  background: rgba(255, 226, 109, 0.55);
+  color: #ffe26d;
+  border-color: rgba(255, 226, 109, 0.55);
+  background: rgba(255, 226, 109, 0.14);
 }
 
 body.visual-gen1 .alert-eas-code {
-  color: #00133a;
+  color: #ffffff;
 }
 
 body.visual-gen1 .alert-eas-header {
-  color: rgba(0, 19, 58, 0.7);
+  color: rgba(242, 246, 255, 0.72);
 }
 
 body.visual-gen1 .alert-meta {
-  color: #8a5a00;
+  color: #ffe26d;
 }
 
 body.visual-gen1 .alert-instruction {
-  color: #00133a;
+  color: #dfeaf7;
 }
 
 body.visual-gen1 .alert-empty {
-  color: rgba(23, 23, 23, 0.72);
+  color: rgba(242, 246, 255, 0.72);
 }
 
 /* Lower display line: the reference "blue LDL". It is two rows — the readings
@@ -156,13 +199,9 @@ body.visual-gen1 #ldl-container {
   gap: 64px;
   padding: 0 34px;
   justify-content: center;
-  background: linear-gradient(
-    90deg,
-    #021340 0%,
-    #114598 45%,
-    #0b3f74 70%,
-    #021340 100%
-  );
+  background-image: url("../images/gen1/blueldl.png");
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
   border-left: none;
 }
 
@@ -204,8 +243,10 @@ body.visual-gen1 .ldl-compact .ldl-value {
 body.visual-gen1 #crawl-viewport {
   order: 1;
   flex: 0 0 34px;
-  background-color: #001239;
-  border-top: 2px solid #0082ea;
+  background-image: url("../images/gen1/scrolltextbox.png");
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  border-top: none;
 }
 
 body.visual-gen1 #crawl-text {
