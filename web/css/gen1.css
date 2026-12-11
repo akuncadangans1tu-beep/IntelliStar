@@ -1,41 +1,116 @@
 /**
  * gen1.css — "Visual Generasi 1" (IntelliStar 1, the intellistar-32 package).
  *
- * The product panels, the blue LDL and the banners are the reference package's
- * own artwork, imported from MistWeatherMedia/intellistar-1 (GPL-3.0 — see
- * web/images/gen1/README.md). The colour values come from its stylesheet
- * (webroot/css/intellistar-32-2009.css):
+ * Laid out after the reference product frames: a bright sky scene, the product
+ * name in white on the scene with a thin white rule under it, a light band with
+ * the place name, then the frosted blue-white product box. The lower third is
+ * the blue LDL — NOW tab, place name, readings, clock and temperature plates,
+ * the weather.com mark and the TWC mark in the corner.
  *
- *   body copy      #171717 on the light panel
- *   navy / blue    #00133a / #0082ea / #3174e3
- *   gold accents   rgb(255,226,109)
- *   LDL labels     gold uppercase over a big white value
+ * The panel artwork and the LDL template are the reference package's own
+ * images, imported from MistWeatherMedia/intellistar-1 (GPL-3.0 — see
+ * web/images/gen1/README.md). Colour values come from its stylesheet
+ * (webroot/css/intellistar-32-2009.css): body copy #171717 on the light box,
+ * navy #00133a, blue #0082ea / #3174e3, gold rgb(255,226,109).
  *
  * Everything is scoped to `body.visual-gen1`, so the black and white visuals
  * are untouched.
  */
 
-/* The panel starts below the title, like the reference: `.header` sits at 78px
-   and `.box` at 16% of a 1080-high frame. The artwork itself hangs on the page
-   body (`.page-content-container`), so the container just holds the geometry. */
+/* ================================================================== *
+ * Scene: bright daytime sky
+ * ================================================================== */
+
+body.visual-gen1 #background-image {
+  background-image: url("../assets/backgrounds/gen1-sky.jpg");
+  background-position: center center;
+  background-size: cover;
+}
+
+/* The dark tint that keeps white copy readable over the classic scene would
+   muddy a daylight sky, so the Generation 1 frame drops it. */
+body.visual-gen1 .scene-sky,
+body.visual-gen1 .scene-vignette,
+body.visual-gen1 .scene-rain {
+  display: none;
+}
+
+/* ================================================================== *
+ * Product title — white on the scene, thin white rule underneath
+ * ================================================================== */
+
+body.visual-gen1 .page-title-bar {
+  height: 60px;
+  line-height: 58px;
+  padding-left: 10px;
+  font-size: 46px;
+  font-weight: bold;
+  letter-spacing: 0.01em;
+  color: #ffffff;
+  text-shadow: 0 2px 8px rgba(0, 20, 40, 0.45);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.85);
+}
+
+body.visual-gen1 .alert-title-bar {
+  background: linear-gradient(180deg, #d94a35 0%, #a12a18 100%);
+  color: #ffffff;
+  border-bottom-color: rgba(255, 255, 255, 0.5);
+  padding-left: 16px;
+}
+
+/* The place name band under the title: pale blue glass with dark bold type,
+   the "NEW YORK CITY" strip of the reference frames. */
+body.visual-gen1 #city-strip {
+  display: block;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 60px;
+  height: 36px;
+  padding-left: 14px;
+  font-family: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  font-size: 26px;
+  font-weight: bold;
+  line-height: 35px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #171717;
+  background: linear-gradient(
+    180deg,
+    rgba(228, 239, 250, 0.88) 0%,
+    rgba(203, 224, 242, 0.8) 100%
+  );
+  border-top: 1px solid rgba(255, 255, 255, 0.9);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.8);
+  overflow: hidden;
+  white-space: nowrap;
+  z-index: 4;
+}
+
+/* ================================================================== *
+ * Product body — the reference box artwork
+ * ================================================================== */
+
 body.visual-gen1 #content-container.shown {
-  top: 290px;
-  height: 525px;
+  top: 321px;
+  height: 494px;
   background: none;
   border: none;
   border-radius: 0;
   box-shadow: none;
 }
 
-/* Product body: the real box art, stretched to the frame like the reference
-   does with `background-size: 100% 100%`. */
 body.visual-gen1 .page-content-container {
-  position: relative;
+  height: 494px;
+  margin-top: 36px;
   background-image: url("../images/gen1/current_box.png");
   background-repeat: no-repeat;
-  background-size: 100% 100%;
-  border-radius: 14px;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.42);
+  /* The artwork carries its own header band at the top; the place name has its
+     own strip here, so the band is scrolled out of the box. */
+  background-size: 100% auto;
+  background-position: 0 -60px;
+  border-radius: 0;
+  box-shadow: 0 16px 44px rgba(6, 30, 56, 0.28);
 }
 
 /* One box per product, exactly the mapping the reference uses. */
@@ -61,42 +136,50 @@ body.visual-gen1 #air-page .page-content-container {
   background-image: url("../images/gen1/aq_1_box.png");
 }
 
+/* The bulletin box is dark with a red cap — keep the cap, do not crop it. */
 body.visual-gen1 #single-alert-page .page-content-container,
 body.visual-gen1 #multiple-alerts-page .page-content-container {
   background-image: url("../images/gen1/nws_headlines_box.png");
-  box-shadow: none;
+  background-size: 100% 100%;
+  background-position: 0 0;
+  box-shadow: 0 16px 44px rgba(6, 30, 56, 0.35);
 }
 
-/* The map pages are covered by the map itself, so they get the plain box art
-   only as a frame; the banner lives on their title bar (see below). */
+/* The map pages are covered by the map itself; the banner is their title. */
 body.visual-gen1 #radar-page .page-content-container,
 body.visual-gen1 #zoomed-radar-page .page-content-container,
 body.visual-gen1 #regional-page .page-content-container {
-  border-radius: 0;
+  background: none;
   box-shadow: none;
 }
 
-/* Product title: white, above the panel, over the scene. */
-body.visual-gen1 .page-title-bar {
-  color: #ffffff;
-  font-size: 52px;
-  font-weight: bold;
-  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+body.visual-gen1 #radar-page .page-title-bar,
+body.visual-gen1 #zoomed-radar-page .page-title-bar,
+body.visual-gen1 #regional-page .page-title-bar {
+  background-image: url("../images/gen1/radar_banner.png");
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  color: #171717;
+  font-style: italic;
+  text-shadow: none;
   border-bottom: none;
-  padding-left: 18px;
-  /* the reference stretches the product name: `.header { scaleX(1.1) }` */
-  transform: scaleX(1.06);
-  transform-origin: left center;
 }
 
-body.visual-gen1 .alert-title-bar {
-  background: linear-gradient(180deg, #d94a35 0%, #a12a18 100%);
-  color: #ffffff;
-  border-radius: 10px 10px 0 0;
-  padding-left: 24px;
+/* ================================================================== *
+ * Type inside the products — bold grotesque on the light box
+ * ================================================================== */
+
+body.visual-gen1 .page-container .regular-text,
+body.visual-gen1 .page-container .strong-text,
+body.visual-gen1 .page-container .cc-text,
+body.visual-gen1 .outlook-day .day-text,
+body.visual-gen1 .outlook-day .day-temp-high,
+body.visual-gen1 .outlook-day .day-temp-low,
+body.visual-gen1 .outlook-day .day-condition {
+  font-family: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  font-weight: bold;
 }
 
-/* Body copy on the light panel: near-black, exactly like the reference. */
 body.visual-gen1 .page-container .page-content-container .regular-text,
 body.visual-gen1 .page-container .page-content-container .strong-text,
 body.visual-gen1 .page-container .page-content-container .cc-text {
@@ -112,35 +195,25 @@ body.visual-gen1 .page-container .shaded-page-content {
   background-color: transparent;
 }
 
-/* The map banner doubles as the title strip on the radar and map pages. */
-body.visual-gen1 #radar-page .page-title-bar,
-body.visual-gen1 #zoomed-radar-page .page-title-bar,
-body.visual-gen1 #regional-page .page-title-bar {
-  background-image: url("../images/gen1/radar_banner.png");
-  background-repeat: no-repeat;
-  background-size: 100% 100%;
-  color: #171717;
-  font-style: italic;
-  text-shadow: none;
-}
-
-/* Seven day strip: white cards with navy type. */
+/* Seven day strip: pale white cards with a thin blue rule. */
 body.visual-gen1 .outlook-day {
-  background-color: rgba(255, 255, 255, 0.66);
-  border-left: 3px solid #3174e3;
+  background-color: rgba(255, 255, 255, 0.5);
+  border-left: 2px solid rgba(49, 116, 227, 0.55);
 }
 
 body.visual-gen1 .outlook-day .day-temp-high {
-  color: #00133a;
+  color: #171717;
 }
 
 body.visual-gen1 .outlook-day .day-temp-low,
 body.visual-gen1 .outlook-day .day-condition {
-  color: #223;
+  color: #1e2a36;
 }
 
-/* Alert page: the bulletin box is the dark blue panel with the red band, so the
-   copy on it has to be light — the opposite of the product panels. */
+/* ================================================================== *
+ * Alert page — dark bulletin box, light copy
+ * ================================================================== */
+
 body.visual-gen1 .alert-content .narrative-text {
   color: #f2f6ff;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
@@ -176,73 +249,168 @@ body.visual-gen1 .alert-empty {
   color: rgba(242, 246, 255, 0.72);
 }
 
-/* Lower display line: the reference "blue LDL". It is two rows — the readings
-   on the navy/blue template, the crawl on its own navy strip under it — with a
-   gold label over every value, exactly like `.ldl-blue .obsheader` + `.info`. */
+/* ================================================================== *
+ * Lower display line — the blue LDL
+ * ================================================================== */
+
 body.visual-gen1 #crawler-container {
-  /* The bar grows downwards from its usual spot: the panel above it ends at
-     815px and the timeline starts at 930px, so nothing has to move. */
   top: 820px;
   height: 96px;
-  flex-direction: column;
-  background-color: #001239;
-  border-left: none;
-  border-top: 3px solid #3174e3;
-  border-bottom: none;
-}
-
-body.visual-gen1 #ldl-container {
-  order: 0;
-  flex: 1 1 auto;
-  width: 100%;
-  max-width: 100%;
-  gap: 64px;
-  padding: 0 34px;
-  justify-content: center;
+  display: block;
   background-image: url("../images/gen1/blueldl.png");
   background-repeat: no-repeat;
-  background-size: 100% 100%;
-  border-left: none;
+  background-position: 0 0;
+  background-size: 100% 62px;
+  background-color: #001239;
+  border: none;
 }
 
-/* Readings stack: small gold label over a big white number. */
+/* Crawl only, no readings: one row. */
+body.visual-gen1 #crawler-container.ldl-crawl {
+  height: 62px;
+}
+
+/* The NOW tab at the left end of the bar. */
+body.visual-gen1 #ldl-now {
+  display: block;
+  position: absolute;
+  left: 12px;
+  top: 9px;
+  width: 76px;
+  height: 30px;
+  line-height: 30px;
+  text-align: center;
+  font-family: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  font-size: 19px;
+  font-weight: bold;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #00133a;
+  background: linear-gradient(180deg, #a8cdeb 0%, #6fa4d4 100%);
+  border-radius: 5px 5px 0 0;
+}
+
+/* Place name, bold white, next to the tab. */
+body.visual-gen1 #ldl-city {
+  display: block;
+  position: absolute;
+  left: 102px;
+  right: 800px;
+  top: 6px;
+  height: 50px;
+  line-height: 50px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  font-size: 34px;
+  font-weight: bold;
+  color: #ffffff;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+}
+
+/* Rotating readings, set inline like "DEWPOINT: 38°". */
+body.visual-gen1 #ldl-container {
+  display: flex;
+  position: absolute;
+  left: 470px;
+  right: 300px;
+  top: 0;
+  height: 62px;
+  align-items: center;
+  gap: 30px;
+  padding: 0;
+  background: none;
+  border-left: none;
+  overflow: hidden;
+}
+
+body.visual-gen1 #ldl-container.ldl-compact {
+  gap: 18px;
+}
+
 body.visual-gen1 .ldl-field {
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 0;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 0.4em;
   line-height: 1;
   opacity: 1;
 }
 
 body.visual-gen1 .ldl-label {
-  color: #ffe26d;
-  font-size: 19px;
-  letter-spacing: 0.07em;
+  color: #cfe4f7;
+  font-family: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  font-size: 21px;
+  font-weight: bold;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
-  transform: scaleY(0.95);
+  transform: none;
 }
 
 body.visual-gen1 .ldl-value {
   color: #ffffff;
-  font-size: 38px;
+  font-family: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  font-size: 26px;
   font-weight: bold;
-  text-shadow: 2px 4px 1px rgba(20, 20, 20, 0.5);
-  transform: scaleY(0.92);
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+  transform: none;
 }
 
-body.visual-gen1 .ldl-compact .ldl-label {
-  font-size: 16px;
+/* Clock and temperature plates at the right end. */
+body.visual-gen1 #ldl-plates {
+  display: flex;
+  position: absolute;
+  right: 152px;
+  top: 8px;
+  gap: 6px;
+  align-items: center;
 }
 
-body.visual-gen1 .ldl-compact .ldl-value {
-  font-size: 30px;
+body.visual-gen1 #ldl-time,
+body.visual-gen1 #ldl-temp {
+  display: block;
+  height: 32px;
+  line-height: 32px;
+  padding: 0 10px;
+  border-radius: 5px;
+  font-family: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  font-size: 22px;
+  font-weight: bold;
 }
 
-/* Crawl strip under the readings, with the bright blue rule between them. */
+body.visual-gen1 #ldl-time {
+  color: #ffffff;
+  background: linear-gradient(180deg, #0d4a86 0%, #042a52 100%);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  font-style: italic;
+}
+
+body.visual-gen1 #ldl-temp {
+  color: #00133a;
+  background: linear-gradient(180deg, #ffffff 0%, #cfe0f0 100%);
+}
+
+body.visual-gen1 #ldl-brand {
+  display: block;
+  position: absolute;
+  right: 8px;
+  top: 38px;
+  font-family: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  font-size: 20px;
+  font-weight: bold;
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+/* The crawl keeps its own strip under the readings. */
 body.visual-gen1 #crawl-viewport {
-  order: 1;
-  flex: 0 0 34px;
+  order: 0;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 62px;
+  height: 34px;
   background-image: url("../images/gen1/scrolltextbox.png");
   background-repeat: no-repeat;
   background-size: 100% 100%;
@@ -256,20 +424,29 @@ body.visual-gen1 #crawl-text {
   text-shadow: none;
 }
 
-/* Single-row modes shrink the bar back to one line. */
-body.visual-gen1 #crawler-container.ldl-crawl,
-body.visual-gen1 #crawler-container.ldl-obs {
-  height: 62px;
+/* TWC mark in the bottom-right corner, above the bar; the top information bar
+   is not used by this package. */
+body.visual-gen1 #gen1-logo {
+  display: block;
+  position: absolute;
+  left: 1282px;
+  top: 726px;
+  width: 90px;
+  height: 90px;
+  filter: drop-shadow(0 6px 14px rgba(4, 22, 40, 0.45));
 }
 
-body.visual-gen1 #crawler-container.ldl-crawl #crawl-viewport {
-  flex: 1 1 auto;
+body.visual-gen1 #infobar-container {
+  display: none;
 }
 
-/* Product strip: navy band with a blue tab, like the i1 "up next" strip. */
+/* ================================================================== *
+ * Timeline and map furniture
+ * ================================================================== */
+
 body.visual-gen1 #timeline-container {
-  background-color: rgba(0, 18, 57, 0.72);
-  border-bottom: 3px solid #0082ea;
+  background-color: rgba(0, 18, 57, 0.55);
+  border-bottom: 3px solid rgba(0, 130, 234, 0.65);
 }
 
 body.visual-gen1 .timeline-item {
@@ -285,35 +462,18 @@ body.visual-gen1 #timeline-logo-container {
   background-color: rgba(49, 116, 227, 0.35);
 }
 
-/* Infobar: navy plates, white type. */
-body.visual-gen1 .infobar-item-container {
-  background-color: rgba(0, 18, 57, 0.78);
-  border-left: 3px solid #3174e3;
-}
-
-body.visual-gen1 #infobar-time-container {
-  background-color: rgba(0, 18, 57, 0.62);
-}
-
-body.visual-gen1 .infobar-text {
-  color: #ffffff;
-  text-shadow: none;
-}
-
-/* Legends, map labels and fallbacks on the light panel. */
-/* Radar and satellite labels sit on a white plate with dark italic type, the
-   IntelliStar 1 banner. */
-body.visual-gen1 .radar-legend,
-body.visual-gen1 .radar-fallback {
+body.visual-gen1 .radar-legend {
   color: #171717;
   text-shadow: none;
-}
-
-body.visual-gen1 .radar-legend {
   background-color: rgba(255, 255, 255, 0.86);
   padding: 10px 18px;
   border-radius: 6px;
   font-style: italic;
+}
+
+body.visual-gen1 .radar-fallback {
+  color: #171717;
+  text-shadow: none;
 }
 
 body.visual-gen1 .radar-fallback-inner {
@@ -322,5 +482,6 @@ body.visual-gen1 .radar-fallback-inner {
 
 body.visual-gen1 .regional-name,
 body.visual-gen1 .regional-temp {
-  color: #00133a;
+  color: #171717;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.85);
 }

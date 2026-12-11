@@ -23,6 +23,9 @@ therefore **GPL-3.0, not MIT**; the full text ships as
 `web/images/gen1/LICENSE`. The MIT license at the root of this repository does
 not apply to that directory.
 
+The sky background this skin uses (`web/assets/backgrounds/gen1-sky.jpg`) is **original work
+generated for this project** and stays under the MIT license.
+
 Only the artwork is reused. No JavaScript or CSS from that project is copied —
 `web/css/gen1.css` is written for this app, using colour values read from
 `intellistar-32-2009.css` (with attribution).

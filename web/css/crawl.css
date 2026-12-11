@@ -91,6 +91,18 @@
   justify-content: space-evenly;
 }
 
+/* Generation 1 extras: the NOW tab, the place name, the clock/temperature
+   plates, the weather.com mark and the corner logo. The other skins hide them
+   and keep their own layout. */
+#ldl-now,
+#ldl-city,
+#ldl-plates,
+#ldl-brand,
+#gen1-logo,
+#city-strip {
+  display: none;
+}
+
 #crawler-container.hidden{
   width: 0px;
 }

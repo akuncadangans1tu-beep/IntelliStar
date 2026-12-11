@@ -449,8 +449,24 @@
       <div class="regular-text" id="updated-text">Tetap pantau cuaca</div>
     </div>
 
+    <!-- City strip: the band under the product title that carries the place
+         name. Only the Generation 1 skin shows it, and it sits above the pages
+         so it does not slide with them. -->
+    <div id="city-strip" aria-hidden="true"><span id="city-strip-name"></span></div>
+
+    </div>
+
+    <!-- The Weather Channel mark above the right end of the lower third. The
+         Generation 1 skin moves it down here; the other skins hide it and keep
+         the mark in the top information bar. -->
+    <img id="gen1-logo" src="assets/logos/twc.svg" alt="The Weather Channel"
+         title="Klik untuk mengaktifkan/mematikan ulangan"
+         onclick="window.IntelliStar?.toggleLoop()" aria-hidden="true" />
+
     <!-- Text Crawl -->
     <div id="crawler-container">
+      <span id="ldl-now" class="regular-text" data-i18n="page.now" aria-hidden="true">Now</span>
+      <div id="ldl-city" class="regular-text" aria-hidden="true"></div>
       <div id="crawl-viewport">
         <div id="crawl-text" class="regular-text"></div>
       </div>
@@ -458,6 +474,11 @@
         <span id="ldl-a" class="ldl-field"></span>
         <span id="ldl-b" class="ldl-field"></span>
       </div>
+      <div id="ldl-plates" aria-hidden="true">
+        <span id="ldl-time" class="regular-text"></span>
+        <span id="ldl-temp" class="regular-text"></span>
+      </div>
+      <div id="ldl-brand" aria-hidden="true">weather.com</div>
     </div>
 
     <!-- Timeline Container -->

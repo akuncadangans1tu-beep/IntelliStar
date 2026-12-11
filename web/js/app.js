@@ -1191,11 +1191,34 @@ function startClock() {
   clockTimer = setInterval(updateClock, 1000);
 }
 
+/**
+ * Generation 1 puts the place name, the clock and the temperature in its lower
+ * display line (and the place name in the strip under the product title), so
+ * those nodes are refreshed together with the clock.
+ */
+function updateGen1Labels() {
+  const name = state.place?.name || state.vm?.place?.name || '';
+  const label = name ? String(name).toUpperCase() : '';
+  for (const id of ['city-strip-name', 'ldl-city']) {
+    const el = $(id);
+    if (el && el.textContent !== label) el.textContent = label;
+  }
+  const tempEl = $('ldl-temp');
+  const temp = state.vm?.current?.temp;
+  if (tempEl && temp !== undefined && temp !== null) {
+    const text = `${temp}°`;
+    if (tempEl.textContent !== text) tempEl.textContent = text;
+  }
+}
+
 function updateClock() {
+  updateGen1Labels();
   if (!state.vm) return;
   const { text } = localTimeParts(state.vm.offsetSeconds, state.lang);
   const el = $('infobar-time-text');
   if (el) el.textContent = text;
+  const ldlTime = $('ldl-time');
+  if (ldlTime) ldlTime.textContent = text;
 }
 
 function stopClock() {
@@ -2089,6 +2112,7 @@ function init() {
   window.IntelliStar = {
     applyVisual,
     renderLdl,
+    updateClock,
     toggleLoop,
     toggleMusic,
     showSetup,
