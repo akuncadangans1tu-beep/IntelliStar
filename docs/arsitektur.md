@@ -57,9 +57,17 @@ Tayangan digambar pada kanvas tetap 1920×1080 yang diskalakan dengan
    lewat `buildViewModel(raw, { lang })` supaya teks yang diucapkan tetap benar.
 3. **Antrean pemutaran** (`Speech`) — membuat `<audio>` dari endpoint TTS publik
    Google Translate (`tl=id`, `en-US`, `en-GB`), memutar potongan berurutan, dan
-   membatalkannya saat halaman berganti. Tidak memakai `speechSynthesis`
+   membatalkannya saat tayangan dihentikan. Tidak memakai `speechSynthesis`
    sehingga suara tidak bergantung pada TTS perangkat. Musik dikecilkan
-   (`Music.duck`) selama narasi berbicara.
+   (`Music.duck`) selama narasi berbicara; `cancel()` selalu melepas duck
+   supaya musik tidak ikut senyap setelahnya.
+4. **Durasi tayang mengikuti narasi** — `speak()` mengembalikan promise yang
+   selesai saat potongan terakhir habis diputar. `app.js` menghitung
+   `estimateSpeechMs` (≈14 karakter/detik + satu round trip per potongan),
+   memperpanjang durasi halaman bila perlu (maks +12 detik), lalu tetap menunggu
+   promise itu (maks +2,5 detik) sebelum berganti halaman. Sebelumnya
+   `speech.cancel()` dipanggil tepat di batas halaman sehingga kalimat terakhir
+   selalu terpotong.
 
 Endpoint ini tidak resmi; bila gagal, aplikasi memberi tahu dan lanjut tanpa
 suara. Dokumen HTML memuat `<meta name="referrer" content="no-referrer">`
@@ -81,7 +89,10 @@ Dua hal yang pernah membuat panel tampak gelap kosong:
 2. Halaman alert memakai `top: 101%` sebagai posisi istirahat.
 
 Karena itu `preparePage()` selalu memaku `left: 0px; top: 0px` sebelum
-menayangkan halaman, dan `resetStage()` membersihkannya lagi. `page.css`
+menayangkan halaman, dan `resetStage()` membersihkannya lagi. Semua halaman
+**wajib** punya kelas posisi istirahat di luar bingkai (`regular-page-container`
+atau `alert-page-container`); tanpa itu halaman menumpuk di layar sapaan
+sebelum tayangan dimulai (`#current-page` sempat begitu). `page.css`
 menjaga posisi istirahat `#current-page` di titik nol. Uji regresi
 `web/tests/layout.test.mjs` menolak setiap stylesheet halaman yang memakai
 `left/top: 100%`, serta memastikan `#content-container` (z 2) tetap di bawah

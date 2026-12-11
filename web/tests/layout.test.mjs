@@ -87,3 +87,16 @@ test('the content frame keeps its own stacking layer', async () => {
   assert.match(extras, /#content-container\s*\{\s*z-index:\s*2;/, 'panel backdrop below the pages');
   assert.match(extras, /#content-frame\s*\{\s*z-index:\s*3;/, 'pages above the backdrop');
 });
+
+test('every page rests off-frame until it is staged', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const pages = [...html.matchAll(/<div id="([\w-]+)" class="([^"]*page-container[^"]*)"/g)];
+  assert.ok(pages.length >= 8, 'expected the show pages in index.html');
+  for (const [, id, classes] of pages) {
+    const resting = /regular-page-container|alert-page-container/.test(classes);
+    assert.ok(
+      resting,
+      `#${id} must rest off-frame (regular-page-container/alert-page-container) so it cannot bleed through the greeting screen`,
+    );
+  }
+});

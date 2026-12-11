@@ -14,10 +14,10 @@ import { generateDemoForecast } from './demo.js';
 import { applyScene } from './scene.js';
 import { Music } from './music.js';
 import { Radar } from './radar.js';
-import { QUICK_PLACES, searchLocalPlaces } from './places.js';
+import { QUICK_PLACES, searchLocalPlaces, repairStoredPlace } from './places.js';
 import { buildSegments } from './flavors.js';
 import { prefersLiteMode, applyLiteClass } from './perf.js';
-import { Speech, narrationFor, voiceById } from './tts.js';
+import { Speech, estimateSpeechMs, narrationFor, voiceById } from './tts.js';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'intellistar.settings.v1';
@@ -56,6 +56,15 @@ const speech = new Speech({
 });
 
 let runToken = 0;
+
+/* Narration timing. The spoken script is synthesised in the cloud, so it often
+   runs a second or two longer than the page's own duration. Rather than cutting
+   the sentence off, the page holds until the voice is done — with hard caps so a
+   stalled request can never freeze the show. */
+const GREETING_HOLD_MS = 2700;
+const GREETING_GRACE_MS = 4500;
+const NARRATION_GRACE_MS = 2500;
+const NARRATION_EXTEND_MAX_MS = 12000;
 const timers = new Map();
 let clockTimer = null;
 let musicTimer = null;
@@ -90,7 +99,8 @@ function loadSettings() {
     state.lite = typeof saved.lite === 'boolean' ? saved.lite : prefersLiteMode();
     state.tts = ['off', 'id', 'en-US', 'en-GB'].includes(saved.tts) ? saved.tts : (state.lang === 'en' ? 'en-US' : 'id');
     if (saved.place && Number.isFinite(saved.place.lat) && Number.isFinite(saved.place.lon)) {
-      state.place = saved.place;
+      // Older builds could store the wrong country for a region name.
+      state.place = repairStoredPlace(saved.place);
     }
   } catch {
     /* ignore corrupted storage */
@@ -1189,12 +1199,25 @@ function startPerfWatch(token) {
   requestAnimationFrame(tick);
 }
 
-function narrate(page) {
-  if (!speech.enabled) return;
+/** Spoken script for one page, or '' when the voice is off. */
+function scriptFor(page) {
+  if (!speech.enabled) return '';
   const view = voiceViewModel();
-  if (!view) return;
-  const text = narrationFor(page, view.vm, view.lang, { alerts: state.alerts });
-  if (text) speech.speak(text);
+  if (!view) return '';
+  return narrationFor(page, view.vm, view.lang, { alerts: state.alerts }) || '';
+}
+
+/** Speak a page script; returns the completion promise (or null). */
+function narrate(page, script = scriptFor(page)) {
+  if (!script) return null;
+  return speech.speak(script);
+}
+
+/** Page hold time that also fits the narration, capped. */
+function narrationHold(baseMs, script) {
+  if (!script) return baseMs;
+  const needed = estimateSpeechMs(script) + 400;
+  return Math.min(baseMs + NARRATION_EXTEND_MAX_MS, Math.max(baseMs, needed));
 }
 
 async function runShow() {
@@ -1209,11 +1232,19 @@ async function runShow() {
   buildTimeline(segments);
 
   revealGreeting();
+  let greetingSpeech = null;
   if (speech.enabled) {
     const voice = voiceById(state.tts);
-    speech.speak(t(voice.lang || state.lang, 'tts.greeting', { place: vm.place.name }));
+    greetingSpeech = speech.speak(
+      t(voice.lang || state.lang, 'tts.greeting', { place: vm.place.name }),
+    );
   }
-  if (!(await sleep(2700, token))) return;
+  if (!(await sleep(GREETING_HOLD_MS, token))) return;
+  if (greetingSpeech) {
+    // Do not talk over the first page.
+    await Promise.race([greetingSpeech, sleep(GREETING_GRACE_MS, token)]);
+    if (token !== runToken) return;
+  }
 
   clearGreeting();
   if (!(await sleep(250, token))) return;
@@ -1232,17 +1263,29 @@ async function runShow() {
     const segment = segments[i];
     const page = $(segment.page);
     setTimelinePosition(i, segments);
+    const script = scriptFor(segment.page);
+    const holdMs = narrationHold(segment.dur, script);
     preparePage(page, i === 0);
-    startProgress(segment.dur);
+    startProgress(holdMs);
 
-    if (segment.id === 'current') animateCurrent(segment.dur, token);
+    if (segment.id === 'current') animateCurrent(holdMs, token);
     if (segment.page === 'radar-page') Radar.show('main');
     if (segment.page === 'zoomed-radar-page') Radar.show('zoom');
-    narrate(segment.page);
+    const narration = narrate(segment.page, script);
 
-    if (!(await sleep(segment.dur, token))) return;
+    if (!(await sleep(holdMs, token))) return;
 
-    speech.cancel();
+    if (narration) {
+      // The estimate is only an estimate: hold the page until the audio really
+      // stops, capped so a stuck request cannot freeze the loop.
+      const result = await Promise.race([
+        narration,
+        sleep(NARRATION_GRACE_MS, token).then(() => 'timeout'),
+      ]);
+      if (token !== runToken) return;
+      if (result === 'timeout') speech.cancel();
+    }
+
     hidePage(page);
     if (segment.page === 'radar-page' || segment.page === 'zoomed-radar-page') Radar.hide();
     if (!(await sleep(650, token))) return;

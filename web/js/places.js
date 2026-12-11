@@ -295,3 +295,21 @@ export function scorePlace(place, query) {
 export function rankPlaces(list, query) {
   return [...list].sort((a, b) => scorePlace(b, query) - scorePlace(a, query));
 }
+
+/**
+ * Repair a place saved by an older build. "Arizona" used to resolve to a village
+ * in El Salvador and stays that way in localStorage, so the wrong coordinates
+ * survived every reload even after the search was fixed. If the saved name is a
+ * region name from a different country, the region wins.
+ * @param {object} place
+ */
+export function repairStoredPlace(place) {
+  if (!place || typeof place !== 'object') return place;
+  if (!Number.isFinite(place.lat) || !Number.isFinite(place.lon)) return place;
+  const region = matchRegion(place.name || '');
+  if (!region) return place;
+  if (place.countryCode && region.countryCode !== String(place.countryCode).toUpperCase()) {
+    return region;
+  }
+  return place;
+}

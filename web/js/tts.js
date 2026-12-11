@@ -112,6 +112,20 @@ export function narrationFor(page, vm, lang, extra = {}) {
   return '';
 }
 
+/**
+ * Rough speaking time for a script, so the show can hold a page long enough for
+ * the voice to finish instead of cutting the last sentence off.
+ * Measured from the endpoint: ~14 characters per second at `ttsspeed=0.92`,
+ * plus one network round trip per chunk.
+ */
+export function estimateSpeechMs(text, { charsPerSecond = 14, latencyMs = 550 } = {}) {
+  const clean = String(text ?? '').replace(/\s+/g, ' ').trim();
+  if (!clean) return 0;
+  const chunks = chunkText(clean).length;
+  const spoken = clean.length / Math.max(1, charsPerSecond) * 1000;
+  return Math.round(spoken + chunks * latencyMs);
+}
+
 /** Cloud narration queue. */
 export class Speech {
   constructor({ onStart, onEnd, onError } = {}) {
@@ -120,6 +134,8 @@ export class Speech {
     this.queue = [];
     this.running = false;
     this.token = 0;
+    this.settle = null;
+    this.abortPlay = null;
     this.onStart = onStart || (() => {});
     this.onEnd = onEnd || (() => {});
     this.onError = onError || (() => {});
@@ -129,28 +145,56 @@ export class Speech {
     return Boolean(this.voice.tl);
   }
 
+  /** True while a script is queued or playing. */
+  get speaking() {
+    return this.running || this.queue.length > 0;
+  }
+
   setVoice(id) {
     this.voice = voiceById(id);
     if (!this.enabled) this.cancel();
   }
 
-  /** Speak a full script, replacing whatever is playing. */
+  /**
+   * Speak a full script, replacing whatever is playing.
+   * @returns {Promise<boolean>} true when every chunk finished, false when the
+   *   script was cancelled, empty or the voice is off. The show awaits this so
+   *   the page does not change while the sentence is still being read.
+   */
   speak(text) {
-    if (!this.enabled) return;
+    if (!this.enabled) return Promise.resolve(false);
     const chunks = chunkText(text);
-    if (!chunks.length) return;
+    if (!chunks.length) return Promise.resolve(false);
     this.cancel();
     const token = this.token;
     this.queue = chunks;
-    if (!this.running) this.drain(token);
+    const done = new Promise((resolve) => {
+      this.settle = resolve;
+    });
+    this.drain(token);
+    return done;
+  }
+
+  finish(ok) {
+    const settle = this.settle;
+    this.settle = null;
+    if (settle) settle(Boolean(ok));
   }
 
   cancel() {
+    const wasRunning = this.running;
     this.token += 1;
     this.queue = [];
     this.running = false;
+    if (this.abortPlay) {
+      const abort = this.abortPlay;
+      this.abortPlay = null;
+      abort();
+    }
     if (this.audio) {
       try {
+        this.audio.onended = null;
+        this.audio.onerror = null;
         this.audio.pause();
         this.audio.removeAttribute('src');
         this.audio.load();
@@ -158,6 +202,10 @@ export class Speech {
         /* nothing playing */
       }
     }
+    this.finish(false);
+    // A cancel in the middle of a sentence has to release the music duck,
+    // otherwise the soundtrack stays quiet for the rest of the show.
+    if (wasRunning) this.onEnd(false);
   }
 
   urlFor(text, tl) {
@@ -171,7 +219,7 @@ export class Speech {
     return `https://translate.google.com/translate_tts?${params.toString()}`;
   }
 
-  playOnce(url) {
+  playOnce(url, token = this.token) {
     return new Promise((resolve, reject) => {
       if (!this.audio) this.audio = new Audio();
       const audio = this.audio;
@@ -188,7 +236,15 @@ export class Speech {
         settled = true;
         audio.onended = null;
         audio.onerror = null;
-        reject(new Error(event?.type || 'audio error'));
+        // A cancelled chunk is not a failure: do not toast "voice
+        // unavailable" when the show simply moved on.
+        if (token !== this.token) resolve();
+        else reject(new Error(event?.type || 'audio error'));
+      };
+      this.abortPlay = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
       };
       audio.onended = done;
       audio.onerror = fail;
@@ -205,13 +261,13 @@ export class Speech {
     });
   }
 
-  async playChunk(text) {
+  async playChunk(text, token = this.token) {
     const codes = [this.voice.tl, this.voice.fallbackTl].filter(Boolean)
       .filter((code, index, list) => list.indexOf(code) === index);
     let lastError = null;
     for (const code of codes) {
       try {
-        await this.playOnce(this.urlFor(text, code));
+        await this.playOnce(this.urlFor(text, code), token);
         return;
       } catch (error) {
         lastError = error;
@@ -227,17 +283,19 @@ export class Speech {
     while (this.queue.length && token === this.token) {
       const chunk = this.queue.shift();
       try {
-        await this.playChunk(chunk);
+        await this.playChunk(chunk, token);
       } catch (error) {
         failed = true;
         this.onError(error);
         break;
       }
     }
+    // Superseded or cancelled: cancel() already cleaned up and settled.
+    if (token !== this.token) return;
     this.running = false;
-    if (token === this.token) {
-      this.queue = [];
-      this.onEnd(failed);
-    }
+    this.abortPlay = null;
+    this.queue = [];
+    this.onEnd(failed);
+    this.finish(!failed);
   }
 }
