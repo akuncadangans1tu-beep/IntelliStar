@@ -1,0 +1,61 @@
+/* ============================================================
+   Lite mode — for old phones, netbooks and low-power tablets.
+
+   `html.lite` is added by perf.js when the device looks slow
+   (≤ 4 CPU cores, ≤ 4 GB RAM, prefers-reduced-motion or
+   Data Saver) or when the user flips "Mode ringan" in the
+   advanced options. Everything expensive becomes static:
+   no blurred cloud layers, no rain animation, no drifting
+   backdrop, no giant drop shadows, shorter page transitions.
+   ============================================================ */
+
+html.lite .scene-clouds,
+html.lite .scene-rain,
+html.lite .radar-pin::before,
+html.lite .console-state i {
+  animation: none !important;
+}
+
+html.lite .scene-clouds {
+  filter: none !important;
+}
+
+html.lite .scene-rain {
+  display: none !important;
+}
+
+html.lite .scene-sky,
+html.lite .scene-sun,
+html.lite .scene-clouds,
+html.lite .scene-rain {
+  transition: none !important;
+}
+
+/* Shorter, cheaper page transitions (the sequence still waits the
+   same amount of time, it just stops animating a 1920px layer). */
+html.lite .page-container,
+html.lite #content-container,
+html.lite .timeline-item,
+html.lite #timeline-event-container,
+html.lite #logo-stack,
+html.lite #progress-stack {
+  transition-duration: 0.2s !important;
+}
+
+html.lite .setup-card,
+html.lite .setup-card::before,
+html.lite #infobar-container,
+html.lite .suggestions,
+html.lite .toast {
+  box-shadow: none !important;
+}
+
+html.lite .radar-pin::before {
+  box-shadow: none !important;
+}
+
+/* Keep the crawl readable but stop compositing it on its own layer
+   for the whole run. */
+html.lite #crawl-text.animate {
+  will-change: auto;
+}

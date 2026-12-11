@@ -1,11 +1,13 @@
 @font-face {
   font-family: akkoThin;
-  src: url(../fonts/akkopro-thin.otf);
+  src: url(../fonts/akkopro-thin.otf) format("opentype");
+  font-display: swap;
 }
 
 @font-face {
   font-family: akkoLight;
-  src: url(../fonts/akkopro-light.ttf);
+  src: url(../fonts/akkopro-light.ttf) format("truetype");
+  font-display: swap;
 }
 
 .regular-text{

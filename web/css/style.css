@@ -34,8 +34,9 @@ body{
   top: 815px;
   left: 150px;
   overflow: hidden;
-  background-color: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(10px);
+  /* A full-panel backdrop blur was the single most expensive thing on this
+     screen; a slightly darker flat panel looks the same and costs nothing. */
+  background-color: rgba(3, 10, 18, 0.62);
   transition: top 300ms, height 300ms;
   transition-timing-function: linear;
 }

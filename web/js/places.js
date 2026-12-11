@@ -1,7 +1,7 @@
 /**
  * places.js — built-in place list.
  *
- * Used for the quick-pick chips and as the last-resort search fallback when
+ * Used as the last-resort search fallback when the geocoders are unreachable
  * every geocoding service is unreachable. Coordinates are approximate city
  * centres, which is all the forecast and radar need.
  */
