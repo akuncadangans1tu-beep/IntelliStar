@@ -42,6 +42,8 @@
   <!-- The IntelliStar 2 XD skin. Every rule is scoped to body.visual-xd, so the
        classic look is untouched when the other option is chosen. -->
   <link rel="stylesheet" href="css/xd.css">
+  <!-- The IntelliStar 1 skin, also scoped to a body class. -->
+  <link rel="stylesheet" href="css/gen1.css">
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 
   <title>IntelliStar · Local on the 8s</title>
@@ -550,14 +552,20 @@
             <button type="button" class="visual-option is-active" data-value="classic"
                     role="radio" aria-checked="true">
               <span class="visual-swatch" aria-hidden="true"></span>
-              <span class="visual-name" data-i18n="visual.classic">Visual lama</span>
-              <span class="visual-desc" data-i18n="visual.classicHint">Panel gelap transparan di atas foto, seperti IntelliStar 1.</span>
+              <span class="visual-name" data-i18n="visual.classic">Visual Hitam</span>
+              <span class="visual-desc" data-i18n="visual.classicHint">Panel gelap transparan di atas foto, teks putih.</span>
             </button>
             <button type="button" class="visual-option" data-value="xd"
                     role="radio" aria-checked="false">
               <span class="visual-swatch" aria-hidden="true"></span>
-              <span class="visual-name" data-i18n="visual.xd">Visual baru · IntelliStar 2 XD</span>
+              <span class="visual-name" data-i18n="visual.xd">Visual Putih</span>
               <span class="visual-desc" data-i18n="visual.xdHint">Panel frosted terang, teks navy, aksen amber, dan LDL biru tua.</span>
+            </button>
+            <button type="button" class="visual-option" data-value="gen1"
+                    role="radio" aria-checked="false">
+              <span class="visual-swatch" aria-hidden="true"></span>
+              <span class="visual-name" data-i18n="visual.gen1">Visual Generasi 1</span>
+              <span class="visual-desc" data-i18n="visual.gen1Hint">Panel biru bergradasi, bar judul biru muda, LDL biru tua — IntelliStar 1.</span>
             </button>
           </div>
         </div>

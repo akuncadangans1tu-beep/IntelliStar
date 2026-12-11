@@ -330,18 +330,27 @@ flavor asli tidak pernah dimutasi.
   mengembalikan audio biner dengan `Content-Type` aslinya.
 - `fetchRadarFrames`: RainViewer, di-cache 5 menit.
 
-### Dua visual (Klasik dan IntelliStar 2 XD)
+### Tiga visual (Hitam, Putih, Generasi 1)
 
-Kedua visual memakai DOM, animasi, dan data yang sama; yang berbeda hanya satu lapisan CSS.
-`web/css/xd.css` dimuat terakhir dan **setiap** aturannya diawali `body.visual-xd`, jadi:
+Ketiga visual memakai DOM, animasi, dan data yang sama; yang berbeda hanya lapisan CSS. Tiap skin
+dimuat terakhir dan **setiap** aturannya diawali kelas `<body>`-nya sendiri, jadi memilih satu tidak
+mengubah yang lain:
 
-- Klasik: `#content-container` gelap transparan di atas foto, teks putih.
-- XD (gaya mengudara 2019): panel frosted terang dengan tulang amber di tepi kiri, judul navy,
-  kartu 7 hari putih, LDL biru tua solid, dan infobar berupa plat navy.
+- **Hitam** (`classic`, tanpa kelas tambahan): `#content-container` gelap transparan di atas foto,
+  teks putih.
+- **Putih** (`body.visual-xd`, gaya mengudara 2019 / IntelliStar 2 XD): panel frosted terang dengan
+  tulang amber di tepi kiri, judul navy, kartu 7 hari putih, LDL biru tua solid, infobar plat navy.
+- **Generasi 1** (`body.visual-gen1`, paket `intellistar-32` / IntelliStar 1): judul putih di atas
+  foto, panel kaca biru muda dengan sudut membulat (panel mulai 65 px di bawah judul, seperti
+  `.header` di atas `.box` pada rujukannya), teks `#171717`, garis emas `#ffe26d` di dasar panel,
+  LDL biru tua `#001239` bergradasi dengan garis bawah `#0082ea` dan label emas, serta strip produk
+  biru `#3174e3`. Warna dan geometri diambil dari `webroot/css/intellistar-32-2009.css` dan
+  `webroot/images/boxes/*.png` milik [MistWeatherMedia/intellistar-1](https://github.com/MistWeatherMedia/intellistar-1).
 
-`state.visual` (`'classic'` | `'xd'`) disimpan di `localStorage` bersama setelan lain dan diterapkan
-oleh `applyVisual()` yang hanya membalik satu kelas di `<body>`; karena itu pilihan bisa diganti
-tanpa memuat ulang, bahkan saat siaran berjalan.
+`state.visual` (`'classic'` | `'xd'` | `'gen1'`) disimpan di `localStorage` bersama setelan lain dan
+diterapkan oleh `applyVisual()` yang hanya membalik kelas di `<body>`; karena itu pilihan bisa
+diganti tanpa memuat ulang, bahkan saat siaran berjalan. Styling kartu pemilih tinggal di
+`setup.css`, sedangkan tiap skin hanya berisi aturan tayangan yang di-scope ke kelasnya.
 
 ### Halaman 7 Hari
 

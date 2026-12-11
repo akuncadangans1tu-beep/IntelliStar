@@ -960,3 +960,92 @@ textarea.text-input {
 .flavor-pages:empty {
   display: none;
 }
+
+/* ------------------------------------------------------------------ *
+ * Visual picker on the start screen
+ * ------------------------------------------------------------------ */
+
+.visual-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin: 4px 0 2px;
+}
+
+.visual-option {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  min-height: 96px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: #0a1c2c;
+  color: var(--ink);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.visual-option:hover,
+.visual-option:focus-visible {
+  border-color: var(--amber-soft);
+  outline: none;
+}
+
+.visual-option.is-active {
+  border-color: var(--amber);
+  box-shadow: inset 0 0 0 1px var(--amber);
+  background: #0e2740;
+}
+
+.visual-swatch {
+  display: block;
+  height: 26px;
+  border-radius: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.visual-option[data-value="classic"] .visual-swatch {
+  background: linear-gradient(120deg, #0d2233 0%, #1b3a52 55%, #2a5570 100%);
+}
+
+.visual-option[data-value="xd"] .visual-swatch {
+  background: linear-gradient(120deg, #f7fbff 0%, #d6e7f8 55%, #f0a63c 100%);
+}
+
+.visual-name {
+  font-size: 14px;
+  color: #eef6ff;
+}
+
+.visual-option.is-active .visual-name {
+  color: #ffffff;
+}
+
+.visual-desc {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--dimmer);
+}
+
+@media (max-width: 560px) {
+  .visual-picker {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Swatches: each option previews the panel colour of its visual. */
+.visual-option[data-value="classic"] .visual-swatch {
+  background: linear-gradient(120deg, #0d2233 0%, #1b3a52 55%, #2a5570 100%);
+}
+
+.visual-option[data-value="xd"] .visual-swatch {
+  background: linear-gradient(120deg, #f7fbff 0%, #d6e7f8 55%, #f0a63c 100%);
+}
+
+/* Generation 1: light frosted panel with the gold/blue accents. */
+.visual-option[data-value="gen1"] .visual-swatch {
+  background: linear-gradient(120deg, #c2d0e8 0%, #eef2ef 60%, #ffe26d 100%);
+  border-color: rgba(255, 255, 255, 0.4);
+}
