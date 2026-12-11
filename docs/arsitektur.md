@@ -330,6 +330,19 @@ flavor asli tidak pernah dimutasi.
   mengembalikan audio biner dengan `Content-Type` aslinya.
 - `fetchRadarFrames`: RainViewer, di-cache 5 menit.
 
+### Dua visual (Klasik dan IntelliStar 2 XD)
+
+Kedua visual memakai DOM, animasi, dan data yang sama; yang berbeda hanya satu lapisan CSS.
+`web/css/xd.css` dimuat terakhir dan **setiap** aturannya diawali `body.visual-xd`, jadi:
+
+- Klasik: `#content-container` gelap transparan di atas foto, teks putih.
+- XD (gaya mengudara 2019): panel frosted terang dengan tulang amber di tepi kiri, judul navy,
+  kartu 7 hari putih, LDL biru tua solid, dan infobar berupa plat navy.
+
+`state.visual` (`'classic'` | `'xd'`) disimpan di `localStorage` bersama setelan lain dan diterapkan
+oleh `applyVisual()` yang hanya membalik satu kelas di `<body>`; karena itu pilihan bisa diganti
+tanpa memuat ulang, bahkan saat siaran berjalan.
+
 ### Halaman 7 Hari
 
 - Satu baris **flex** berisi tujuh kolom sama lebar (`.outlook-strip` →

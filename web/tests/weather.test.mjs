@@ -1516,3 +1516,37 @@ test('the alert pages behave like every other page', async () => {
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.ok(app.includes("'alert.none'"), 'the empty state is localised');
 });
+
+test('the start screen offers both visuals and the XD skin is opt-in', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('id="visual-control"'), 'the picker is on the landing page');
+  assert.ok(html.includes('data-value="classic"'), 'classic option');
+  assert.ok(html.includes('data-value="xd"'), 'XD option');
+  assert.ok(html.includes('href="css/xd.css"'), 'the skin stylesheet is loaded');
+
+  const css = await readFile(new URL('../css/xd.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('body.visual-xd #content-container'), 'the panel is restyled');
+  assert.ok(css.includes('body.visual-xd #crawler-container'), 'the LDL is restyled');
+  assert.ok(css.includes('.visual-picker'));
+  // Every rule that changes the broadcast must be scoped to the body class.
+  const unscoped = css
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .split('}')
+    .map((chunk) => chunk.split('{')[0].trim())
+    .filter((selector) => selector && !selector.startsWith('@'))
+    .filter((selector) => !selector.split(',').some((part) => part.includes('visual-xd')
+      || part.includes('visual-') || part.includes('.visual')));
+  assert.deepEqual(unscoped, [], `unscoped XD rules: ${unscoped.join(' | ')}`);
+  assert.equal((css.match(/\{/g) || []).length, (css.match(/\}/g) || []).length, 'balanced braces');
+
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes("state.visual = saved.visual === 'xd' ? 'xd' : 'classic'"));
+  assert.ok(app.includes("document.body.classList.toggle('visual-xd', xd)"));
+  assert.ok(app.includes('visual: state.visual'));
+
+  for (const lang of ['id', 'en']) {
+    assert.notEqual(t(lang, 'visual.classic'), 'visual.classic');
+    assert.notEqual(t(lang, 'visual.xd'), 'visual.xd');
+    assert.notEqual(t(lang, 'setup.visual'), 'setup.visual');
+  }
+});

@@ -1,0 +1,261 @@
+/**
+ * xd.css — the "IntelliStar 2 XD" skin.
+ *
+ * The classic stage is dark glass on a photo. The XD look (the 2019 on-air
+ * package) puts the products on a light frosted panel with navy type and an
+ * amber accent, keeps the LDL as a solid navy bar, and leaves the infobar on
+ * the photo. Nothing here is loaded unless <body> has `visual-xd`, so the
+ * classic look keeps working byte for byte.
+ */
+
+body.visual-xd #content-container {
+  background: linear-gradient(
+    155deg,
+    rgba(249, 252, 255, 0.94) 0%,
+    rgba(219, 234, 250, 0.90) 52%,
+    rgba(196, 219, 242, 0.88) 100%
+  );
+  box-shadow: 0 26px 80px rgba(3, 20, 40, 0.45);
+  backdrop-filter: none;
+}
+
+/* Amber spine on the left edge of the product panel. */
+body.visual-xd #content-frame::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 10px;
+  height: 100%;
+  background: linear-gradient(180deg, #ffb43c 0%, #e8892a 100%);
+  z-index: 5;
+}
+
+body.visual-xd .page-title-bar {
+  padding-left: 34px;
+  font-size: 46px;
+  letter-spacing: 0.02em;
+  color: #0e2a44;
+  text-shadow: none;
+  border-bottom: 3px solid rgba(14, 42, 68, 0.16);
+}
+
+body.visual-xd .page-title-bar::after {
+  content: "";
+  display: block;
+  width: 96px;
+  height: 4px;
+  margin-top: -8px;
+  background: #f0a63c;
+}
+
+body.visual-xd .alert-title-bar {
+  color: #ffffff;
+  text-shadow: none;
+  border-bottom-color: rgba(0, 0, 0, 0.25);
+}
+
+body.visual-xd .alert-title-bar::after {
+  background: rgba(255, 255, 255, 0.7);
+}
+
+/* Navy type inside the products; the greeting and the ending stay on the
+   photo, so they keep their white copy. */
+body.visual-xd .page-container .regular-text,
+body.visual-xd .page-container .strong-text,
+body.visual-xd .page-container .cc-text,
+body.visual-xd .page-container .ldl-field {
+  color: #0e2a44;
+  text-shadow: none;
+}
+
+body.visual-xd .page-container .shaded-page-content {
+  background-color: rgba(255, 255, 255, 0.35);
+}
+
+/* Seven day strip: light cards instead of dark glass. */
+body.visual-xd .outlook-day {
+  background-color: rgba(255, 255, 255, 0.62);
+  border-left: 3px solid rgba(240, 166, 60, 0.85);
+}
+
+body.visual-xd .outlook-day .day-temp-high,
+body.visual-xd .outlook-day .day-temp-low,
+body.visual-xd .outlook-day .day-condition {
+  color: #0e2a44;
+}
+
+/* Alert page: light card, navy copy, amber rule. */
+body.visual-xd .alert-content .narrative-text {
+  color: #0e2a44;
+  text-shadow: none;
+}
+
+body.visual-xd .alert-eas {
+  border-bottom-color: rgba(14, 42, 68, 0.28);
+}
+
+body.visual-xd .alert-eas-source {
+  color: #b45309;
+  border-color: rgba(180, 83, 9, 0.6);
+}
+
+body.visual-xd .alert-eas-code {
+  color: #0e2a44;
+}
+
+body.visual-xd .alert-eas-header {
+  color: rgba(14, 42, 68, 0.66);
+}
+
+body.visual-xd .alert-meta {
+  color: #b45309;
+}
+
+body.visual-xd .alert-instruction {
+  color: #12324f;
+}
+
+body.visual-xd .alert-empty {
+  color: rgba(14, 42, 68, 0.7);
+}
+
+/* Lower display line: one solid navy bar with an amber tick. */
+body.visual-xd #crawler-container {
+  background-color: rgba(8, 30, 52, 0.88);
+  border-left: 10px solid #f0a63c;
+}
+
+body.visual-xd #ldl-container {
+  background-color: transparent;
+  border-left-color: rgba(255, 255, 255, 0.28);
+}
+
+body.visual-xd #crawler-container .ldl-field,
+body.visual-xd #crawl-text {
+  color: #f4f9ff;
+  text-shadow: none;
+}
+
+/* Timeline: light band, navy labels, amber progress. */
+body.visual-xd #timeline-container {
+  background-color: rgba(8, 30, 52, 0.35);
+}
+
+body.visual-xd .timeline-item {
+  color: #ffffff;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+body.visual-xd .timeline-bar {
+  background-color: rgba(255, 255, 255, 0.45);
+}
+
+/* Infobar: solid navy plates so the white logos read on any scene. */
+body.visual-xd .infobar-item-container {
+  background-color: rgba(8, 30, 52, 0.72);
+  border-left: 3px solid rgba(240, 166, 60, 0.9);
+}
+
+body.visual-xd #infobar-time-container {
+  background-color: rgba(8, 30, 52, 0.55);
+}
+
+body.visual-xd .infobar-text {
+  color: #ffffff;
+  text-shadow: none;
+}
+
+/* Radar legend and fallbacks sit on the light card now. */
+body.visual-xd .radar-legend,
+body.visual-xd .radar-fallback {
+  color: #0e2a44;
+  text-shadow: none;
+}
+
+body.visual-xd .radar-fallback-inner {
+  background-color: rgba(255, 255, 255, 0.6);
+}
+
+body.visual-xd .regional-name {
+  color: #0e2a44;
+  text-shadow: none;
+}
+
+body.visual-xd .regional-temp {
+  color: #0e2a44;
+}
+
+/* ------------------------------------------------------------------ *
+ * The two choices on the start screen
+ * ------------------------------------------------------------------ */
+
+.visual-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 4px 0 2px;
+}
+
+.visual-option {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  min-height: 96px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: #0a1c2c;
+  color: var(--ink);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.visual-option:hover,
+.visual-option:focus-visible {
+  border-color: var(--amber-soft);
+  outline: none;
+}
+
+.visual-option.is-active {
+  border-color: var(--amber);
+  box-shadow: inset 0 0 0 1px var(--amber);
+  background: #0e2740;
+}
+
+.visual-swatch {
+  display: block;
+  height: 26px;
+  border-radius: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.visual-option[data-value="classic"] .visual-swatch {
+  background: linear-gradient(120deg, #0d2233 0%, #1b3a52 55%, #2a5570 100%);
+}
+
+.visual-option[data-value="xd"] .visual-swatch {
+  background: linear-gradient(120deg, #f7fbff 0%, #d6e7f8 55%, #f0a63c 100%);
+}
+
+.visual-name {
+  font-size: 14px;
+  color: #eef6ff;
+}
+
+.visual-option.is-active .visual-name {
+  color: #ffffff;
+}
+
+.visual-desc {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--dimmer);
+}
+
+@media (max-width: 560px) {
+  .visual-picker {
+    grid-template-columns: 1fr;
+  }
+}

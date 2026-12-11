@@ -50,6 +50,8 @@ const state = {
   flavor: 'auto',
   duration: 'auto',
   ldl: 'both',
+  // 'classic' = the dark glass IntelliStar 1 skin, 'xd' = IntelliStar 2 XD.
+  visual: 'classic',
   music: true,
   loop: false,
   lite: false,
@@ -129,6 +131,7 @@ function loadSettings() {
     state.flavor = ['auto', 'full', 'compact', 'storm'].includes(saved.flavor) ? saved.flavor : 'auto';
     state.duration = ['auto', '60', '90', '120'].includes(saved.duration) ? saved.duration : 'auto';
     state.ldl = ['both', 'obs', 'crawl', 'off'].includes(saved.ldl) ? saved.ldl : 'both';
+    state.visual = saved.visual === 'xd' ? 'xd' : 'classic';
     state.music = saved.music !== false;
     state.loop = saved.loop === true;
     state.greeting = typeof saved.greeting === 'string' ? saved.greeting : '';
@@ -152,6 +155,7 @@ function saveSettings() {
       flavor: state.flavor,
       duration: state.duration,
       ldl: state.ldl,
+      visual: state.visual,
       music: state.music,
       loop: state.loop,
       lite: state.lite,
@@ -229,6 +233,11 @@ function syncControls() {
   });
   document.querySelectorAll('#unit-control button').forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.value === state.units);
+  });
+  document.querySelectorAll('#visual-control .visual-option').forEach((btn) => {
+    const active = btn.dataset.value === state.visual;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-checked', String(active));
   });
   $('flavor-select').value = state.flavor;
   $('music-toggle').checked = state.music;
@@ -518,6 +527,15 @@ function initSetupEvents() {
     const button = event.target.closest('button[data-value]');
     if (!button) return;
     state.units = button.dataset.value === 'imperial' ? 'imperial' : 'metric';
+    syncControls();
+    saveSettings();
+  });
+
+  $('visual-control').addEventListener('click', (event) => {
+    const button = event.target.closest('.visual-option[data-value]');
+    if (!button) return;
+    state.visual = button.dataset.value === 'xd' ? 'xd' : 'classic';
+    applyVisual();
     syncControls();
     saveSettings();
   });
@@ -1991,8 +2009,20 @@ function resizeCanvas() {
  * Init
  * ================================================================== */
 
+/**
+ * Pick the on-air skin. Both skins share the same DOM and the same animations;
+ * `xd.css` is scoped to `body.visual-xd`, so switching is a single class flip
+ * and can happen while the broadcast is running.
+ */
+function applyVisual() {
+  const xd = state.visual === 'xd';
+  document.body.classList.toggle('visual-xd', xd);
+  document.body.dataset.visual = xd ? 'xd' : 'classic';
+}
+
 function init() {
   loadSettings();
+  applyVisual();
   resizeCanvas();
   // Frames that are not laid out yet report 0×0: measure again on the next
   // frame, after fonts settle, and whenever the visual viewport changes (mobile
@@ -2011,6 +2041,7 @@ function init() {
   initSetupEvents();
 
   window.IntelliStar = {
+    applyVisual,
     toggleLoop,
     toggleMusic,
     showSetup,
