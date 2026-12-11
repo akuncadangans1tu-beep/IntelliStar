@@ -342,11 +342,14 @@ mengubah yang lain:
   tulang amber di tepi kiri, judul navy, kartu 7 hari putih, LDL biru tua solid, infobar plat navy.
 - **Generasi 1** (`body.visual-gen1`, paket `intellistar-32` / IntelliStar 1): urutannya mengikuti
   frame siaran aslinya — langit terang (`assets/backgrounds/gen1-sky.jpg`), judul produk putih di
-  atas foto dengan garis putih di bawahnya (60 px), **strip nama kota** (`#city-strip`, 36 px, kaca
-  biru muda bertulisan gelap), lalu panel produk 494 px dari gambar asli repo rujukan
-  (`current_box`, `7_day_box`, `daypart_box`, `text_forecast_box`, `alm_climo_box`, `aq_1_box`,
-  `nws_headlines_box`), dengan band bawaan gambar digeser keluar (`background-position: 0 -60px`)
-  karena nama kota sudah punya strip sendiri. Teks isi `#171717` dengan Helvetica bold.
+  atas foto dengan garis putih di bawahnya, **strip nama kota** (`#city-strip`, kaca biru muda
+  bertulisan gelap), lalu panel produk dari gambar asli repo rujukan. Kepala tetap **65 px** seperti
+  aslinya — 40 px judul + 25 px strip kota — supaya tinggi isi halaman (525 px) tidak berubah dan
+  tata letak di dalam setiap produk (`.radar-container` 525 px, `.regional-container` 525 px) tetap
+  pas. Panel
+    `nws_headlines_box`), dengan band bawaan gambar digeser keluar
+  (`background-position: 0 -60px`) karena nama kota sudah punya strip sendiri; peta radar/regional
+  dibuat mengisi seluruh badan produk (`top: 0; height: 100%`). Teks isi `#171717` dengan Helvetica bold.
   Baris bawah: LDL biru (`blueldl.png`) berisi tab **NOW**, nama kota, bacaan sebaris
   (`DEWPOINT 38°`), plat jam dan suhu, `weather.com`, plus strip crawl (`scrolltextbox.png`);
   logo TWC turun ke sudut kanan bawah (`#gen1-logo`) dan infobar atas disembunyikan. Peringatan
