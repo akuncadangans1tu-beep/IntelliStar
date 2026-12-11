@@ -767,6 +767,13 @@ async function onStart(event) {
   saveSettings();
   $('setup').classList.add('is-hidden');
   $('setup').setAttribute('aria-hidden', 'true');
+  // Once the fade/slide is over the console is removed from the layout
+  // entirely. A half-finished transition used to leave a dark sliver of the
+  // setup card sitting over the broadcast.
+  clearTimeout(setupHideTimer);
+  setupHideTimer = setTimeout(() => {
+    if ($('setup').classList.contains('is-hidden')) $('setup').hidden = true;
+  }, 450);
 
   if (state.music) {
     music.setEnabled(true);
@@ -1578,6 +1585,8 @@ function resetStage() {
 
 function showSetup() {
   cancelRun();
+  clearTimeout(setupHideTimer);
+  $('setup').hidden = false;
   document.body.classList.add('setup-open');
   clearTimeout(musicTimer);
   music.stop();
@@ -1929,15 +1938,15 @@ function onGlobalKey(event) {
  * ================================================================== */
 
 const BASE_CANVAS = { width: 1920, height: 1080 };
+let setupHideTimer = 0;
 
 /** Scale the fixed 1920×1080 broadcast canvas to the viewport. */
 function resizeCanvas() {
   const frame = $('render-frame');
   if (!frame) return;
-  const scale = Math.min(
-    window.innerWidth / BASE_CANVAS.width,
-    window.innerHeight / BASE_CANVAS.height,
-  );
+  const width = window.innerWidth || document.documentElement.clientWidth || BASE_CANVAS.width;
+  const height = window.innerHeight || document.documentElement.clientHeight || BASE_CANVAS.height;
+  const scale = Math.min(width / BASE_CANVAS.width, height / BASE_CANVAS.height) || 1;
   frame.style.transform = `scale(${scale})`;
 }
 
@@ -1948,8 +1957,17 @@ function resizeCanvas() {
 function init() {
   loadSettings();
   resizeCanvas();
+  // Frames that are not laid out yet report 0×0: measure again on the next
+  // frame, after fonts settle, and whenever the visual viewport changes (mobile
+  // browser bars). Without this the 1920×1080 canvas stayed unscaled and the
+  // broadcast was cropped to its top-left corner.
+  requestAnimationFrame(resizeCanvas);
+  setTimeout(resizeCanvas, 250);
+  if (document.fonts?.ready) document.fonts.ready.then(resizeCanvas).catch(() => {});
+  window.addEventListener('load', resizeCanvas);
   window.addEventListener('resize', resizeCanvas);
   window.addEventListener('orientationchange', resizeCanvas);
+  window.visualViewport?.addEventListener('resize', resizeCanvas);
   syncControls();
   applyLiteMode();
   refreshI18n();
