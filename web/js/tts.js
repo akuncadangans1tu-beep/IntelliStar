@@ -21,6 +21,7 @@
  */
 
 import { t } from './i18n.js';
+import { formatAlertTime, gdacsEventName } from './alerts.js';
 
 export const TTS_VOICES = [
   { id: 'off', label: 'tts.off', tl: null, lang: null },
@@ -313,8 +314,17 @@ export function narrationFor(page, vm, lang, extra = {}) {
   if (p === 'single-alert-page' || p === 'multiple-alerts-page') {
     const alert = extra.alerts?.[0];
     if (!alert) return '';
+    const area = alert.area ? `${alert.area}. ` : '';
+    const until = formatAlertTime(alert.ends || alert.expires, lang);
+    const label = alert.source === 'GDACS' && alert.eventType
+      ? gdacsEventName(alert.eventType, lang)
+      : alert.event || '';
     return t(lang, 'tts.alert', {
-      event: alert.event || '',
+      event: label,
+      area,
+      until: until
+        ? t(lang, 'tts.alertUntil', { time: until })
+        : '',
       headline: alert.headline || '',
     });
   }

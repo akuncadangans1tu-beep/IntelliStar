@@ -190,7 +190,7 @@ raster CARTO sejak 2026 mewajibkan kunci API dan menampilkan tanda air
                      │    ├─ /api/health            │
                      │    ├─ /api/forecast ─────────┼──► Open-Meteo
                      │    ├─ /api/geocode  ─────────┼──► Open-Meteo Geocoding
-                     │    └─ /api/alerts   ─────────┼──► api.weather.gov (AS)
+                     │    └─ /api/alerts   ─────────┼──► api.weather.gov (AS) + GDACS (dunia)
                      └──────────────────────────────┘
                           intellistar/upstream.py
                           (cache TTL + validasi)
@@ -316,7 +316,8 @@ flavor asli tidak pernah dimutasi.
 - `fetchAirQuality`: Open-Meteo Air Quality (tanpa kunci) untuk `us_aqi`,
   PM2.5/PM10/O₃/NO₂/SO₂/CO. Gagal → `null`, dan halaman udara otomatis
   dilewati dari flavor (bukan halaman kosong).
-- `fetchAlerts`: `/api/alerts` (US saja).
+- `fetchAlerts`: `/api/alerts` (NWS untuk AS + GDACS sedunia, sudah digabung server).
+- `alerts.js`: kode peristiwa SAME, header `ZCZC`, urutan keparahan, dan label GDACS dwibahasa.
 - `/api/geocode`: proxy yang kini juga memanggil GeoNames (username dari
   `INTELLISTAR_GEONAMES_USER`, bawaan `demo`), menggabungkan hasil dengan
   Open-Meteo, membuang duplikat (nama + koordinat 2 desimal) lalu
@@ -409,7 +410,7 @@ flavor asli tidak pernah dimutasi.
 | `GET /api/health` | — | `{status, app, version, weather, demo_fallback, time}` |
 | `GET /api/forecast` | `lat`, `lon` | JSON Open-Meteo, cache 5 menit |
 | `GET /api/geocode` | `q`, `lang` | `{results: [...]}`, cache 24 jam |
-| `GET /api/alerts` | `lat`, `lon` | `{alerts: [...]}`, cache 2 menit, US saja |
+| `GET /api/alerts` | `lat`, `lon` | `{alerts: [...]}` — NWS (AS) + GDACS (radius 750 km), feed GDACS di-cache 5 menit |
 
 Kesalahan:
 

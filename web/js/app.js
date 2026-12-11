@@ -32,6 +32,13 @@ import { buildSegments, fitDuration } from './flavors.js';
 import { prefersLiteMode, applyLiteClass } from './perf.js';
 import { Speech, estimateSpeechMs, narrationFor, voiceById } from './tts.js';
 import { Regional } from './regional.js';
+import {
+  eventCode,
+  formatAlertTime,
+  gdacsEventName,
+  sameHeader,
+  sortAlerts,
+} from './alerts.js';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'intellistar.settings.v1';
@@ -320,6 +327,74 @@ function renderSuggestions(places, query = '') {
   list.hidden = false;
 }
 
+/**
+ * Render the always-visible picker used when a query matches several places.
+ * Unlike the dropdown this panel is not tied to the input's focus, which is why
+ * the "pick one" message used to appear with no list underneath it.
+ */
+function renderPlaceChoices(places, query = '') {
+  const panel = $('place-choices');
+  const list = $('place-choices-list');
+  if (!panel || !list) return;
+  list.innerHTML = '';
+  const title = $('place-choices-title');
+  if (title) {
+    title.textContent = query
+      ? t(state.lang, 'setup.results', { count: places.length, query })
+      : t(state.lang, 'setup.resultsGeneric', { count: places.length });
+  }
+  places.forEach((place, index) => {
+    const li = document.createElement('li');
+    li.dataset.index = String(index);
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'place-choice';
+
+    const name = document.createElement('span');
+    name.className = 'place-choice-name';
+    name.textContent = place.name;
+
+    const detail = document.createElement('span');
+    detail.className = 'place-choice-detail';
+    const parts = [place.region, place.country].filter(Boolean);
+    if (place.lat !== undefined) {
+      parts.push(`${Number(place.lat).toFixed(2)}, ${Number(place.lon).toFixed(2)}`);
+    }
+    detail.textContent = parts.join(' · ');
+
+    button.append(name, detail);
+    button.addEventListener('click', (event) => {
+      event.preventDefault();
+      choosePlace(place);
+    });
+    li.appendChild(button);
+    list.appendChild(li);
+  });
+  panel.hidden = false;
+  if (typeof panel.scrollIntoView === 'function') {
+    panel.scrollIntoView({ block: 'nearest' });
+  }
+}
+
+function hidePlaceChoices() {
+  const panel = $('place-choices');
+  if (panel) panel.hidden = true;
+  const list = $('place-choices-list');
+  if (list) list.innerHTML = '';
+}
+
+/** Apply a place picked from either list. */
+function choosePlace(place) {
+  if (!place) return;
+  setPlace(place);
+  $('place-input').value = place.name;
+  $('clear-place').hidden = false;
+  hideSuggestions();
+  hidePlaceChoices();
+  setStatus('');
+}
+
 function hideSuggestions() {
   const list = $('suggestions');
   if (list) list.hidden = true;
@@ -344,13 +419,7 @@ function setActiveSuggestion(index) {
 }
 
 function chooseSuggestion(index) {
-  const place = suggestionsData[index];
-  if (!place) return;
-  setPlace(place);
-  $('place-input').value = place.name;
-  $('clear-place').hidden = false;
-  hideSuggestions();
-  setStatus('');
+  choosePlace(suggestionsData[index]);
 }
 
 async function runSearch(query) {
@@ -448,6 +517,7 @@ function initSetupEvents() {
   const input = $('place-input');
 
   input.addEventListener('input', () => {
+    hidePlaceChoices();
     $('clear-place').hidden = !input.value;
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => runSearch(input.value), 380);
@@ -492,7 +562,13 @@ function initSetupEvents() {
     input.value = '';
     $('clear-place').hidden = true;
     hideSuggestions();
+    hidePlaceChoices();
     input.focus();
+  });
+
+  $('place-choices-close').addEventListener('click', () => {
+    hidePlaceChoices();
+    setStatus('');
   });
 
   $('geo-btn').addEventListener('click', onGeolocate);
@@ -604,10 +680,12 @@ async function onStart(event) {
         return;
       }
       if (results.length > 1) {
-        // More than one place matches: present the list and wait for a pick.
-        renderSuggestions(results, typed);
-        setStatus(t(state.lang, 'setup.pickLocation'));
-        $('place-input').focus();
+        // More than one place matches: open the dedicated picker and wait. The
+        // dropdown above is focus-bound, so it would vanish the moment the
+        // start button took focus (which is exactly what the user saw).
+        hideSuggestions();
+        renderPlaceChoices(results, typed);
+        setStatus(t(state.lang, 'setup.pickLocation'), 'error');
         startButton.disabled = false;
         state.starting = false;
         return;
@@ -687,7 +765,9 @@ async function loadWeatherData() {
     fetchAirQuality(place.lat, place.lon),
     loadRegional(place),
   ]);
-  state.alerts = alerts;
+  // Most serious first: a Tornado Warning outranks a Flood Advisory no matter
+  // which source or feed order it arrived in.
+  state.alerts = sortAlerts(alerts);
   state.air = airPayload ? buildAirQuality(airPayload, { lang: state.lang }) : null;
   state.regional = regional;
   if (demo) {
@@ -885,22 +965,69 @@ function renderAir() {
   }
 }
 
+/** Label shown for an alert: SAME event name, or the localised GDACS hazard. */
+export function alertEventLabel(alert, lang = 'id') {
+  if (!alert) return 'Alert';
+  if (alert.source === 'GDACS' && alert.eventType) {
+    return gdacsEventName(alert.eventType, lang);
+  }
+  return alert.event || alert.headline || 'Alert';
+}
+
 function alertText(alert, { compact = false } = {}) {
-  const event = escapeHtml(alert.event || alert.headline || 'Alert');
-  if (compact) return `<strong>${event}</strong>`;
-  const headline = alert.headline ? `<br>${escapeHtml(alert.headline)}` : '';
+  const label = alertEventLabel(alert, state.lang);
+  const event = escapeHtml(label);
+  const code = eventCode(alert.event);
+  const badge = code ? ` <span class="alert-code">${escapeHtml(code)}</span>` : '';
+  if (compact) return `<strong>${event}</strong>${badge}`;
+
+  const until = formatAlertTime(alert.ends || alert.expires, state.lang);
+  const meta = [];
+  if (alert.area) meta.push(t(state.lang, 'alert.forArea', { area: alert.area }));
+  if (alert.source) meta.push(t(state.lang, 'alert.source', { source: alert.source }));
+  if (until) meta.push(t(state.lang, 'alert.until', { time: until }));
+  const metaLine = meta.length
+    ? `<span class="alert-meta">${escapeHtml(meta.join(' · '))}</span>`
+    : '';
+  const headline = alert.headline && label !== alert.headline
+    ? `<br>${escapeHtml(alert.headline)}`
+    : '';
+  const instruction = alert.instruction
+    ? `<span class="alert-instruction">${escapeHtml(
+      t(state.lang, 'alert.instruction', {
+        text: String(alert.instruction).replace(/\s*\n\s*/g, ' ').slice(0, 400),
+      }),
+    )}</span>`
+    : '';
   const body = alert.description
     ? `<br>${escapeHtml(String(alert.description).replace(/\s*\n\s*/g, ' ').slice(0, 700))}`
     : '';
-  return `<strong>${event}</strong>${headline}${body}`;
+  return `<strong>${event}</strong>${badge}${metaLine}${headline}${instruction}${body}`;
 }
 
-function renderAlerts() {
+export function renderAlerts() {
   const alerts = state.alerts;
+  const easBar = $('alert-eas');
   if (!alerts.length) {
     $('single-alert0').innerHTML = '';
     ['alert0', 'alert1', 'alert2'].forEach((id) => { $(id).innerHTML = ''; });
+    if (easBar) easBar.hidden = true;
     return;
+  }
+  const top = alerts[0];
+  if (easBar) {
+    const source = $('alert-eas-source');
+    const code = $('alert-eas-code');
+    const header = $('alert-eas-header');
+    if (source) source.textContent = top.source || 'NWS';
+    if (code) {
+      const same = eventCode(top.event);
+      code.textContent = same
+        ? `${same} · ${t(state.lang, 'alert.severity', { level: (top.severity || 'Unknown').toUpperCase() })}`
+        : t(state.lang, 'alert.severity', { level: (top.severity || 'Unknown').toUpperCase() });
+    }
+    if (header) header.textContent = sameHeader(top);
+    easBar.hidden = false;
   }
   $('single-alert0').innerHTML = alertText(alerts[0]);
   for (let i = 0; i < 3; i += 1) {
@@ -1384,6 +1511,7 @@ function resetStage() {
   });
   $('7day-page').style.transform = '';
 
+  hidePlaceChoices();
   $('amazing-text').classList.remove('extend');
   $('amazing-text').textContent = '';
   $('amazing-logo').classList.remove('shown');

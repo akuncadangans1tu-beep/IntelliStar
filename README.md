@@ -33,7 +33,7 @@ Proyek ini menggabungkan dua sumber inspirasi:
 | Mode demo | Bila layanan cuaca tidak terjangkau, data contoh yang realistis dihasilkan secara deterministik agar semua halaman tetap bisa diputar. |
 | Tayangan lengkap | Sapaan, Now, Radar, Hari Ini, Malam Ini, Besok, Besok Malam, Prakiraan 7 Hari, crawl berjalan, timeline, dan ending. |
 | Flavor tayangan | Otomatis (siang/malam), Lengkap, Ringkas, dan Fokus Badai — port konsep flavor renderE. |
-| Peringatan | Peringatan cuaca aktif dari NWS (khusus Amerika Serikat) ditampilkan lebih dulu, plus teks crawl. |
+| Peringatan | Peringatan aktif dari dua sumber: NWS untuk Amerika Serikat dan GDACS untuk bahaya sedunia dalam radius 750 km. Diurutkan dari yang paling berat, lengkap dengan kode peristiwa SAME dan header `ZCZC`. |
 | Musik | Musik latar jazz dan jingle disintesis dengan Web Audio API — tanpa file audio besar. |
 | Satuan | Metrik (default) atau imperial. |
 | Tanpa dependensi | Server hanya memakai pustaka standar Python 3. |
@@ -85,7 +85,7 @@ Situs untuk repo ini sudah aktif. Untuk fork baru ada **satu kali setup:** buka 
 
 Di mode statis, browser memanggil Open-Meteo, RainViewer, Photon, dan CARTO langsung (semuanya publik, tanpa API key). Yang tidak tersedia hanyalah proxy `/api/*` milik `server.py`, sehingga:
 
-- Peringatan resmi NWS tidak tampil (endpoint itu butuh User-Agent dari sisi server).
+- Peringatan resmi tidak tampil dalam mode statis murni: NWS dan GDACS sama-sama diambil lewat proxy `server.py` (butuh User-Agent dan menghindari CORS).
 - Bila jaringan diblokir, tayangan otomatis memakai data demo.
 
 Semua path aset relatif, jadi situs tetap benar di sub-path `/<nama-repo>/`. Ingin punya Pages sendiri? Fork repo, nyalakan **Settings → Pages → Source: GitHub Actions** sekali, lalu jalankan workflow-nya.
@@ -130,7 +130,8 @@ http://localhost:8000/?place=Bandung
 - **Pencarian cadangan:** [Photon](https://photon.komoot.io/) (kode pos/alamat) dan daftar kota bawaan.
 - **Reverse geocoding:** [BigDataCloud](https://www.bigdatacloud.com/).
 - **Radar:** [RainViewer](https://www.rainviewer.com/) + peta [CARTO](https://carto.com/) / [OpenStreetMap](https://www.openstreetmap.org/).
-- **Peringatan AS:** [api.weather.gov](https://www.weather.gov/documentation/services-web-api).
+- **Peringatan AS:** [api.weather.gov](https://www.weather.gov/documentation/services-web-api) (CAP resmi, termasuk kode wilayah SAME).
+- **Peringatan sedunia:** [GDACS](https://www.gdacs.org/) — RSS publik tanpa kunci untuk siklon tropis, banjir, kebakaran, gempa, dan gunung berapi.
 
 Alur pengambilan data:
 
@@ -138,7 +139,16 @@ Alur pengambilan data:
 2. Jika gagal, browser meminta proxy lokal `/api/forecast` (server menyimpan cache 5 menit).
 3. Jika keduanya gagal, emulator memakai **mode demo** dan menampilkan badge `MODE DEMO · DATA CONTOH`.
 
-Peringatan cuaca hanya tersedia untuk Amerika Serikat karena keterbatasan layanan publik NWS. Untuk lokasi lain, halaman peringatan tidak ditampilkan.
+Peringatan cuaca resmi NWS hanya mencakup Amerika Serikat. Untuk bahaya besar di seluruh dunia
+aplikasi menambahkan sumber kedua, GDACS, yang diambil dari feed RSS publik lalu disaring ke
+radius 750 km dari lokasi. Kedua sumber digabung dan diurutkan menurut tingkat keparahan
+(Extreme → Severe → Moderate → Minor), sehingga halaman peringatan tetap tampil di luar AS
+bila ada siklon, banjir besar, atau gempa di sekitar lokasi.
+
+Setiap peringatan ditampilkan seperti produk EAS sungguhan: kode peristiwa tiga huruf
+(mis. `TOR`), tingkat keparahan, pengirim, masa berlaku, arahan resmi, dan header SAME
+`ZCZC-WXR-EEE-PSSCCC+TTTT-JJJHHMM-LLLLLLLL-` yang disusun dari waktu berlaku dan kode
+wilayah CAP. Bila layanan sedang tidak menyediakan peringatan, halaman ini dilewati.
 
 ---
 

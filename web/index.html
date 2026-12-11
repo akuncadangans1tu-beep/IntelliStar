@@ -100,6 +100,13 @@
           <div class="page-title-bar alert-title-bar regular-text" data-i18n="alert.single">PERINGATAN CUACA</div>
         </div>
         <div class="page-content-container forecast forecast-right" style="width: 100%;">
+          <!-- EAS style strip: originator, SAME event code, sender and the
+               encoded header, exactly as a real alert product carries them. -->
+          <div id="alert-eas" class="alert-eas regular-text" hidden>
+            <span id="alert-eas-source" class="alert-eas-source"></span>
+            <span id="alert-eas-code" class="alert-eas-code"></span>
+            <span id="alert-eas-header" class="alert-eas-header"></span>
+          </div>
           <div id="single-alert0" class="narrative-text regular-text"></div>
         </div>
       </div>
@@ -515,6 +522,14 @@
             </button>
           </div>
           <ul id="suggestions" class="suggestions" role="listbox" hidden></ul>
+          <!-- Dedicated picker: shown when the typed text matches more than one
+               place, so the choice never depends on the focus/blur of the
+               dropdown above. -->
+          <div id="place-choices" class="place-choices" hidden>
+            <p class="place-choices-title" id="place-choices-title"></p>
+            <ul id="place-choices-list" class="place-choices-list"></ul>
+            <button type="button" id="place-choices-close" class="link-btn" data-i18n="setup.choicesClose">Tutup daftar</button>
+          </div>
           <p class="search-hint" data-i18n="setup.searchHint">
             Ketik nama kota, kecamatan, kode pos, atau koordinat lat,lon — berlaku untuk seluruh dunia.
           </p>

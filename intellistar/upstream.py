@@ -15,6 +15,7 @@ import json
 import math
 import os
 import re
+import xml.etree.ElementTree as ElementTree
 import threading
 import time
 import urllib.error
@@ -28,6 +29,7 @@ FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 ALERTS_URL = "https://api.weather.gov/alerts/active"
 GEONAMES_URL = "https://secure.geonames.org/searchJSON"
+GDACS_URL = "https://www.gdacs.org/xml/rss.xml"
 TTS_URL = "https://wagspuzzle.space/tools/eas-tts/index.php?handler=toolkit"
 TTS_ASSET_BASE = "https://wagspuzzle.space/tools/eas-tts/"
 
@@ -256,6 +258,77 @@ GEONAMES_FEATURE_CODE = {
 
 def geonames_feature_code(code: Any) -> str:
     return GEONAMES_FEATURE_CODE.get(str(code or "").upper(), "PPL")
+
+
+SEVERITY_WORDS = {"extreme": 4, "severe": 3, "moderate": 2, "minor": 1, "unknown": 0}
+GDACS_SEVERITY = {"red": "Extreme", "orange": "Severe", "green": "Moderate"}
+
+
+def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Great circle distance in kilometres."""
+    radius = 6371.0
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    d_phi = math.radians(lat2 - lat1)
+    d_lambda = math.radians(lon2 - lon1)
+    a = math.sin(d_phi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(d_lambda / 2) ** 2
+    return 2 * radius * math.asin(min(1.0, math.sqrt(a)))
+
+
+def _local_name(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1] if isinstance(tag, str) else ""
+
+
+def parse_gdacs_rss(xml_text: str, lat: float, lon: float, radius_km: float = 750.0) -> list[dict[str, Any]]:
+    """Turn a GDACS RSS feed into alerts near a coordinate.
+
+    GDACS is a second, worldwide source next to the US-only NWS feed: tropical
+    cyclones, floods, wildfires and similar hazards, each already classified
+    with a Red/Orange/Green alert level.
+    """
+    try:
+        root = ElementTree.fromstring(xml_text)
+    except ElementTree.ParseError as exc:  # pragma: no cover - defensive
+        raise UpstreamError(f"gdacs parse error: {exc}") from exc
+
+    alerts: list[dict[str, Any]] = []
+    for item in root.iter():
+        if _local_name(item.tag) != "item":
+            continue
+        fields: dict[str, str] = {}
+        for child in item:
+            fields[_local_name(child.tag)] = (child.text or "").strip()
+
+        point = fields.get("point", "").split()
+        try:
+            item_lat, item_lon = float(point[0]), float(point[1])
+        except (IndexError, ValueError):
+            continue
+        distance = haversine_km(lat, lon, item_lat, item_lon)
+        if distance > radius_km:
+            continue
+
+        level = fields.get("alertlevel", "").strip().lower()
+        event_type = fields.get("eventtype", "").strip().upper()
+        alerts.append(
+            {
+                "id": fields.get("guid") or fields.get("link") or fields.get("title", ""),
+                "event": fields.get("title", "Hazard"),
+                "eventType": event_type,
+                "severity": GDACS_SEVERITY.get(level, "Unknown"),
+                "headline": fields.get("title", ""),
+                "description": fields.get("description", ""),
+                "area": fields.get("country", ""),
+                "onset": fields.get("pubDate", ""),
+                "ends": "",
+                "instruction": "",
+                "sender": "GDACS",
+                "source": "GDACS",
+                "url": fields.get("link", ""),
+                "distanceKm": round(distance),
+                "sameCodes": [],
+            }
+        )
+    return alerts
 
 
 class UpstreamError(RuntimeError):
@@ -528,6 +601,35 @@ class OpenMeteoClient:
         self.cache.set(key, results, ttl=86400)
         return results
 
+    def _get_text(self, url: str) -> str:
+        request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        try:
+            with self._opener(request, timeout=self.timeout) as response:
+                return response.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as exc:
+            raise UpstreamError(f"upstream status {exc.code}") from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise UpstreamError(f"upstream unreachable: {exc}") from exc
+
+    def global_alerts(self, lat: float, lon: float, radius_km: float = 750.0) -> list[dict[str, Any]]:
+        """Worldwide hazards from GDACS near a coordinate (never raises).
+
+        The feed is the same for every location, so it is cached for five
+        minutes and only filtered per coordinate; a slow or broken GDACS must
+        never delay the NWS alerts next to it.
+        """
+        text = self.cache.get("gdacs:rss")
+        if text is None:
+            try:
+                text = self._get_text(GDACS_URL)
+            except UpstreamError:
+                return []
+            self.cache.set("gdacs:rss", text, ttl=300.0)
+        try:
+            return parse_gdacs_rss(text, lat, lon, radius_km)
+        except UpstreamError:
+            return []
+
     # ------------------------------------------------------------------
 
     def alerts(self, lat: float, lon: float) -> list[dict[str, Any]]:
@@ -552,15 +654,29 @@ class OpenMeteoClient:
             props = feature.get("properties") if isinstance(feature, dict) else None
             if not isinstance(props, dict):
                 continue
+            geocode = props.get("geocode") if isinstance(props.get("geocode"), dict) else {}
+            same_codes = [
+                str(code)
+                for code in (geocode.get("SAME") or [])
+                if isinstance(code, str) and code.isdigit() and len(code) == 6
+            ]
             alerts.append(
                 {
+                    "id": feature.get("id") or props.get("id") or "",
                     "event": props.get("event") or "Weather Alert",
                     "headline": props.get("headline") or "",
                     "description": props.get("description") or "",
+                    "instruction": props.get("instruction") or "",
                     "severity": props.get("severity") or "",
+                    "certainty": props.get("certainty") or "",
+                    "urgency": props.get("urgency") or "",
                     "area": props.get("areaDesc") or "",
+                    "onset": props.get("onset") or props.get("effective") or "",
+                    "ends": props.get("ends") or props.get("expires") or "",
                     "expires": props.get("expires") or "",
                     "sender": props.get("senderName") or "",
+                    "source": "NWS",
+                    "sameCodes": same_codes,
                 }
             )
         self.cache.set(key, alerts, ttl=120)
