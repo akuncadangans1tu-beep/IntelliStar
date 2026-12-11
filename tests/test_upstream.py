@@ -9,7 +9,9 @@ import urllib.error
 from intellistar.upstream import (
     EasTtsClient,
     haversine_km,
+    parse_cap_alert,
     parse_gdacs_rss,
+    point_in_polygon,
     geonames_feature_code,
     FetchResult,
     OpenMeteoClient,
@@ -556,3 +558,105 @@ class _FakeResponse:
 
     def __exit__(self, *exc_info):
         return False
+
+
+CAP_XML = """<?xml version="1.0" encoding="UTF-8"?>
+<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+  <identifier>BMKG-1</identifier>
+  <info>
+    <category>Met</category>
+    <event>Thunderstorm</event>
+    <urgency>Immediate</urgency>
+    <severity>Moderate</severity>
+    <certainty>Observed</certainty>
+    <onset>2026-12-11T16:30:00+07:00</onset>
+    <expires>2026-12-11T19:30:00+07:00</expires>
+    <senderName>BMKG</senderName>
+    <headline>Thunderstorm This Evening in Sumatera Utara</headline>
+    <description>Heavy rain is expected.</description>
+    <instruction>Stay alert.</instruction>
+    <eventCode><valueName>SAME</valueName><value> SVR </value></eventCode>
+    <area>
+      <areaDesc>Sumatera Utara</areaDesc>
+      <polygon>1.897,99.093 1.878,99.085 1.843,99.084 2.100,99.300 2.400,99.500</polygon>
+      <circle>1.9,99.1 40</circle>
+    </area>
+  </info>
+</alert>
+"""
+
+ALERT_HUB_RSS = """<?xml version="1.0"?>
+<rss><channel>
+  <item>
+    <title>Thunderstorm This Evening in Sumatera Utara</title>
+    <link>https://cap-alerts.s3.us-east-1.amazonaws.com/id-bmkg-en/xb/bmkg-1.xml</link>
+    <description>Heavy rain</description>
+    <pubDate>Thu, 11 Dec 2026 09:00:00 GMT</pubDate>
+  </item>
+  <item>
+    <title>Tornado Warning somewhere else</title>
+    <link>https://cap-alerts.s3.us-east-1.amazonaws.com/us-noaa-nws-en/xx/us-1.xml</link>
+    <description>Far away</description>
+  </item>
+</channel></rss>
+"""
+
+
+class CapAlertTests(unittest.TestCase):
+    """CAP documents from the Filtered Alert Hub."""
+
+    def test_polygon_contains_point(self):
+        ring = [(1.0, 98.0), (3.0, 98.0), (3.0, 100.0), (1.0, 100.0)]
+        self.assertTrue(point_in_polygon(2.0, 99.0, ring))
+        self.assertFalse(point_in_polygon(5.0, 120.0, ring))
+
+    def test_alert_covering_the_location_is_kept(self):
+        alert = parse_cap_alert(CAP_XML, 1.9, 99.1)
+        self.assertEqual(alert["event"], "Thunderstorm")
+        self.assertEqual(alert["severity"], "Moderate")
+        self.assertEqual(alert["source"], "ALERT-HUB")
+        self.assertEqual(alert["easCode"], "SVR")
+        self.assertEqual(alert["area"], "Sumatera Utara")
+        self.assertEqual(alert["sender"], "BMKG")
+
+    def test_alert_far_away_is_dropped(self):
+        self.assertIsNone(parse_cap_alert(CAP_XML, -6.2, 106.8))
+
+    def test_circle_is_used_when_there_is_no_polygon(self):
+        xml = CAP_XML.replace(
+            "<polygon>1.897,99.093 1.878,99.085 1.843,99.084 2.100,99.300 2.400,99.500</polygon>",
+            "",
+        )
+        self.assertIsNotNone(parse_cap_alert(xml, 2.2, 99.3), "inside the 40 km circle")
+        self.assertIsNone(parse_cap_alert(xml, 5.0, 120.0))
+
+    def test_broken_documents_are_ignored(self):
+        self.assertIsNone(parse_cap_alert("<alert", 1.9, 99.1))
+        self.assertIsNone(parse_cap_alert("<rss></rss>", 1.9, 99.1))
+
+
+class AlertHubClientTests(unittest.TestCase):
+    def test_only_the_country_is_scanned(self):
+        fetched = []
+
+        def opener(request, timeout=None):
+            url = request.full_url if hasattr(request, "full_url") else str(request)
+            fetched.append(url)
+            if url.endswith("rss.xml"):
+                return _FakeResponse(ALERT_HUB_RSS.encode("utf-8"))
+            if "id-bmkg-en" in url:
+                return _FakeResponse(CAP_XML.encode("utf-8"))
+            return _FakeResponse(b"<alert/>")
+
+        client = OpenMeteoClient(opener=opener)
+        alerts = client.alert_hub_alerts(1.9, 99.1, "ID")
+        self.assertEqual([a["event"] for a in alerts], ["Thunderstorm"])
+        self.assertFalse(any("us-noaa" in url for url in fetched), "other countries are skipped")
+
+    def test_no_country_means_no_work(self):
+        client = OpenMeteoClient(opener=_raising_opener(UpstreamError("down")))
+        self.assertEqual(client.alert_hub_alerts(1.9, 99.1), [])
+
+    def test_a_dead_hub_does_not_raise(self):
+        client = OpenMeteoClient(opener=_raising_opener(UpstreamError("down")))
+        self.assertEqual(client.alert_hub_alerts(1.9, 99.1, "ID"), [])

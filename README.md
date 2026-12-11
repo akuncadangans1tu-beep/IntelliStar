@@ -33,7 +33,7 @@ Proyek ini menggabungkan dua sumber inspirasi:
 | Mode demo | Bila layanan cuaca tidak terjangkau, data contoh yang realistis dihasilkan secara deterministik agar semua halaman tetap bisa diputar. |
 | Tayangan lengkap | Sapaan, Now, Radar, Hari Ini, Malam Ini, Besok, Besok Malam, Prakiraan 7 Hari, crawl berjalan, timeline, dan ending. |
 | Flavor tayangan | Otomatis (siang/malam), Lengkap, Ringkas, dan Fokus Badai — port konsep flavor renderE. |
-| Peringatan | Peringatan aktif dari dua sumber: NWS untuk Amerika Serikat dan GDACS untuk bahaya sedunia dalam radius 750 km. Diurutkan dari yang paling berat, lengkap dengan kode peristiwa SAME dan header `ZCZC`. |
+| Peringatan | Tiga sumber: NWS (AS), GDACS (bahaya sedunia dalam radius 750 km), dan **CAP international dari [Filtered Alert Hub](https://www.alert-hub.org/fah)** untuk negara lain. Diurutkan dari yang paling berat, lengkap dengan kode peristiwa SAME dan header `ZCZC`. |
 | Musik | Musik latar jazz dan jingle disintesis dengan Web Audio API — tanpa file audio besar. |
 | Satuan | Metrik (default) atau imperial. |
 | Tanpa dependensi | Server hanya memakai pustaka standar Python 3. |
@@ -132,6 +132,7 @@ http://localhost:8000/?place=Bandung
 - **Radar:** [RainViewer](https://www.rainviewer.com/) + peta [CARTO](https://carto.com/) / [OpenStreetMap](https://www.openstreetmap.org/).
 - **Peringatan AS:** [api.weather.gov](https://www.weather.gov/documentation/services-web-api) (CAP resmi, termasuk kode wilayah SAME).
 - **Peringatan sedunia:** [GDACS](https://www.gdacs.org/) — RSS publik tanpa kunci untuk siklon tropis, banjir, kebakaran, gempa, dan gunung berapi.
+- **CAP international:** [Filtered Alert Hub (alert-hub.org)](https://www.alert-hub.org/fah) — feed RSS `cap-alerts.s3.amazonaws.com/unfiltered/rss.xml` yang mengumpulkan CAP dari 150+ negara; setiap dokumen CAP dibaca geometri (polygon/circle) dan tingkat keparahannya.
 
 Alur pengambilan data:
 
@@ -144,6 +145,10 @@ aplikasi menambahkan sumber kedua, GDACS, yang diambil dari feed RSS publik lalu
 radius 750 km dari lokasi. Kedua sumber digabung dan diurutkan menurut tingkat keparahan
 (Extreme → Severe → Moderate → Minor), sehingga halaman peringatan tetap tampil di luar AS
 bila ada siklon, banjir besar, atau gempa di sekitar lokasi.
+
+Untuk negara di luar Amerika Serikat, aplikasi memakai **CAP dari Filtered Alert Hub**: feed global
+disaring berdasarkan kode negara lokasi, lalu tiap dokumen CAP (mis. BMKG, BoM, MeteoAlarm) dibaca
+polygon/circle-nya sehingga hanya peringatan yang benar-benar mencakup lokasi yang ditampilkan.
 
 Setiap peringatan ditampilkan seperti produk EAS sungguhan: kode peristiwa tiga huruf
 (mis. `TOR`), tingkat keparahan, pengirim, masa berlaku, arahan resmi, dan header SAME

@@ -507,12 +507,16 @@ export async function reversePlace(lat, lon, lang = 'id') {
  * Alerts (US only; the server proxies api.weather.gov with a User-Agent)
  * ------------------------------------------------------------------ */
 
-export async function fetchAlerts(lat, lon) {
+export async function fetchAlerts(lat, lon, countryCode = '') {
   if (!PROXY_ENABLED) return [];
   try {
+    const params = { lat: String(lat), lon: String(lon) };
+    // The country code lets the alert hub return CAP documents for the country
+    // of the selected place instead of scanning the whole world feed.
+    if (countryCode) params.cc = String(countryCode).toUpperCase();
     const data = await fetchJson(
-      `/api/alerts?${new URLSearchParams({ lat: String(lat), lon: String(lon) })}`,
-      5000,
+      `/api/alerts?${new URLSearchParams(params)}`,
+      7000,
     );
     return Array.isArray(data.alerts) ? data.alerts : [];
   } catch {

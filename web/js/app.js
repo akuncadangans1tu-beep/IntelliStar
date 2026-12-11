@@ -422,6 +422,52 @@ function chooseSuggestion(index) {
   choosePlace(suggestionsData[index]);
 }
 
+/**
+ * Enter in the location field: take the highlighted suggestion, the only
+ * match, or resolve what was typed into a list the user can pick from.
+ */
+async function pickFromInput() {
+  const typed = $('place-input').value.trim();
+  if (activeSuggestion >= 0) {
+    chooseSuggestion(activeSuggestion);
+    return;
+  }
+  if (suggestionsData.length === 1) {
+    chooseSuggestion(0);
+    return;
+  }
+  if (suggestionsData.length > 1) {
+    // Copy first: hideSuggestions() empties suggestionsData.
+    const matches = suggestionsData.slice();
+    hideSuggestions();
+    renderPlaceChoices(matches, typed);
+    setStatus(t(state.lang, 'setup.pickLocation'));
+    return;
+  }
+  if (typed.length < 2) {
+    setStatus(t(state.lang, 'setup.needMore'), 'error');
+    return;
+  }
+  // Nothing cached yet: search now, then show the outcome as a list.
+  setStatus(t(state.lang, 'setup.searching'));
+  try {
+    const results = await searchPlaces(typed, state.lang);
+    if (!results.length) {
+      setStatus(t(state.lang, 'setup.noResults'), 'error');
+      return;
+    }
+    if (results.length === 1) {
+      choosePlace(results[0]);
+      return;
+    }
+    hideSuggestions();
+    renderPlaceChoices(results, typed);
+    setStatus(t(state.lang, 'setup.pickLocation'));
+  } catch {
+    setStatus(t(state.lang, 'setup.searchError'), 'error');
+  }
+}
+
 async function runSearch(query) {
   const text = String(query || '').trim();
   if (text.length < 2) {
@@ -444,7 +490,11 @@ async function runSearch(query) {
 }
 
 function initSetupEvents() {
-  $('setup-form').addEventListener('submit', onStart);
+  // A form submit would fire whenever Enter is pressed in any field, which used
+  // to start the broadcast with the previously selected city. Starting is now
+  // only ever a click on "Mulai".
+  $('setup-form').addEventListener('submit', (event) => event.preventDefault());
+  $('start-btn').addEventListener('click', onStart);
 
   $('lang-control').addEventListener('click', (event) => {
     const button = event.target.closest('button[data-value]');
@@ -540,21 +590,14 @@ function initSetupEvents() {
       event.preventDefault();
       setActiveSuggestion(activeSuggestion <= 0 ? items - 1 : activeSuggestion - 1);
     } else if (event.key === 'Enter') {
-      if (activeSuggestion >= 0) {
-        event.preventDefault();
-        chooseSuggestion(activeSuggestion);
-      } else if (suggestionsData.length === 1) {
-        event.preventDefault();
-        chooseSuggestion(0);
-      } else if (suggestionsData.length > 1) {
-        // Several matches: show the list and let the user choose instead of
-        // quietly using whichever result happened to rank first.
-        event.preventDefault();
-        setActiveSuggestion(0);
-        setStatus(t(state.lang, 'setup.chooseFirst'));
-      }
+      // Enter only ever picks a place. It never starts the broadcast, so a
+      // half-typed city can no longer be sent to the screen.
+      event.preventDefault();
+      pickFromInput();
     } else if (event.key === 'Escape') {
       hideSuggestions();
+      hidePlaceChoices();
+      setStatus('');
     }
   });
 
@@ -761,7 +804,7 @@ async function loadWeatherData() {
   state.vmAlt = {};
   state.vm = buildViewModel(raw, { lang: state.lang, units: state.units, place });
   const [alerts, airPayload, regional] = await Promise.all([
-    fetchAlerts(place.lat, place.lon),
+    fetchAlerts(place.lat, place.lon, place.countryCode || ''),
     fetchAirQuality(place.lat, place.lon),
     loadRegional(place),
   ]);
@@ -787,6 +830,15 @@ async function loadWeatherData() {
  * list as a fallback, then one Open-Meteo request for all of their conditions.
  */
 async function loadRegional(place) {
+  try {
+    return await buildRegional(place);
+  } catch (error) {
+    console.warn('[IntelliStar] regional data unavailable', error);
+    return null;
+  }
+}
+
+async function buildRegional(place) {
   const name = String(place.name || '').toLowerCase();
   // The selected city is the centre of the map, so it must not come back as
   // one of its own neighbours (Overpass returns it inside the radius).
@@ -1629,10 +1681,9 @@ async function runShow() {
   document.body.classList.remove('setup-open');
 
   let segments = buildSegments(state.flavor, { alerts: state.alerts.length, isDay: vm.isDay });
-  // No air-quality service tonight? Drop that page instead of showing an empty
-  // one; the timeline is built from the same list, so the two stay in sync.
-  if (!state.air) segments = segments.filter((segment) => segment.id !== 'airQuality');
-  if (!state.regional) segments = segments.filter((segment) => segment.id !== 'regional');
+  // Every page stays in the show even when its data source is unreachable: the
+  // radar, regional and air pages each draw their own fallback notice. Filtering
+  // them out here made whole sections vanish from the broadcast.
   // The 60/90/120 s dial rescales the whole loop; "auto" keeps the built-in pace.
   segments = fitDuration(segments, state.duration === 'auto' ? null : Number(state.duration));
   state.segments = segments;

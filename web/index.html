@@ -635,7 +635,9 @@
           </div>
         </details>
 
-        <button type="submit" id="start-btn" class="primary-btn">
+        <!-- type="button": pressing Enter inside a field must never start the
+             broadcast (that is how the wrong city got picked). -->
+        <button type="button" id="start-btn" class="primary-btn">
           <span data-i18n="setup.start">Mulai tayangan</span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
         </button>

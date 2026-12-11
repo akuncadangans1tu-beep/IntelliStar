@@ -16,6 +16,7 @@ import math
 import os
 import re
 import xml.etree.ElementTree as ElementTree
+from concurrent.futures import ThreadPoolExecutor
 import threading
 import time
 import urllib.error
@@ -30,6 +31,7 @@ GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 ALERTS_URL = "https://api.weather.gov/alerts/active"
 GEONAMES_URL = "https://secure.geonames.org/searchJSON"
 GDACS_URL = "https://www.gdacs.org/xml/rss.xml"
+ALERT_HUB_RSS = "https://cap-alerts.s3.amazonaws.com/unfiltered/rss.xml"
 TTS_URL = "https://wagspuzzle.space/tools/eas-tts/index.php?handler=toolkit"
 TTS_ASSET_BASE = "https://wagspuzzle.space/tools/eas-tts/"
 
@@ -331,6 +333,158 @@ def parse_gdacs_rss(xml_text: str, lat: float, lon: float, radius_km: float = 75
     return alerts
 
 
+def _polygon_points(text: str) -> list[tuple[float, float]]:
+    """CAP polygons are space separated "lat,lon" pairs."""
+    points: list[tuple[float, float]] = []
+    for chunk in str(text or "").split():
+        if "," not in chunk:
+            continue
+        try:
+            lat_text, lon_text = chunk.split(",", 1)
+            points.append((float(lat_text), float(lon_text)))
+        except ValueError:
+            continue
+    return points
+
+
+def _circle(text: str) -> tuple[float, float, float] | None:
+    """CAP circles are "lat,lon radius-in-km"."""
+    parts = str(text or "").split()
+    if len(parts) < 2 or "," not in parts[0]:
+        return None
+    try:
+        lat_text, lon_text = parts[0].split(",", 1)
+        return float(lat_text), float(lon_text), float(parts[1])
+    except ValueError:
+        return None
+
+
+def point_in_polygon(lat: float, lon: float, points: list[tuple[float, float]]) -> bool:
+    """Ray casting on a (lat, lon) ring; works for small areas."""
+    if len(points) < 3:
+        return False
+    inside = False
+    j = len(points) - 1
+    for i in range(len(points)):
+        lat_i, lon_i = points[i]
+        lat_j, lon_j = points[j]
+        if (lon_i > lon) != (lon_j > lon):
+            slope = (lat_j - lat_i) * (lon - lon_i) / (lon_j - lon_i) + lat_i
+            if lat < slope:
+                inside = not inside
+        j = i
+    return inside
+
+
+def _severity_rank(value: Any) -> int:
+    return SEVERITY_WORDS.get(str(value or "").strip().lower(), 0)
+
+
+def parse_cap_alert(xml_text: str, lat: float, lon: float, radius_km: float = 150.0) -> dict[str, Any] | None:
+    """Read one CAP 1.2 document and decide whether it covers a coordinate.
+
+    The Filtered Alert Hub publishes CAP alerts from 150+ countries; each one
+    carries its own geometry (circle or polygon) and its own severity, which is
+    exactly what the map-free alert page needs.
+    """
+    try:
+        root = ElementTree.fromstring(xml_text)
+    except ElementTree.ParseError:
+        return None
+    if _local_name(root.tag) != "alert":
+        return None
+
+    info = None
+    for child in root:
+        if _local_name(child.tag) == "info":
+            info = child
+            break
+    if info is None:
+        return None
+
+    fields: dict[str, str] = {}
+    polygons: list[list[tuple[float, float]]] = []
+    circles: list[tuple[float, float, float]] = []
+    areas: list[str] = []
+    event_codes: dict[str, str] = {}
+
+    for child in info:
+        name = _local_name(child.tag)
+        if name == "area":
+            for item in child:
+                area_name = _local_name(item.tag)
+                text = (item.text or "").strip()
+                if area_name == "areaDesc" and text:
+                    areas.append(text)
+                elif area_name == "polygon":
+                    points = _polygon_points(text)
+                    if len(points) >= 3:
+                        polygons.append(points)
+                elif area_name == "circle":
+                    circle = _circle(text)
+                    if circle:
+                        circles.append(circle)
+        elif name == "eventCode":
+            code_name = ""
+            code_value = ""
+            for item in child:
+                if _local_name(item.tag) == "valueName":
+                    code_name = (item.text or "").strip().upper()
+                elif _local_name(item.tag) == "value":
+                    code_value = (item.text or "").strip()
+            if code_name and code_value:
+                event_codes[code_name] = code_value
+        elif name not in fields:
+            fields[name] = (child.text or "").strip()
+
+    # Geometry check: keep the alert when the point is inside a polygon, near a
+    # vertex, or inside a circle. Alerts without geometry stay (a country-level
+    # alert with no area is still the alert for that country).
+    distance: float | None = None
+    if polygons:
+        distance = min(
+            min(haversine_km(lat, lon, plat, plon) for plat, plon in ring)
+            for ring in polygons
+        )
+        if point_in_polygon(lat, lon, max(polygons, key=len)):
+            distance = 0.0
+        if distance > radius_km:
+            return None
+    elif circles:
+        distances = [
+            max(0.0, haversine_km(lat, lon, clat, clon) - cradius)
+            for clat, clon, cradius in circles
+        ]
+        distance = min(distances)
+        if distance > radius_km:
+            return None
+
+    severity = (fields.get("severity") or "Unknown").strip()
+    return {
+        "id": fields.get("identifier") or fields.get("headline") or "cap",
+        "event": fields.get("event") or "Alert",
+        "headline": fields.get("headline") or "",
+        "description": fields.get("description") or "",
+        "instruction": fields.get("instruction") or "",
+        "severity": severity,
+        "certainty": fields.get("certainty") or "",
+        "urgency": fields.get("urgency") or "",
+        "area": "; ".join(dict.fromkeys(areas))[:180],
+        "onset": fields.get("onset") or fields.get("effective") or "",
+        "ends": fields.get("expires") or "",
+        "expires": fields.get("expires") or "",
+        "sender": fields.get("senderName") or fields.get("sender") or "CAP",
+        "source": "ALERT-HUB",
+        "url": fields.get("web") or "",
+        "easCode": event_codes.get("SAME") or "",
+        "distanceKm": None if distance is None else round(distance),
+        "sameCodes": [
+            code
+            for code in re.findall(r"\b\d{6}\b", fields.get("geocode", ""))
+        ][:5],
+    }
+
+
 class UpstreamError(RuntimeError):
     """Raised when an upstream service cannot be reached or returns junk."""
 
@@ -629,6 +783,78 @@ class OpenMeteoClient:
             return parse_gdacs_rss(text, lat, lon, radius_km)
         except UpstreamError:
             return []
+
+    def _rss_items(self, text: str) -> list[dict[str, str]]:
+        """Minimal RSS reader: title, description, link and date per item."""
+        try:
+            root = ElementTree.fromstring(text)
+        except ElementTree.ParseError:
+            return []
+        items: list[dict[str, str]] = []
+        for node in root.iter():
+            if _local_name(node.tag) != "item":
+                continue
+            fields = {}
+            for child in node:
+                fields[_local_name(child.tag)] = (child.text or "").strip()
+            if fields.get("link") or fields.get("title"):
+                items.append(fields)
+        return items
+
+    def alert_hub_alerts(
+        self,
+        lat: float,
+        lon: float,
+        country_code: str | None = None,
+        radius_km: float = 150.0,
+        limit: int = 3,
+    ) -> list[dict[str, Any]]:
+        """Worldwide CAP alerts from If the Filtered Alert Hub (alert-hub.org).
+
+        The hub aggregates national CAP feeds into one RSS file; every item
+        links to the original CAP document, which carries the geometry and the
+        severity. Items are pre-filtered by the country of the selected place so
+        only a handful of documents are ever downloaded.
+        """
+        cc = str(country_code or "").strip().lower()
+        if not cc:
+            return []
+        text = self.cache.get("alerthub:rss")
+        if text is None:
+            try:
+                text = self._get_text(ALERT_HUB_RSS, timeout=4.0)
+            except UpstreamError:
+                return []
+            self.cache.set("alerthub:rss", text, ttl=300.0)
+
+        marker = f"/{cc}-"
+        candidates = [item for item in self._rss_items(text) if marker in item.get("link", "")]
+        if not candidates:
+            return []
+        candidates = candidates[:6]
+
+        def load(item: dict[str, str]) -> dict[str, Any] | None:
+            url = item.get("link", "")
+            if not url.startswith("https://"):
+                return None
+            cached = self.cache.get(f"cap:{url}")
+            if cached is None:
+                try:
+                    cached = self._get_text(url, timeout=4.0)
+                except UpstreamError:
+                    return None
+                self.cache.set(f"cap:{url}", cached, ttl=1800.0)
+            alert = parse_cap_alert(cached, lat, lon, radius_km)
+            if alert and not alert.get("url"):
+                alert["url"] = url
+            return alert
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            results = list(pool.map(load, candidates))
+
+        alerts = [alert for alert in results if alert]
+        alerts.sort(key=lambda alert: _severity_rank(alert.get("severity")), reverse=True)
+        return alerts[:limit]
 
     # ------------------------------------------------------------------
 
