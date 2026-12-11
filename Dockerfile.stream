@@ -1,0 +1,38 @@
+# IntelliStar live stream — the normal app plus the two tools the broadcast needs.
+#
+#   docker build -f Dockerfile.stream -t intellistar-live .
+#   docker run --rm -p 8090:8090 intellistar-live
+#   # player: http://localhost:8090/    playlist: http://localhost:8090/live.m3u8
+#
+# This image is much larger than the default one because it installs Chromium and
+# ffmpeg. If you only want the app, use `Dockerfile`.
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    HOST=0.0.0.0 \
+    PORT=8000
+
+# ffmpeg encodes, chromium renders the page without a display.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ffmpeg chromium fonts-dejavu-core ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY server.py stream.py package.json README.md LICENSE NOTICE.md ./
+COPY intellistar ./intellistar
+COPY web ./web
+
+# The playlist and segments live here; mount a volume if you want to keep them.
+RUN mkdir -p /app/.live
+VOLUME ["/app/.live"]
+
+EXPOSE 8000 8090
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/healthz', timeout=3)"
+
+# `--host 0.0.0.0` puts the playlist on the network; Chromium runs as root here,
+# so stream.py adds --no-sandbox by itself.
+CMD ["python", "stream.py", "--host", "0.0.0.0"]

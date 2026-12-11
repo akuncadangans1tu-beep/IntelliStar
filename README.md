@@ -39,6 +39,7 @@ Proyek ini menggabungkan dua sumber inspirasi:
 | Flavor tayangan | Otomatis (siang/malam), Lengkap, Ringkas, dan Fokus Badai — port konsep flavor renderE. |
 | Peringatan | Tiga sumber: NWS (AS), GDACS (bahaya sedunia dalam radius 750 km), dan **CAP international dari [Filtered Alert Hub](https://www.alert-hub.org/fah)** untuk negara lain. Diurutkan dari yang paling berat, lengkap dengan kode peristiwa SAME dan header `ZCZC`. |
 | Rekam tayangan | Tombol **Rekam** (atau tombol `R`) menyimpan tayangan ke berkas: pilih **kualitas** (1080p/720p/480p), **fps** (24/30/60), **video + suara** atau **suara saja**, **format** (otomatis/WebM/MP4 — yang tidak didukung peramban dinonaktifkan), dan **batas waktu** (tanpa batas, 1–10 menit). Perekaman memakai screen capture tab, lalu dipotong persis ke kanvas 16:9 — tanpa tombol aplikasi dan tanpa bingkai jendela. Nama berkas mengikuti kota + waktu, mis. `IntelliStar-Palembang-20261211-134507.webm`. |
+| Siaran langsung | `python3 stream.py` menyiarkan tayangan sebagai **HLS** sungguhan: playlist `live.m3u8` + segmen `.ts` yang bisa dibuka di VLC, ffplay, Safari, atau halaman pemutar bawaan `http://localhost:8090/`. Yang direkam adalah render kanvas, bukan layar — lihat [Siaran langsung](#siaran-langsung-m3u8). |
 | Musik | Musik latar jazz dan jingle disintesis dengan Web Audio API — tanpa file audio besar. |
 | Satuan | Metrik (default) atau imperial. |
 | Tanpa dependensi | Server hanya memakai pustaka standar Python 3. |
@@ -130,6 +131,75 @@ http://localhost:8000/?place=Bandung
 
 ---
 
+## Siaran langsung (`.m3u8`)
+
+Selain merekam ke berkas, repo ini bisa **menyiarkan tayangan sebagai HLS** — `.m3u8` yang
+dipakai pemutar video mana pun. Tidak ada layar yang direkam: Chromium me-render halaman
+tanpa jendela, frame-nya diambil lewat DevTools, lalu ffmpeg mengubahnya menjadi segmen.
+
+Butuh dua program di luar Python:
+
+```bash
+# Debian/Ubuntu
+sudo apt install ffmpeg chromium
+# macOS
+brew install ffmpeg && brew install --cask google-chrome
+```
+
+Cek dulu, lalu jalankan:
+
+```bash
+python3 stream.py --check      # menampilkan ffmpeg/Chromium yang ditemukan
+python3 stream.py              # mulai siaran
+```
+
+Keluaran:
+
+```text
+IntelliStar 1.15.0 live
+  page    : http://127.0.0.1:8000/?lat=-2.9909&lon=104.7565&name=Palembang&autostart=1
+  stream  : http://localhost:8090/live.m3u8
+  player  : http://localhost:8090/
+  encoder : 1920x1080 @ 24 fps, 4000k, 4s segments
+  stop    : Ctrl+C
+```
+
+Menonton:
+
+| Cara | Perintah |
+| --- | --- |
+| Halaman pemutar bawaan | buka `http://localhost:8090/` |
+| VLC | **Media → Open Network Stream** → `http://<host>:8090/live.m3u8` |
+| ffplay | `ffplay http://localhost:8090/live.m3u8` |
+| Safari / iOS | buka URL `.m3u8` langsung (HLS didukung bawaan) |
+| Chrome/Firefox | halaman pemutar memuat `hls.js` dari `web/vendor/hls/` |
+
+Opsi yang sering dipakai:
+
+```bash
+python3 stream.py --place "Jakarta" --lat -6.2 --lon 106.8   # kota yang disiarkan
+python3 stream.py --visual gen1          # classic (default), xd, atau gen1
+python3 stream.py --fps 30 --bitrate 6000k --segment 2       # lebih halus / latensi lebih kecil
+python3 stream.py --hls-port 8080 --host 0.0.0.0             # port lain, bisa diakses jaringan
+python3 stream.py --url http://localhost:8000                # siarkan app yang sudah jalan
+python3 stream.py --duration 60                              # berhenti sendiri setelah 1 menit
+```
+
+Berkas playlist dan segmen ditulis ke `.live/` (sudah masuk `.gitignore`); setelah
+siaran berhenti, playlist ditutup dengan `#EXT-X-ENDLIST` sehingga potongan terakhir
+tetap bisa diputar. Di Docker, pakai image khusus siaran:
+
+```bash
+docker build -f Dockerfile.stream -t intellistar-live .
+docker run --rm -p 8090:8090 intellistar-live
+```
+
+Catatan: stream membawa **video saja** (`-an`), karena suara narasi dimainkan browser
+dan tidak ikut tertangkap. Butuh versi bersuara? Rekam lewat tombol **Rekam** dan
+bagikan audio tab.
+
+---
+
 ## Sumber data & mode demo
 
 - **Prakiraan & geocoding:** [Open-Meteo](https://open-meteo.com/) — gratis, tanpa kunci API.
@@ -169,7 +239,10 @@ wilayah CAP. Bila layanan sedang tidak menyediakan peringatan, halaman ini dilew
 ```text
 .
 ├── server.py                  # entry point: python3 server.py
+├── stream.py                  # entry point siaran langsung: python3 stream.py
 ├── intellistar/
+│   ├── hls.py                 # perintah ffmpeg, playlist HLS, server pemutar :8090
+│   ├── screencast.py          # frame browser lewat CDP Page.startScreencast
 │   ├── upstream.py            # klien Open-Meteo + NWS, cache TTL, validasi
 │   ├── tts.py                 # katalog suara + rantai cadangan Edge → EAS → Google
 │   ├── edgetts.py             # WebSocket RFC 6455 mini + protokol suara neural Edge
@@ -197,12 +270,15 @@ wilayah CAP. Bila layanan sedang tidak menyediakan peringatan, halaman ini dilew
 │   │   ├── music.js           # musik generatif Web Audio
 │   │   ├── places.js          # daftar kota offline
 │   │   └── i18n.js            # kamus Indonesia/English
+│   ├── live.html              # halaman pemutar siaran langsung
 │   ├── tests/                 # uji Node (logika cuaca, flavor, demo)
+│   ├── vendor/hls/            # hls.js 1.7.5 light (Apache-2.0)
 │   └── vendor/leaflet/        # Leaflet 1.9.4 (BSD-2-Clause)
 ├── tests/                     # uji Python (server & upstream)
 ├── docs/                      # arsitektur & catatan sumber
 ├── .github/workflows/pages.yml # deploy statis ke GitHub Pages
 ├── Dockerfile
+├── Dockerfile.stream          # image app + ffmpeg + Chromium untuk siaran
 ├── NOTICE.md
 └── LICENSE
 ```
@@ -242,7 +318,7 @@ Cakupan uji:
 - Peringatan cuaca resmi hanya untuk AS, dan hanya muncul bila dijalankan lewat `server.py` (butuh proxy).
 - Radar memerlukan internet; jika gagal, halaman radar menampilkan panel "radar tidak tersedia" dan tayangan lanjut. Ubin radar asli berhenti di zoom 7 (batas API gratis RainViewer), jadi zoom lebih dalam menampilkan ubin yang diperbesar.
 - Rekaman memakai screen capture peramban: Chrome/Edge/Firefox terbaru mendukungnya, dan audio hanya ikut bila "Bagikan audio tab" dicentang saat memilih tab. Safari mendukung MediaRecorder dengan batasan format (MP4). Bila peramban tidak mendukung, tombol rekam disembunyikan.
-- Musik adalah sintesis Web Audio sederhana, bukan lagu asli TWC.
+- Siaran langsung memerlukan **ffmpeg** dan **Chromium/Chrome** di mesin yang menjalankan `stream.py`; keduanya bukan dependensi Python, jadi image `Dockerfile` biasa tidak memuatnya (gunakan `Dockerfile.stream`). Stream berisi video saja — audio narasi tidak ikut disiarkan.
 - Narasi suara memakai tiga layanan publik tanpa kunci API. Yang utama, suara neural Microsoft Edge, adalah layanan internal Microsoft (bukan API resmi) — bisa berubah sewaktu-waktu, jadi narasi punya cadangan berantai: Edge → Google Translate pada bahasa yang sama, dan suara [VT] James → Google English. Bila semuanya gagal, muncul pemberitahuan dan tayangan tetap berjalan tanpa suara.
 - Peta dasar radar memakai ubin Esri (gratis untuk penggunaan non-komersial) karena ubin raster CARTO sejak 2026 menampilkan tanda "API KEY REQUIRED".
 - Kualitas data bergantung pada Open-Meteo (model prakiraan global, resolusi lokal terbatas).

@@ -45,6 +45,7 @@ The project draws on two sources of inspiration:
 | Broadcast flavors | Automatic (day/night), Full, Compact, and Storm Focus — a port of renderE's flavor concept. |
 | Alerts | Three sources: NWS (US), GDACS (global hazards within 750 km), and **international CAP from the [Filtered Alert Hub](https://www.alert-hub.org/fah)** for other countries. Sorted by severity, complete with SAME event codes and `ZCZC` headers. |
 | Recording | The **Record** button (or `R`) saves the broadcast to a file: pick **quality** (1080p/720p/480p), **fps** (24/30/60), **video and sound** or **sound only**, **format** (automatic/WebM/MP4 — whatever the browser cannot write is disabled), and a **time limit** (none, 1–10 minutes). It records the tab through screen capture and crops the picture to the 16:9 canvas, so the file holds the broadcast and none of the app's buttons. The file name carries the city and the time, e.g. `IntelliStar-Palembang-20261211-134507.webm`. |
+| Live stream | `python3 stream.py` broadcasts the show as real **HLS**: a `live.m3u8` playlist plus `.ts` segments that play in VLC, ffplay, Safari, or the built-in player at `http://localhost:8090/`. It captures the canvas render, not the screen — see [Live stream](#live-stream-m3u8). |
 | Music | Background jazz and jingles synthesised with the Web Audio API — no large audio files. |
 | Units | Metric (default) or imperial. |
 | No dependencies | The server uses only the Python 3 standard library. |
@@ -155,6 +156,74 @@ http://localhost:8000/?place=Bandung
 
 ---
 
+## Live stream (`.m3u8`)
+
+Besides saving a file, the repo can **broadcast the show as HLS** — a `.m3u8` that any video
+player understands. Nothing on screen is recorded: Chromium renders the page without a window,
+its frames are pulled through DevTools, and ffmpeg turns them into segments.
+
+Two programs outside Python are required:
+
+```bash
+# Debian/Ubuntu
+sudo apt install ffmpeg chromium
+# macOS
+brew install ffmpeg && brew install --cask google-chrome
+```
+
+Check first, then start:
+
+```bash
+python3 stream.py --check      # shows which ffmpeg/Chromium was found
+python3 stream.py              # go live
+```
+
+Output:
+
+```text
+IntelliStar 1.15.0 live
+  page    : http://127.0.0.1:8000/?lat=-2.9909&lon=104.7565&name=Palembang&autostart=1
+  stream  : http://localhost:8090/live.m3u8
+  player  : http://localhost:8090/
+  encoder : 1920x1080 @ 24 fps, 4000k, 4s segments
+  stop    : Ctrl+C
+```
+
+Watching:
+
+| How | Command |
+| --- | --- |
+| Built-in player page | open `http://localhost:8090/` |
+| VLC | **Media → Open Network Stream** → `http://<host>:8090/live.m3u8` |
+| ffplay | `ffplay http://localhost:8090/live.m3u8` |
+| Safari / iOS | open the `.m3u8` URL directly (native HLS) |
+| Chrome/Firefox | the player page loads `hls.js` from `web/vendor/hls/` |
+
+Options you will reach for often:
+
+```bash
+python3 stream.py --place "Jakarta" --lat -6.2 --lon 106.8   # the city being broadcast
+python3 stream.py --visual gen1          # classic (default), xd, or gen1
+python3 stream.py --fps 30 --bitrate 6000k --segment 2       # smoother / lower latency
+python3 stream.py --hls-port 8080 --host 0.0.0.0             # another port, reachable on the network
+python3 stream.py --url http://localhost:8000                # stream an app that is already running
+python3 stream.py --duration 60                              # stop by itself after a minute
+```
+
+The playlist and segments are written to `.live/` (already in `.gitignore`); when the run ends the
+playlist is closed with `#EXT-X-ENDLIST`, so the last part stays playable. In Docker, use the
+broadcast image:
+
+```bash
+docker build -f Dockerfile.stream -t intellistar-live .
+docker run --rm -p 8090:8090 intellistar-live
+```
+
+Note: the stream is **video only** (`-an`), because narration is played by the browser and is not
+captured. Want sound? Record with the **Record** button and share the tab's audio.
+
+---
+
 ## Data sources & demo mode
 
 - **Forecast & geocoding:** [Open-Meteo](https://open-meteo.com/) — free, no API key.
@@ -204,7 +273,10 @@ When no service has an active alert, the page is skipped.
 ```text
 .
 ├── server.py                  # entry point: python3 server.py
+├── stream.py                  # live-stream entry point: python3 stream.py
 ├── intellistar/
+│   ├── hls.py                 # ffmpeg command, HLS playlist, player server on :8090
+│   ├── screencast.py          # browser frames via CDP Page.startScreencast
 │   ├── upstream.py            # Open-Meteo + NWS client, TTL cache, validation
 │   ├── tts.py                 # voice catalogue + Edge → EAS → Google fallback chain
 │   ├── edgetts.py             # a small RFC 6455 WebSocket + the Edge neural protocol
@@ -232,12 +304,15 @@ When no service has an active alert, the page is skipped.
 │   │   ├── music.js           # generative Web Audio music
 │   │   ├── places.js          # offline city list
 │   │   └── i18n.js            # Indonesian/English dictionary
+│   ├── live.html              # live-stream player page
 │   ├── tests/                 # Node tests (weather logic, flavors, demo)
+│   ├── vendor/hls/            # hls.js 1.7.5 light (Apache-2.0)
 │   └── vendor/leaflet/        # Leaflet 1.9.4 (BSD-2-Clause)
 ├── tests/                     # Python tests (server & upstream)
 ├── docs/                      # architecture & source notes
 ├── .github/workflows/pages.yml # static deploy to GitHub Pages
 ├── Dockerfile
+├── Dockerfile.stream          # app + ffmpeg + Chromium, for broadcasting
 ├── NOTICE.md
 └── LICENSE
 ```
@@ -285,7 +360,7 @@ What the tests cover:
 - Recording uses the browser's screen capture: current Chrome/Edge/Firefox support it, and audio
   only comes through when "Share tab audio" is ticked in the picker. Safari's MediaRecorder is
   limited to MP4. When a browser supports none of it, the record button is hidden.
-- The music is simple Web Audio synthesis, not the real TWC cues.
+- The live stream needs **ffmpeg** and **Chromium/Chrome** on the machine running `stream.py`. Neither is a Python dependency, so the plain `Dockerfile` image does not include them (use `Dockerfile.stream`). The stream carries video only — narration audio is not broadcast.
 - Voice narration uses three public keyless services. The main one, Microsoft Edge's neural
   voices, is an internal Microsoft service (not an official API) and can change at any time, so
   narration has a fallback chain: Edge → Google Translate in the same language, and the [VT] James

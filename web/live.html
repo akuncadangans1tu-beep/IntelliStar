@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IntelliStar · Siaran langsung</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #060a12;
+      --panel: rgba(255, 255, 255, 0.06);
+      --line: rgba(255, 255, 255, 0.14);
+      --text: #e9eef7;
+      --muted: rgba(233, 238, 247, 0.62);
+      --live: #28c76f;
+      --wait: #ffb020;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 22px;
+      padding: 28px 20px 40px;
+      background: radial-gradient(1200px 700px at 50% -10%, #12213a 0%, var(--bg) 60%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    header {
+      width: min(1120px, 100%);
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    h1 span { color: var(--muted); font-weight: 400; }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      font-size: 13px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--wait);
+    }
+
+    .status.is-live .dot {
+      background: var(--live);
+      box-shadow: 0 0 0 0 rgba(40, 199, 111, 0.6);
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      70% { box-shadow: 0 0 0 10px rgba(40, 199, 111, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(40, 199, 111, 0); }
+    }
+
+    .frame {
+      width: min(1120px, 100%);
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: #000;
+    }
+
+    .bar {
+      width: min(1120px, 100%);
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+      padding: 14px 16px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    code {
+      flex: 1 1 340px;
+      padding: 8px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px;
+      color: var(--text);
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    button {
+      padding: 8px 14px;
+      font: inherit;
+      font-weight: 600;
+      color: #08111f;
+      background: #e9eef7;
+      border: 0;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    button:hover { filter: brightness(1.06); }
+
+    footer {
+      width: min(1120px, 100%);
+      font-size: 12.5px;
+      line-height: 1.6;
+      color: var(--muted);
+    }
+
+    footer a { color: #8fb8ff; }
+
+    .note { color: var(--wait); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>IntelliStar <span>· siaran langsung / live stream</span></h1>
+    <div class="status" id="status"><span class="dot"></span><span id="status-text">menunggu sinyal…</span></div>
+  </header>
+
+  <div class="frame">
+    <video id="player" controls autoplay muted playsinline></video>
+  </div>
+
+  <div class="bar">
+    <code id="url">live.m3u8</code>
+    <button id="copy" type="button">Salin URL · Copy URL</button>
+    <span id="detail">—</span>
+  </div>
+
+  <footer>
+    Buka tautan di atas di <strong>VLC</strong> (Media → Open Network Stream), ffplay, atau Safari untuk
+    menonton tanpa halaman ini. <span class="note" id="compat"></span><br>
+    Open the link above in <strong>VLC</strong>, ffplay, or Safari to watch without this page.
+    Playlist dan segmen dibuat oleh <code>stream.py</code>; halaman ini bagian dari repo IntelliStar.
+  </footer>
+
+  <script>
+    (function () {
+      const video = document.getElementById('player');
+      const statusEl = document.getElementById('status');
+      const statusText = document.getElementById('status-text');
+      const detail = document.getElementById('detail');
+      const compat = document.getElementById('compat');
+      const urlEl = document.getElementById('url');
+
+      const playlistUrl = new URL('live.m3u8', window.location.href).toString();
+      urlEl.textContent = playlistUrl;
+
+      document.getElementById('copy').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(playlistUrl);
+          document.getElementById('copy').textContent = 'Tersalin ✓';
+          setTimeout(() => { document.getElementById('copy').textContent = 'Salin URL · Copy URL'; }, 1800);
+        } catch {
+          urlEl.focus();
+        }
+      });
+
+      const native = video.canPlayType('application/vnd.apple.mpegurl');
+      let hls = null;
+
+      function attach() {
+        if (native) {
+          video.src = playlistUrl;
+          return;
+        }
+        // Chrome and Firefox need hls.js; it ships with the repo.
+        const script = document.createElement('script');
+        script.src = 'vendor/hls/hls.light.min.js';
+        script.onload = () => {
+          if (!window.Hls || !window.Hls.isSupported()) {
+            compat.textContent = 'Peramban ini tidak bisa memutar HLS di halaman; pakai VLC atau Safari.';
+            return;
+          }
+          hls = new window.Hls({ liveSyncDurationCount: 3, lowLatencyMode: false });
+          hls.loadSource(playlistUrl);
+          hls.attachMedia(video);
+          hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+            video.play().catch(() => {});
+          });
+          hls.on(window.Hls.Events.ERROR, (_event, data) => {
+            if (!data || !data.fatal) return;
+            compat.textContent = 'Stream terputus, mencoba lagi…';
+            setTimeout(() => {
+              hls.destroy();
+              hls = null;
+              attach();
+            }, 3000);
+          });
+        };
+        script.onerror = () => {
+          compat.textContent = 'hls.js tidak terbaca; pakai VLC atau Safari.';
+        };
+        document.head.appendChild(script);
+      }
+
+      attach();
+
+      async function poll() {
+        try {
+          const response = await fetch('healthz', { cache: 'no-store' });
+          if (!response.ok) throw new Error(String(response.status));
+          const state = await response.json();
+          const live = Boolean(state.live);
+          statusEl.classList.toggle('is-live', live);
+          statusText.textContent = live ? 'LIVE' : 'menunggu sinyal…';
+          detail.textContent = live
+            ? `${state.segments} segmen · ${state.duration || 0}s di playlist`
+            : (state.reason || 'playlist belum siap');
+        } catch {
+          statusEl.classList.remove('is-live');
+          statusText.textContent = 'server tidak merespons';
+          // Opened from the app server (:8000) instead of the stream server (:8090)?
+          detail.textContent = 'jalankan `python3 stream.py` lalu buka halaman ini dari port 8090 · '
+            + 'run `python3 stream.py` and open this page on port 8090';
+        }
+      }
+
+      poll();
+      setInterval(poll, 5000);
+    }());
+  </script>
+</body>
+</html>
