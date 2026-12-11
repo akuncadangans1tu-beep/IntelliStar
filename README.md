@@ -38,6 +38,7 @@ Proyek ini menggabungkan dua sumber inspirasi:
 | LDL | Baris bacaan di bawah layar: label kecil di atas angka besar. Lebarnya tidak pernah dipotong — bila teks terlalu panjang, hurufnya yang mengecil. |
 | Flavor tayangan | Otomatis (siang/malam), Lengkap, Ringkas, dan Fokus Badai — port konsep flavor renderE. |
 | Peringatan | Tiga sumber: NWS (AS), GDACS (bahaya sedunia dalam radius 750 km), dan **CAP international dari [Filtered Alert Hub](https://www.alert-hub.org/fah)** untuk negara lain. Diurutkan dari yang paling berat, lengkap dengan kode peristiwa SAME dan header `ZCZC`. |
+| Rekam tayangan | Tombol **Rekam** (atau tombol `R`) menyimpan tayangan ke berkas: pilih **kualitas** (1080p/720p/480p), **fps** (24/30/60), **video + suara** atau **suara saja**, **format** (otomatis/WebM/MP4 — yang tidak didukung peramban dinonaktifkan), dan **batas waktu** (tanpa batas, 1–10 menit). Perekaman memakai screen capture tab, lalu dipotong persis ke kanvas 16:9 — tanpa tombol aplikasi dan tanpa bingkai jendela. Nama berkas mengikuti kota + waktu, mis. `IntelliStar-Palembang-20261211-134507.webm`. |
 | Musik | Musik latar jazz dan jingle disintesis dengan Web Audio API — tanpa file audio besar. |
 | Satuan | Metrik (default) atau imperial. |
 | Tanpa dependensi | Server hanya memakai pustaka standar Python 3. |
@@ -117,6 +118,7 @@ Saat tayangan berjalan:
 | `F` | Layar penuh |
 | `S` | Kembali ke pengaturan |
 | `M` | Nyalakan/matikan musik |
+| `R` | Buka panel rekam, atau hentikan rekaman yang sedang jalan |
 | Klik logo TWC | Aktifkan/matikan pengulangan |
 
 URL langsung juga didukung:
@@ -190,6 +192,7 @@ wilayah CAP. Bila layanan sedang tidak menyediakan peringatan, halaman ini dilew
 │   │   ├── scene.js           # latar cuaca CSS
 │   │   ├── radar.js           # peta Leaflet + RainViewer
 │   │   ├── regional.js        # halaman peta regional
+│   │   ├── record.js          # screen capture + komposisi kanvas + MediaRecorder
 │   │   ├── perf.js            # mode ringan / deteksi perangkat
 │   │   ├── music.js           # musik generatif Web Audio
 │   │   ├── places.js          # daftar kota offline
@@ -238,6 +241,7 @@ Cakupan uji:
 - Ini **emulator penggemar**, bukan rekreasi piksel-per-piksel IntelliStar 1. Model flavor dan alur tayangan terinspirasi renderE; tampilan memakai rekreasi IntelliStar 2013 dari intellistar-emulator.
 - Peringatan cuaca resmi hanya untuk AS, dan hanya muncul bila dijalankan lewat `server.py` (butuh proxy).
 - Radar memerlukan internet; jika gagal, halaman radar menampilkan panel "radar tidak tersedia" dan tayangan lanjut. Ubin radar asli berhenti di zoom 7 (batas API gratis RainViewer), jadi zoom lebih dalam menampilkan ubin yang diperbesar.
+- Rekaman memakai screen capture peramban: Chrome/Edge/Firefox terbaru mendukungnya, dan audio hanya ikut bila "Bagikan audio tab" dicentang saat memilih tab. Safari mendukung MediaRecorder dengan batasan format (MP4). Bila peramban tidak mendukung, tombol rekam disembunyikan.
 - Musik adalah sintesis Web Audio sederhana, bukan lagu asli TWC.
 - Narasi suara memakai tiga layanan publik tanpa kunci API. Yang utama, suara neural Microsoft Edge, adalah layanan internal Microsoft (bukan API resmi) — bisa berubah sewaktu-waktu, jadi narasi punya cadangan berantai: Edge → Google Translate pada bahasa yang sama, dan suara [VT] James → Google English. Bila semuanya gagal, muncul pemberitahuan dan tayangan tetap berjalan tanpa suara.
 - Peta dasar radar memakai ubin Esri (gratis untuk penggunaan non-komersial) karena ubin raster CARTO sejak 2026 menampilkan tanda "API KEY REQUIRED".

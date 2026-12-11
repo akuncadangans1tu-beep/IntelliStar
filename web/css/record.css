@@ -1,0 +1,203 @@
+/* Recording controls.
+   These live OUTSIDE #render-frame on purpose: the recorder crops the capture
+   to the broadcast frame, so screen-space controls can never end up in the
+   file, and they stay readable at any canvas scale. */
+
+.record-btn {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  font-family: akkoLight, "Helvetica Neue", Arial, sans-serif;
+  font-size: 15px;
+  font-weight: bold;
+  letter-spacing: 0.02em;
+  color: #fff;
+  background: rgba(12, 20, 34, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: background 0.2s, opacity 0.3s;
+}
+
+.record-btn:hover {
+  background: rgba(12, 20, 34, 0.9);
+}
+
+.record-btn[hidden] {
+  display: none;
+}
+
+.record-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ff3b30;
+  box-shadow: 0 0 0 0 rgba(255, 59, 48, 0.7);
+}
+
+body.is-recording .record-dot {
+  animation: record-pulse 1.6s infinite;
+}
+
+@keyframes record-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(255, 59, 48, 0.65); }
+  70% { box-shadow: 0 0 0 12px rgba(255, 59, 48, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 59, 48, 0); }
+}
+
+body.is-recording .record-btn {
+  border-color: rgba(255, 59, 48, 0.8);
+  background: rgba(120, 12, 18, 0.85);
+}
+
+.record-panel {
+  position: fixed;
+  right: 22px;
+  bottom: 76px;
+  z-index: 61;
+  width: min(94vw, 430px);
+  padding: 20px 22px 18px;
+  font-family: akkoLight, "Helvetica Neue", Arial, sans-serif;
+  color: #fff;
+  background: rgba(10, 17, 29, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 16px;
+  box-shadow: 0 26px 60px rgba(0, 0, 0, 0.55);
+}
+
+.record-panel[hidden] {
+  display: none;
+}
+
+.record-title {
+  margin: 0 0 14px;
+  font-size: 19px;
+  letter-spacing: 0.01em;
+}
+
+.record-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
+}
+
+.record-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.record-field select {
+  font: inherit;
+  font-size: 15px;
+  letter-spacing: 0;
+  text-transform: none;
+  padding: 7px 9px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+}
+
+.record-field select:disabled {
+  opacity: 0.45;
+}
+
+.record-field select option {
+  background: #10192a;
+  color: #fff;
+}
+
+.record-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+  grid-column: 1 / -1;
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.record-check input {
+  width: 17px;
+  height: 17px;
+  accent-color: #ff3b30;
+}
+
+.record-hint {
+  margin: 14px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.record-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.record-status[hidden] {
+  display: none;
+}
+
+.record-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.record-actions button {
+  flex: 1;
+  padding: 10px 14px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: bold;
+  color: #fff;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: filter 0.2s;
+}
+
+.record-actions button:hover {
+  filter: brightness(1.12);
+}
+
+#record-toggle {
+  background: #c8102e;
+}
+
+body.is-recording #record-toggle {
+  background: #1f6feb;
+}
+
+#record-close {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+/* A phone-width window: keep the panel usable, put it above the button. */
+@media (max-width: 520px) {
+  .record-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .record-panel {
+    width: min(94vw, 360px);
+  }
+}

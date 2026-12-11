@@ -372,6 +372,29 @@ id                (google) ─► selesai
   WebSocket, dan **satu handshake nyata** melawan server socket lokal, supaya
   protokolnya terverifikasi tanpa jaringan luar.
 
+### Rekam tayangan
+
+Tayangan ini DOM + CSS, jadi tidak ada `<canvas>` yang bisa dibaca piksel per piksel tanpa
+pustaka render. Yang dipakai: `getDisplayMedia` (tab yang dipilih, beserta audionya bila
+"Bagikan audio tab" dicentang) lalu `MediaRecorder`.
+
+Masalahnya, stream itu mencakup **seluruh tab** (padding jendela, tombol aplikasi). Karena itu
+gambarnya dikomposisi ulang: potongan 1920×1080 milik `#render-frame` dihitung lewat `cropBox()`
+(rect CSS × skala `videoWidth / innerWidth`, supaya benar di layar 2× dan halaman yang di-zoom),
+digambar ke kanvas tersembunyi berukuran sesuai preset, dan kanvas itulah yang direkam —
+`captureStream(fps)` plus track audio tab. Hasilnya persis kanvas siaran, tanpa HUD.
+
+Kontrol rekam sengaja diletakkan **di luar** `#render-frame`, jadi tidak pernah ikut terpotret dan
+tetap terbaca pada skala kanvas berapa pun.
+
+Pilihan yang tersedia: kualitas 1080p/720p/480p, 24/30/60 fps, video + suara atau suara saja,
+format otomatis/WebM/MP4 (yang tidak didukung peramban dinonaktifkan lewat
+`MediaRecorder.isTypeSupported`), dan batas waktu (tanpa batas, 1/3/5/10 menit). Nama berkas
+mengikuti kota dan waktu: `IntelliStar-Palembang-20261211-134507.webm`.
+
+Kalau peramban tidak punya `MediaRecorder` atau `getDisplayMedia`, tombol rekam disembunyikan
+ali-alih menampilkan kontrol yang mati.
+
 ### Cache aset
 
 `index.html` menambahkan `?v=<versi>` pada setiap CSS/JS lokal, dan server mengirim

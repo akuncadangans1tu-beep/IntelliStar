@@ -17,34 +17,35 @@
   <meta name="description" content="IntelliStar — emulator prakiraan cuaca lokal (Local on the 8s) dengan dukungan bahasa Indonesia dan cuaca untuk lokasi mana pun.">
   <link rel="shortcut icon" type="image/png" href="assets/logos/favicon.png">
 
-  <link rel="stylesheet" href="css/text.css?v=1.13.0">
-  <link rel="stylesheet" href="css/style.css?v=1.13.0">
-  <link rel="stylesheet" href="css/page.css?v=1.13.0">
-  <link rel="stylesheet" href="css/alert.css?v=1.13.0">
-  <link rel="stylesheet" href="css/background.css?v=1.13.0">
-  <link rel="stylesheet" href="css/crawl.css?v=1.13.0">
-  <link rel="stylesheet" href="css/currentconditions.css?v=1.13.0">
-  <link rel="stylesheet" href="css/almanac.css?v=1.13.0">
-  <link rel="stylesheet" href="css/air.css?v=1.13.0">
-  <link rel="stylesheet" href="css/forecast.css?v=1.13.0">
-  <link rel="stylesheet" href="css/greeting.css?v=1.13.0">
-  <link rel="stylesheet" href="css/infobar.css?v=1.13.0">
-  <link rel="stylesheet" href="css/outlook.css?v=1.13.0">
-  <link rel="stylesheet" href="css/radar.css?v=1.13.0">
-  <link rel="stylesheet" href="css/regional.css?v=1.13.0">
-  <link rel="stylesheet" href="css/timeline.css?v=1.13.0">
-  <link rel="stylesheet" href="css/amazing.css?v=1.13.0">
-  <link rel="stylesheet" href="css/updated.css?v=1.13.0">
-  <link rel="stylesheet" href="css/scene.css?v=1.13.0">
-  <link rel="stylesheet" href="css/setup.css?v=1.13.0">
-  <link rel="stylesheet" href="css/extras.css?v=1.13.0">
-  <link rel="stylesheet" href="css/lite.css?v=1.13.0">
+  <link rel="stylesheet" href="css/text.css?v=1.14.0">
+  <link rel="stylesheet" href="css/style.css?v=1.14.0">
+  <link rel="stylesheet" href="css/page.css?v=1.14.0">
+  <link rel="stylesheet" href="css/alert.css?v=1.14.0">
+  <link rel="stylesheet" href="css/background.css?v=1.14.0">
+  <link rel="stylesheet" href="css/crawl.css?v=1.14.0">
+  <link rel="stylesheet" href="css/currentconditions.css?v=1.14.0">
+  <link rel="stylesheet" href="css/almanac.css?v=1.14.0">
+  <link rel="stylesheet" href="css/air.css?v=1.14.0">
+  <link rel="stylesheet" href="css/forecast.css?v=1.14.0">
+  <link rel="stylesheet" href="css/greeting.css?v=1.14.0">
+  <link rel="stylesheet" href="css/infobar.css?v=1.14.0">
+  <link rel="stylesheet" href="css/outlook.css?v=1.14.0">
+  <link rel="stylesheet" href="css/radar.css?v=1.14.0">
+  <link rel="stylesheet" href="css/regional.css?v=1.14.0">
+  <link rel="stylesheet" href="css/timeline.css?v=1.14.0">
+  <link rel="stylesheet" href="css/amazing.css?v=1.14.0">
+  <link rel="stylesheet" href="css/updated.css?v=1.14.0">
+  <link rel="stylesheet" href="css/scene.css?v=1.14.0">
+  <link rel="stylesheet" href="css/setup.css?v=1.14.0">
+  <link rel="stylesheet" href="css/extras.css?v=1.14.0">
+  <link rel="stylesheet" href="css/record.css?v=1.14.0">
+  <link rel="stylesheet" href="css/lite.css?v=1.14.0">
   <!-- The IntelliStar 2 XD skin. Every rule is scoped to body.visual-xd, so the
        classic look is untouched when the other option is chosen. -->
-  <link rel="stylesheet" href="css/xd.css?v=1.13.0">
+  <link rel="stylesheet" href="css/xd.css?v=1.14.0">
   <!-- The IntelliStar 1 skin, also scoped to a body class. -->
-  <link rel="stylesheet" href="css/gen1.css?v=1.13.0">
-  <link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=1.13.0">
+  <link rel="stylesheet" href="css/gen1.css?v=1.14.0">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=1.14.0">
 
   <title>IntelliStar · Local on the 8s</title>
 </head>
@@ -509,6 +510,59 @@
     <div id="run-hint" class="run-hint"></div>
   </div>
 
+  <!-- ============================ RECORDING ============================ -->
+  <!-- Outside #render-frame: the recorder crops to the frame, so these
+       controls are never part of the file. -->
+  <button id="record-btn" class="record-btn" type="button" aria-controls="record-panel" aria-expanded="false">
+    <span class="record-dot" aria-hidden="true"></span>
+    <span id="record-btn-label" data-i18n="record.open">Rekam</span>
+  </button>
+
+  <div id="record-panel" class="record-panel" role="dialog" aria-labelledby="record-title" hidden>
+    <h2 id="record-title" class="record-title" data-i18n="record.title">Rekam tayangan</h2>
+    <div class="record-grid">
+      <label class="record-field">
+        <span data-i18n="record.quality">Kualitas</span>
+        <select id="record-quality" class="select-input"></select>
+      </label>
+      <label class="record-field">
+        <span data-i18n="record.fps">Frame per detik</span>
+        <select id="record-fps" class="select-input"></select>
+      </label>
+      <label class="record-field">
+        <span data-i18n="record.mode">Isi rekaman</span>
+        <select id="record-mode" class="select-input">
+          <option value="video" data-i18n="record.modeVideo">Video + suara</option>
+          <option value="audio" data-i18n="record.modeAudio">Suara saja</option>
+        </select>
+      </label>
+      <label class="record-field">
+        <span data-i18n="record.format">Format</span>
+        <select id="record-format" class="select-input"></select>
+      </label>
+      <label class="record-field">
+        <span data-i18n="record.limit">Batas waktu</span>
+        <select id="record-limit" class="select-input"></select>
+      </label>
+      <label class="record-field record-check">
+        <input id="record-audio" type="checkbox" checked>
+        <span data-i18n="record.audio">Sertakan audio tab</span>
+      </label>
+    </div>
+    <p class="record-hint" id="record-hint" data-i18n="record.hint">
+      Pilih tab ini di jendela yang muncul, lalu centang "Bagikan audio tab".
+    </p>
+    <div class="record-status" id="record-status" hidden>
+      <span class="record-dot" aria-hidden="true"></span>
+      <span id="record-clock">0:00</span>
+      <span id="record-size">0 B</span>
+    </div>
+    <div class="record-actions">
+      <button id="record-toggle" type="button" data-i18n="record.start">Mulai rekam</button>
+      <button id="record-close" type="button" data-i18n="record.close">Tutup</button>
+    </div>
+  </div>
+
   <!-- ============================ SETUP OVERLAY ============================ -->
   <div id="setup">
     <div class="setup-bg"></div>
@@ -715,7 +769,7 @@
 
   <!-- Leaflet is injected by radar.js the first time a radar page is shown,
        so the setup screen stays light on old devices. -->
-  <script type="module" src="js/app.js?v=1.13.0"></script>
+  <script type="module" src="js/app.js?v=1.14.0"></script>
 </body>
 
 </html>
