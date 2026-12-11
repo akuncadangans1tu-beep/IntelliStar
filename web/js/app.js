@@ -257,7 +257,7 @@ function setPlace(place) {
   saveSettings();
 }
 
-function renderSuggestions(places) {
+function renderSuggestions(places, query = '') {
   const list = $('suggestions');
   if (!list) return;
   suggestionsData = places;
@@ -271,6 +271,17 @@ function renderSuggestions(places) {
     list.hidden = false;
     return;
   }
+
+  // A short header turns the dropdown into an explicit "pick one" list instead
+  // of a box where the first hit silently wins.
+  const head = document.createElement('li');
+  head.className = 'suggestion-head';
+  head.setAttribute('aria-hidden', 'true');
+  head.textContent = query
+    ? t(state.lang, 'setup.results', { count: places.length, query })
+    : t(state.lang, 'setup.resultsGeneric', { count: places.length });
+  list.appendChild(head);
+
   places.forEach((place, index) => {
     const li = document.createElement('li');
     li.setAttribute('role', 'option');
@@ -285,6 +296,18 @@ function renderSuggestions(places) {
     const parts = [place.region, place.country].filter(Boolean);
     if (place.lat !== undefined) parts.push(`${Number(place.lat).toFixed(2)}, ${Number(place.lon).toFixed(2)}`);
     detail.textContent = parts.join(' · ');
+
+    const chosen = state.place
+      && String(place.name).toLowerCase() === String(state.place.name).toLowerCase()
+      && Math.abs(Number(place.lat) - Number(state.place.lat)) < 0.2
+      && Math.abs(Number(place.lon) - Number(state.place.lon)) < 0.2;
+    if (chosen) {
+      const badge = document.createElement('span');
+      badge.className = 'suggestion-badge';
+      badge.textContent = t(state.lang, 'setup.selectedBadge');
+      name.appendChild(badge);
+      li.classList.add('is-selected');
+    }
 
     li.append(name, detail);
     li.addEventListener('mouseenter', () => setActiveSuggestion(index));
@@ -315,7 +338,9 @@ function setActiveSuggestion(index) {
   }
   activeSuggestion = index;
   items[index].classList.add('is-focused');
-  items[index].scrollIntoView({ block: 'nearest' });
+  if (typeof items[index].scrollIntoView === 'function') {
+    items[index].scrollIntoView({ block: 'nearest' });
+  }
 }
 
 function chooseSuggestion(index) {
@@ -323,7 +348,9 @@ function chooseSuggestion(index) {
   if (!place) return;
   setPlace(place);
   $('place-input').value = place.name;
+  $('clear-place').hidden = false;
   hideSuggestions();
+  setStatus('');
 }
 
 async function runSearch(query) {
@@ -334,13 +361,13 @@ async function runSearch(query) {
   }
   const token = ++searchToken;
   const local = searchLocalPlaces(text);
-  if (local.length) renderSuggestions(local);
+  if (local.length) renderSuggestions(local, text);
 
   try {
     const places = await searchPlaces(text, state.lang);
     if (token !== searchToken) return;
     setStatus('');
-    if (places.length || !local.length) renderSuggestions(places);
+    if (places.length || !local.length) renderSuggestions(places, text);
   } catch {
     if (token !== searchToken) return;
     if (!local.length) setStatus(t(state.lang, 'setup.searchError'), 'error');
@@ -446,9 +473,15 @@ function initSetupEvents() {
       if (activeSuggestion >= 0) {
         event.preventDefault();
         chooseSuggestion(activeSuggestion);
-      } else if (suggestionsData.length) {
+      } else if (suggestionsData.length === 1) {
         event.preventDefault();
         chooseSuggestion(0);
+      } else if (suggestionsData.length > 1) {
+        // Several matches: show the list and let the user choose instead of
+        // quietly using whichever result happened to rank first.
+        event.preventDefault();
+        setActiveSuggestion(0);
+        setStatus(t(state.lang, 'setup.chooseFirst'));
       }
     } else if (event.key === 'Escape') {
       hideSuggestions();
@@ -566,6 +599,15 @@ async function onStart(event) {
       const results = await searchPlaces(typed, state.lang);
       if (!results.length) {
         setStatus(t(state.lang, 'setup.noResults'), 'error');
+        startButton.disabled = false;
+        state.starting = false;
+        return;
+      }
+      if (results.length > 1) {
+        // More than one place matches: present the list and wait for a pick.
+        renderSuggestions(results, typed);
+        setStatus(t(state.lang, 'setup.pickLocation'));
+        $('place-input').focus();
         startButton.disabled = false;
         state.starting = false;
         return;
@@ -1337,11 +1379,13 @@ function resetStage() {
   $('logo-stack').innerHTML = '';
   resetProgress();
 
-  ['outlook-titlebar', 'forecast-left-container', 'forecast-right-container'].forEach((id) => {
+  ['outlook-titlebar', 'forecast-container'].forEach((id) => {
     $(id).classList.remove('hidden');
   });
+  $('7day-page').style.transform = '';
 
   $('amazing-text').classList.remove('extend');
+  $('amazing-text').textContent = '';
   $('amazing-logo').classList.remove('shown');
   $('amazing-container').classList.remove('hide');
   $('updated-text').classList.remove('extend');
@@ -1607,9 +1651,11 @@ async function endShow(token) {
 
   if (!(await sleep(350, token))) return;
 
+  // The outlook page leaves the stage before the ending slogan appears, so the
+  // watermark and the TWC logo never land on top of the seven day numbers.
   $('outlook-titlebar').classList.add('hidden');
-  $('forecast-left-container').classList.add('hidden');
-  $('forecast-right-container').classList.add('hidden');
+  $('forecast-container').classList.add('hidden');
+  hidePage($('7day-page'));
   $('content-container').classList.add('expand');
   $('timeline-container').style.visibility = 'hidden';
 

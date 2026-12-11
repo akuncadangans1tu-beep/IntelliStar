@@ -16,6 +16,10 @@ const PHOTON_URL = 'https://photon.komoot.io/api/';
 const RADAR_URL = 'https://api.rainviewer.com/public/weather-maps.json';
 const AIR_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality';
 const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
+const GEONAMES_URL = 'https://secure.geonames.org/searchJSON';
+/** GeoNames is keyless but wants a username; "demo" works for light use. The
+ *  server proxy can supply a real account via INTELLISTAR_GEONAMES_USER. */
+export const GEONAMES_USER = 'demo';
 
 const FORECAST_FIELDS = {
   current: [
@@ -219,6 +223,59 @@ function normalizePhotonPlace(feature, index) {
   };
 }
 
+/** Map GeoNames feature codes onto the ranking vocabulary used elsewhere. */
+export function geonamesFeatureCode(code) {
+  const value = String(code || '').toUpperCase();
+  if (value === 'PPLC') return 'PPLC';
+  if (value === 'PPLA') return 'PPLA';
+  if (value === 'PPLA2' || value === 'PPLA3' || value === 'PPLA4') return 'PPLA2';
+  if (value === 'ADM1') return 'ADM1';
+  if (value === 'PCLI') return 'PCLI';
+  return 'PPL';
+}
+
+export function buildGeoNamesUrl(query, lang = 'id', username = GEONAMES_USER) {
+  const params = new URLSearchParams({
+    name_startsWith: String(query || '').trim(),
+    maxRows: '10',
+    featureClass: 'P',
+    orderby: 'population',
+    lang: lang === 'id' ? 'id' : 'en',
+    username,
+  });
+  return `${GEONAMES_URL}?${params.toString()}`;
+}
+
+export function normalizeGeoNamesPlace(item, index = 0) {
+  if (!item) return null;
+  const lat = Number(item.lat);
+  const lon = Number(item.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  const name = item.name || item.toponymName;
+  if (!name) return null;
+  return {
+    id: `gn-${item.geonameId ?? index}`,
+    name,
+    region: [item.adminName1, item.adminName2].filter(Boolean).join(', '),
+    country: item.countryName || '',
+    countryCode: (item.countryCode || '').toUpperCase(),
+    lat,
+    lon,
+    timezone: '',
+    population: Number(item.population) || 0,
+    featureCode: geonamesFeatureCode(item.fcode),
+    source: 'geonames',
+  };
+}
+
+/** GeoNames place search (keyless, but rate limited per username). */
+async function geocodeGeoNames(query, lang) {
+  const data = await fetchJson(buildGeoNamesUrl(query, lang), DIRECT_TIMEOUT);
+  return (data.geonames || [])
+    .map(normalizeGeoNamesPlace)
+    .filter(Boolean);
+}
+
 async function geocodeDirect(query, lang) {
   const url = `${GEOCODE_URL}?${new URLSearchParams({
     name: query,
@@ -293,16 +350,18 @@ export async function searchPlaces(query, lang = 'id') {
   );
   if (exactLocal.length) return exactLocal;
 
-  // Query both geocoders in parallel: Open-Meteo is best for cities, Photon
-  // covers postal codes, districts and addresses.
-  const [directResult, photonResult] = await Promise.allSettled([
+  // Query the geocoders in parallel: GeoNames has the best worldwide coverage,
+  // Open-Meteo is best for cities, Photon covers postal codes and addresses.
+  const [directResult, photonResult, geonamesResult] = await Promise.allSettled([
     geocodeDirect(text, lang),
     geocodePhoton(text, lang),
+    geocodeGeoNames(text, lang),
   ]);
 
   const direct = directResult.status === 'fulfilled' ? directResult.value : [];
   const photon = photonResult.status === 'fulfilled' ? photonResult.value : [];
-  const merged = mergePlaces(direct, photon);
+  const geonames = geonamesResult.status === 'fulfilled' ? geonamesResult.value : [];
+  const merged = mergePlaces(direct, geonames, photon);
   if (merged.length) return rankPlaces(merged, text).slice(0, 8);
 
   if (directResult.status === 'rejected') {
@@ -310,6 +369,9 @@ export async function searchPlaces(query, lang = 'id') {
   }
   if (photonResult.status === 'rejected') {
     console.warn('[IntelliStar] Photon geocoder failed', photonResult.reason);
+  }
+  if (geonamesResult.status === 'rejected') {
+    console.warn('[IntelliStar] GeoNames failed', geonamesResult.reason);
   }
 
   // Offline list first: instant results for major places.

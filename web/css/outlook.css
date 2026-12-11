@@ -8,25 +8,60 @@
   left: -350px;
 }
 
-.outlook-day{
-  width: 172px;
+/* The seven day strip is one flex row inside the 1235px content frame.
+   Fixed-width floats used to leave a day (or two) outside the frame, which is
+   what made the page look like it only had five days. Equal flex columns can
+   never wrap and never need a magic 172px number. */
+.outlook-strip{
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 5px;
+  width: 100%;
   height: 100%;
-  float: left;
-  background-color: rgba(0, 0, 0, 0.25);
-  overflow: hidden;
+  transition: left 0.5s;
+  left: 0;
 }
 
+#forecast-container.hidden{
+  left: -100%;
+}
+
+.outlook-day{
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  float: none;
+  background-color: rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Kept so older markup/classes keep working. */
 .day-spacing{
-  margin-right: 5px;
+  margin-right: 0;
 }
 
 .day-text{
   text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
 }
 
 .day-icon{
   width: 100%;
   height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.day-icon img,
+.day-icon svg{
+  max-width: 92%;
+  max-height: 100%;
 }
 
 .day-temp-high{
@@ -47,4 +82,15 @@
   font-size: 35px;
   text-align: center;
   width: 100%;
+  padding: 0 4px;
+  box-sizing: border-box;
+}
+
+/* Very narrow viewports (or an expanded frame) shrink the type instead of
+   letting the numbers overlap the next column. */
+@media (max-width: 1500px) {
+  .day-temp-high{ font-size: 74px; }
+  .day-temp-low{ font-size: 50px; }
+  .day-condition{ font-size: 29px; }
+  .day-icon{ height: 128px; }
 }

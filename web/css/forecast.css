@@ -1,11 +1,3 @@
-#forecast-left-container.hidden{
-  left: -352px;
-}
-
-#forecast-right-container.hidden{
-  left: 882px;
-}
-
 .forecast-container{
   height: 100%;
   transition: left 0.5s;

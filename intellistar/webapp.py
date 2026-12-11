@@ -366,7 +366,11 @@ def build_server(
         (Handler,),
         {
             "base_dir": Path(base_dir).resolve() if base_dir else WEB_ROOT,
-            "upstream": upstream or OpenMeteoClient(timeout=float(os.environ.get("INTELLISTAR_UPSTREAM_TIMEOUT", "6"))),
+            "upstream": upstream
+            or OpenMeteoClient(
+                timeout=float(os.environ.get("INTELLISTAR_UPSTREAM_TIMEOUT", "6")),
+                geonames=True,
+            ),
             "tts": tts or EasTtsClient(timeout=float(os.environ.get("INTELLISTAR_TTS_TIMEOUT", "60"))),
             "quiet": quiet,
         },
