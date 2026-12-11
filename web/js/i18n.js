@@ -114,7 +114,7 @@ const STRINGS = {
     /* Flavors (renderE-style presentation products) */
     'flavor.auto': 'Otomatis (siang/malam)',
     'flavor.full': 'Lengkap',
-    'flavor.compact': 'Ringkas',
+    'flavor.compact': 'Ringkas (4 halaman)',
     'flavor.storm': 'Fokus badai',
 
     /* Greeting */
@@ -429,7 +429,7 @@ const STRINGS = {
 
     'flavor.auto': 'Automatic (day/night)',
     'flavor.full': 'Full',
-    'flavor.compact': 'Compact',
+    'flavor.compact': 'Compact (4 pages)',
     'flavor.storm': 'Storm focus',
 
     'greeting.hello': 'HELLO',

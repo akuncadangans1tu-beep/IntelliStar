@@ -337,7 +337,10 @@ test('flavors follow renderE-style presentation products', () => {
   ]);
 
   const compact = buildSegments('compact', {});
-  assert.deepEqual(compact.map((s) => s.id), ['current', 'today', 'outlook']);
+  // The short flavour keeps the map: only the regional map, almanac and air
+  // page are dropped, and the setup screen lists exactly that.
+  assert.deepEqual(compact.map((s) => s.id), ['current', 'radar', 'today', 'outlook']);
+  assert.ok(compact.some((s) => s.id === 'radar'), 'the map never disappears');
   assert.ok(flavorDuration(compact) < flavorDuration(day));
 
   const storm = buildSegments('storm', {});
@@ -1549,4 +1552,15 @@ test('the start screen offers both visuals and the XD skin is opt-in', async () 
     assert.notEqual(t(lang, 'visual.xd'), 'visual.xd');
     assert.notEqual(t(lang, 'setup.visual'), 'setup.visual');
   }
+});
+
+test('a stored pre-version-2 flavour cannot keep hiding whole sections', async () => {
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes('const SETTINGS_VERSION = 2'));
+  assert.ok(app.includes('if ((saved.v || 1) < SETTINGS_VERSION) state.flavor = \'auto\''));
+  assert.ok(app.includes('v: SETTINGS_VERSION,'), { message: 'the version is written back' });
+
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('id="flavor-pages"'), 'the setup lists the pages of the flavour');
+  assert.ok(app.includes('function updateFlavorPreview'));
 });

@@ -38,7 +38,11 @@
 }
 
 #ldl-container{
-  flex: 0 0 auto;
+  /* Never let the observation block push past the bar: it takes what it needs
+     up to 62% of the width, and the crawl keeps the rest. */
+  flex: 0 1 auto;
+  max-width: 62%;
+  overflow: hidden;
   display: none;
   align-items: center;
   justify-content: space-around;

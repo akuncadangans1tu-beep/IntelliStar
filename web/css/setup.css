@@ -948,3 +948,15 @@ textarea.text-input {
 .start-summary:empty {
   display: none;
 }
+
+/* Page list of the chosen flavour, under its select. */
+.flavor-pages {
+  margin-top: 6px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--dimmer);
+}
+
+.flavor-pages:empty {
+  display: none;
+}
