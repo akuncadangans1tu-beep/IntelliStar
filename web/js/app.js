@@ -14,7 +14,7 @@ import { generateDemoForecast } from './demo.js';
 import { applyScene } from './scene.js';
 import { Music } from './music.js';
 import { Radar } from './radar.js';
-import { QUICK_PLACES, searchLocalPlaces } from './places.js';
+import { QUICK_PLACES, searchLocalPlaces, repairStoredPlace } from './places.js';
 import { buildSegments } from './flavors.js';
 import { prefersLiteMode, applyLiteClass } from './perf.js';
 import { Speech, estimateSpeechMs, narrationFor, voiceById } from './tts.js';
@@ -99,7 +99,8 @@ function loadSettings() {
     state.lite = typeof saved.lite === 'boolean' ? saved.lite : prefersLiteMode();
     state.tts = ['off', 'id', 'en-US', 'en-GB'].includes(saved.tts) ? saved.tts : (state.lang === 'en' ? 'en-US' : 'id');
     if (saved.place && Number.isFinite(saved.place.lat) && Number.isFinite(saved.place.lon)) {
-      state.place = saved.place;
+      // Older builds could store the wrong country for a region name.
+      state.place = repairStoredPlace(saved.place);
     }
   } catch {
     /* ignore corrupted storage */

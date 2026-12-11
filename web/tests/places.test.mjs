@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { matchRegion, rankPlaces, REGIONS, scorePlace } from '../js/places.js';
+import { matchRegion, rankPlaces, REGIONS, repairStoredPlace, scorePlace } from '../js/places.js';
 import { searchPlaces } from '../js/api.js';
 
 const jsonResponse = (payload) => ({
@@ -154,4 +154,27 @@ test('geocoder homonyms are re-ranked before reaching the UI', async () => {
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('a wrongly stored place is repaired on load', () => {
+  const stored = {
+    id: 'om-1',
+    name: 'Arizona',
+    country: 'El Salvador',
+    countryCode: 'SV',
+    lat: 13.9211,
+    lon: -89.9022,
+  };
+  const fixed = repairStoredPlace(stored);
+  assert.equal(fixed.countryCode, 'US');
+  assert.equal(fixed.country, 'United States');
+  assert.ok(fixed.lon < -100);
+
+  const palembang = { name: 'Palembang', country: 'Indonesia', countryCode: 'ID', lat: -2.99, lon: 104.75 };
+  assert.deepEqual(repairStoredPlace(palembang), palembang, 'valid places are untouched');
+  assert.equal(repairStoredPlace(null), null);
+  assert.deepEqual(
+    repairStoredPlace({ name: 'Budapest', country: 'Hungary', countryCode: 'HU', lat: 47.5, lon: 19.04 }).name,
+    'Budapest',
+  );
 });
