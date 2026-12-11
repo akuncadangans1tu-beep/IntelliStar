@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import threading
 import time
 import urllib.error
@@ -25,6 +26,8 @@ from typing import Any, Callable
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 ALERTS_URL = "https://api.weather.gov/alerts/active"
+TTS_URL = "https://wagspuzzle.space/tools/eas-tts/index.php?handler=toolkit"
+TTS_ASSET_BASE = "https://wagspuzzle.space/tools/eas-tts/"
 
 FORECAST_FIELDS = {
     "current": (
@@ -468,3 +471,129 @@ class OpenMeteoClient:
             )
         self.cache.set(key, alerts, ttl=120)
         return alerts
+
+
+# ---------------------------------------------------------------------------
+# EAS Tools TTS (https://eas.tools/tts-docs.html)
+#
+# The browser normally posts straight to the community service, but a CORS
+# header or a strict network policy can get in the way. This proxy also caches
+# the rendered audio, which matters because the service allows 50 successful
+# requests per IP per day.
+# ---------------------------------------------------------------------------
+
+TTS_VOICES = frozenset({"james", "paul", "julie", "kate"})
+TTS_MAX_CHARS = 1200
+TTS_LINK_RE = re.compile(
+    r"""id=["']downloadlink["'][^>]*>\s*<a[^>]+href=["']([^"']+)["']""", re.IGNORECASE
+)
+TTS_ERROR_RE = re.compile(
+    r"""<span id=["']jsonErrorMsg["']>([\s\S]*?)</span>""", re.IGNORECASE
+)
+
+
+def clean_tts_text(text: Any) -> str:
+    """Strip markup the VoiceText engine would read out loud."""
+    cleaned = re.sub(r"<[^>]*>", " ", str(text or ""))
+    cleaned = re.sub(r"[<>]", " ", cleaned)
+    cleaned = cleaned.replace("&", " and ")
+    cleaned = re.sub(r"\s+", " ", cleaned)
+    return cleaned.strip()
+
+
+def extract_tts_download_link(html: str) -> str | None:
+    match = TTS_LINK_RE.search(html or "")
+    return match.group(1) if match else None
+
+
+def extract_tts_error(html: str) -> str | None:
+    match = TTS_ERROR_RE.search(html or "")
+    if not match:
+        return None
+    cleaned = re.sub(r"<[^>]+>", " ", match.group(1))
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned or None
+
+
+class EasTtsClient:
+    """Render speech with the EAS Tools (VoiceText) service."""
+
+    def __init__(
+        self,
+        timeout: float = 30.0,
+        opener: Callable[..., Any] | None = None,
+        clock: Callable[[], float] = time.monotonic,
+        cache_ttl: float = 8 * 3600.0,
+    ) -> None:
+        self.timeout = timeout
+        self._opener = opener or urllib.request.build_opener()
+        self._clock = clock
+        self._cache = TTLCache(clock=clock)
+        self.cache_ttl = cache_ttl
+
+    def _open(self, request: urllib.request.Request) -> tuple[bytes, str]:
+        opener = self._opener
+        try:
+            if callable(getattr(opener, "open", None)):
+                response = opener.open(request, timeout=self.timeout)
+            else:  # a plain callable, which is how the tests inject a fake
+                response = opener(request, timeout=self.timeout)
+            with response:
+                content_type = response.headers.get("Content-Type", "")
+                return response.read(), content_type
+        except urllib.error.HTTPError as exc:
+            raise UpstreamError(f"tts status {exc.code}") from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise UpstreamError(f"tts unreachable: {exc}") from exc
+
+    def synthesize(self, text: Any, voice: str = "james") -> tuple[bytes, str]:
+        spoken = clean_tts_text(text)
+        if not spoken:
+            raise ValidationError("text is required")
+        if len(spoken) > TTS_MAX_CHARS:
+            raise ValidationError(f"text must be at most {TTS_MAX_CHARS} characters")
+        if voice not in TTS_VOICES:
+            raise ValidationError("unsupported voice")
+
+        key = f"{voice}:{spoken}"
+        cached = self._cache.get(key)
+        if cached is not None:
+            return cached
+
+        payload = urllib.parse.urlencode(
+            {"text": spoken, "voice": voice, "useOverrideTZ": "UTC"}
+        ).encode("utf-8")
+        request = urllib.request.Request(
+            TTS_URL,
+            data=payload,
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Accept": "*/*",
+                "User-Agent": USER_AGENT,
+            },
+            method="POST",
+        )
+        body, content_type = self._open(request)
+
+        if "audio" in content_type.lower() and body:
+            result = (body, content_type)
+        else:
+            html = body.decode("utf-8", "replace")
+            error = extract_tts_error(html)
+            if error:
+                raise UpstreamError(f"tts rejected the request: {error}")
+            link = extract_tts_download_link(html)
+            if not link:
+                raise UpstreamError("tts returned no audio")
+            audio, audio_type = self._open(
+                urllib.request.Request(
+                    TTS_ASSET_BASE + link.lstrip("./"),
+                    headers={"User-Agent": USER_AGENT},
+                )
+            )
+            if not audio:
+                raise UpstreamError("tts audio was empty")
+            result = (audio, audio_type or "audio/wav")
+
+        self._cache.set(key, result, self.cache_ttl)
+        return result

@@ -56,7 +56,8 @@ Tayangan digambar pada kanvas tetap 1920×1080 yang diskalakan dengan
    suara berbeda dari bahasa antarmuka, `app.js` membangun view model kedua
    lewat `buildViewModel(raw, { lang })` supaya teks yang diucapkan tetap benar.
 3. **Antrean pemutaran** (`Speech`) — membuat `<audio>` dari endpoint TTS publik
-   Google Translate (`tl=id`, `en-US`, `en-GB`), memutar potongan berurutan, dan
+   Google Translate (`tl=id`, `en-GB`) atau dari layanan EAS Tools untuk
+   `en-US`, memutar potongan berurutan, dan
    membatalkannya saat tayangan dihentikan. Tidak memakai `speechSynthesis`
    sehingga suara tidak bergantung pada TTS perangkat. Musik dikecilkan
    (`Music.duck`) selama narasi berbicara; `cancel()` selalu melepas duck
@@ -76,7 +77,31 @@ Tayangan digambar pada kanvas tetap 1920×1080 yang diskalakan dengan
    dilewati. Bila potongan pertama gagal, layanan dianggap tidak tersedia dan
    tayangan lanjut tanpa suara.
 
-Endpoint ini tidak resmi; bila gagal, aplikasi memberi tahu dan lanjut tanpa
+**English (US) memakai suara [VT] James (EAS Tools).** Sumbernya bukan Google
+tetapi layanan komunitas `wagspuzzle.space/tools/eas-tts/` (didokumentasikan di
+<https://eas.tools/tts-docs.html>). Kontraknya:
+
+- `POST index.php?handler=toolkit` dengan form `text`, `voice=james`,
+  `useOverrideTZ=UTC`.
+- Jawaban bisa berupa audio langsung **atau** halaman HTML berisi
+  `id="downloadlink"><a href="…">`; tautan itu yang diunduh. Bila ada
+  `<span id="jsonErrorMsg">`, isinya dipakai sebagai pesan galat.
+- VoiceText membaca `<…>` dan `&` sebagai markup, jadi `easText()` membersihkan
+  teks lebih dulu.
+- Layanan membatasi **50 permintaan berhasil per IP per hari**, karena itu:
+  potongan untuk voice ini dibuat panjang (`EAS_TTS.chunkLimit` 560 karakter,
+  praktis satu halaman = satu permintaan), hasil render disimpan sebagai blob
+  URL di `easCache` (maksimal 24 potongan, yang terlama di-`revoke`), dan
+  halaman berikutnya di-*prefetch* (`prefetchNarration`) saat halaman sekarang
+  diputar.
+- **Jalur permintaan:** proxy lokal `/api/tts` (server.py) lebih dulu — ia juga
+  menyimpan cache 8 jam sehingga kuota harian tidak habis dan audio tetap ada
+  walau header CORS berubah. Bila proxy tidak ada (GitHub Pages → 404),
+  percobaan pertama mematikan probe untuk sesi itu dan browser memanggil
+  layanan langsung. Bila semua gagal, narasi jatuh ke Google `en-US` supaya
+  tayangan tidak pernah jadi bisu.
+
+Endpoint Google tidak resmi; bila gagal, aplikasi memberi tahu dan lanjut tanpa
 suara. Dokumen HTML memuat `<meta name="referrer" content="no-referrer">`
 karena endpoint menolak permintaan yang mengirim referer.
 
@@ -284,6 +309,9 @@ flavor asli tidak pernah dimutasi.
   PM2.5/PM10/O₃/NO₂/SO₂/CO. Gagal → `null`, dan halaman udara otomatis
   dilewati dari flavor (bukan halaman kosong).
 - `fetchAlerts`: `/api/alerts` (US saja).
+- `/api/tts` (POST, `server.py`): proxy + cache 8 jam untuk layanan EAS Tools
+  TTS. Menerima JSON `{text, voice}` atau form, membatasi 1200 karakter, dan
+  mengembalikan audio biner dengan `Content-Type` aslinya.
 - `fetchRadarFrames`: RainViewer, di-cache 5 menit.
 
 ### `js/regional.js` — peta regional
@@ -324,6 +352,14 @@ flavor asli tidak pernah dimutasi.
 - Blok observasi berganti tiap 4,2 s: suhu/terasa → lembap/titik embun →
   angin/hembusan → tekanan/jarak pandang. Timer dimatikan di `hideCrawl()` dan
   `resetStage()`.
+
+### `js/tts.js`
+
+- `chunkText`, `narrationFor`, `estimateSpeechMs` murni dan diuji unit.
+- `Speech` memutar potongan berurutan; `en-US` lewat EAS Tools `[VT] James`
+  (`easAudioUrl`, `easText`, `easFormBody`, `extractEasDownloadLink`), bahasa
+  lain tetap Google Translate.
+- `resetEasProxyProbe()` mengulang deteksi proxy setelah jaringan pulih.
 
 ### `js/i18n.js`
 

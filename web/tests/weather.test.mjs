@@ -42,8 +42,16 @@ import { buildSegments, fitDuration, flavorDuration, SEGMENT_MAX_MS, SEGMENT_MIN
 import { RADAR_NATIVE_MAX_ZOOM } from '../js/radar.js';
 import { applyLiteClass, prefersLiteMode, radarQuality } from '../js/perf.js';
 import {
+  EAS_TTS,
   TTS_VOICES,
   chunkText,
+  easAudioUrl,
+  easFormBody,
+  resetEasProxyProbe,
+  easText,
+  extractEasDownloadLink,
+  extractEasError,
+  ttsProxyUrl,
   estimateSpeechMs,
   narrationFor,
   Speech,
@@ -1087,4 +1095,136 @@ test('the regional page ships with its own segment and styles', async () => {
   const css = await readFile(new URL('../css/regional.css', import.meta.url), 'utf8');
   assert.ok(css.includes('.regional-pin'));
   assert.ok(css.includes('.regional-pin.is-center'));
+});
+
+/* ------------------------------------------------------------------ *
+ * English (US) narration — EAS Tools [VT] James
+ * ------------------------------------------------------------------ */
+
+test('English (US) uses the EAS Tools voice, the others keep their engine', () => {
+  const us = TTS_VOICES.find((voice) => voice.id === 'en-US');
+  assert.equal(us.eas, true);
+  assert.equal(EAS_TTS.voice, 'james');
+  assert.equal(EAS_TTS.voiceLabel, '[VT] James');
+  assert.ok(EAS_TTS.endpoint.startsWith('https://wagspuzzle.space/tools/eas-tts/'));
+  assert.equal(TTS_VOICES.find((voice) => voice.id === 'id').eas, undefined, 'Indonesian is unchanged');
+  assert.equal(TTS_VOICES.find((voice) => voice.id === 'en-GB').eas, undefined, 'English (UK) is unchanged');
+  assert.equal(t('en', 'tts.enUS'), 'English (US) · James');
+  assert.notEqual(t('id', 'tts.easHint'), 'tts.easHint');
+  assert.notEqual(t('en', 'tts.easHint'), 'tts.easHint');
+});
+
+test('narration text is made safe for the VoiceText engine', () => {
+  assert.equal(easText('  Showers <b>likely</b> & 80 °F.  '), 'Showers likely and 80 °F.');
+  assert.equal(easText('AT&T'), 'AT and T');
+  assert.equal(easText('line\nbreak\ttab'), 'line break tab');
+  assert.equal(easText(''), '');
+});
+
+test('the request body matches what the EAS Tools service expects', () => {
+  const body = new URLSearchParams(easFormBody('Partly cloudy today.'));
+  assert.equal(body.get('text'), 'Partly cloudy today.');
+  assert.equal(body.get('voice'), 'james');
+  assert.equal(body.get('useOverrideTZ'), 'UTC');
+  assert.equal(easFormBody('x', 'paul').includes('voice=paul'), true);
+});
+
+test('the HTML answer of the service is understood', () => {
+  const html = '<div id="downloadlink"><a href="audio/abc.wav" download>Download</a></div>';
+  assert.equal(extractEasDownloadLink(html), 'audio/abc.wav');
+  assert.equal(extractEasDownloadLink('<p>no link</p>'), null);
+  assert.equal(
+    extractEasError('<span id="jsonErrorMsg"><b>Exact error:</b> daily limit reached</span>').includes('daily limit'),
+    true,
+  );
+  assert.equal(extractEasError('<p>ok</p>'), null);
+});
+
+test('the long-chunk limit keeps a page to a couple of requests', () => {
+  const page = 'Scattered thunderstorms this afternoon with a high near eighty. '.repeat(9);
+  const easChunks = chunkText(page, EAS_TTS.chunkLimit);
+  const googleChunks = chunkText(page, 170);
+  assert.ok(easChunks.length >= 1);
+  assert.ok(easChunks.length < googleChunks.length, 'fewer requests than the 170-character engine');
+  assert.equal(easChunks.join(' ').replace(/\s+/g, ' '), page.replace(/\s+/g, ' ').trim());
+});
+
+test('the proxy path is same-origin so a static host can fall back', () => {
+  assert.equal(ttsProxyUrl(), 'api/tts');
+  assert.equal(EAS_TTS.proxyPath, 'api/tts');
+});
+
+test('audio is fetched, unwrapped from the HTML answer, and cached', async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    calls.push({ url, init });
+    if (url.includes('api/tts')) {
+      return { ok: false, status: 404, headers: { get: () => 'text/html' } };
+    }
+    if (url.includes('handler=toolkit')) {
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => 'text/html; charset=utf-8' },
+        text: async () => '<span id="downloadlink"><a href="audio/narration.wav" download>x</a></span>',
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: () => 'audio/wav' },
+      blob: async () => new Blob([new Uint8Array([82, 73, 70, 70])], { type: 'audio/wav' }),
+    };
+  };
+
+  try {
+    const first = await easAudioUrl('Cloudy with a chance of rain tonight.');
+    assert.ok(first.startsWith('blob:'), 'a playable object URL');
+    const direct = calls.find((call) => call.url.includes('handler=toolkit'));
+    assert.ok(direct, 'the service itself was called after the proxy was missing');
+    assert.equal(direct.init.method, 'POST');
+    assert.equal(direct.init.headers['Content-Type'], 'application/x-www-form-urlencoded');
+    assert.ok(String(direct.init.body).includes('voice=james'));
+    assert.ok(calls.some((call) => call.url.endsWith('/tools/eas-tts/audio/narration.wav')), 'audio file fetched');
+
+    const countAfterFirst = calls.length;
+    const second = await easAudioUrl('Cloudy with a chance of rain tonight.');
+    assert.equal(second, first, 'the same chunk reuses the rendered audio');
+    assert.equal(calls.length, countAfterFirst, 'no extra request for a cached chunk');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('the local proxy is preferred when the server provides it', async () => {
+  resetEasProxyProbe();
+  const originalFetch = globalThis.fetch;
+  let directCalls = 0;
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes('handler=toolkit')) directCalls += 1;
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: () => 'audio/wav' },
+      blob: async () => new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/wav' }),
+      text: async () => '',
+    };
+  };
+  try {
+    const url = await easAudioUrl('Light wind from the east.');
+    assert.ok(url.startsWith('blob:'));
+    assert.equal(directCalls, 0, 'the proxy answered, so the service was not called directly');
+  } finally {
+    globalThis.fetch = originalFetch;
+    resetEasProxyProbe();
+  }
+});
+
+test('the setup screen explains which voice is used', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('data-i18n="tts.easHint"'));
+  assert.ok(html.includes('value="en-US"'));
 });

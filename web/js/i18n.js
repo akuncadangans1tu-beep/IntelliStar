@@ -45,8 +45,9 @@ const STRINGS = {
     'setup.tts': 'Narasi suara',
     'tts.off': 'Mati',
     'tts.id': 'Indonesia',
-    'tts.enUS': 'English (US)',
+    'tts.enUS': 'English (US) · James',
     'tts.enGB': 'English (UK)',
+    'tts.easHint': 'English (US) memakai suara [VT] James dari layanan TTS EAS Tools (batas 50 permintaan/hari; audio disimpan selama tayangan).',
     'tts.greeting': 'Ini cuaca Anda di {place}.',
     'tts.current':
       'Saat ini {condition}, suhu {temp} derajat, terasa seperti {feels} derajat. Kelembapan {humidity} persen. Angin {wind}.',
@@ -341,8 +342,9 @@ const STRINGS = {
     'setup.tts': 'Voice narration',
     'tts.off': 'Off',
     'tts.id': 'Indonesian',
-    'tts.enUS': 'English (US)',
+    'tts.enUS': 'English (US) · James',
     'tts.enGB': 'English (UK)',
+    'tts.easHint': 'English (US) uses the [VT] James voice from the EAS Tools TTS service (50 requests/day; rendered audio is reused for the session).',
     'tts.greeting': 'Here is your weather for {place}.',
     'tts.current':
       'Right now: {condition}, {temp} degrees, feels like {feels}. Humidity {humidity} percent. Wind {wind}.',
