@@ -3,6 +3,8 @@
 [![Deploy GitHub Pages](https://github.com/akuncadangans1tu-beep/IntelliStar/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/akuncadangans1tu-beep/IntelliStar/actions/workflows/pages.yml)
 **▶ [Buka tayangan langsung](https://akuncadangans1tu-beep.github.io/IntelliStar/)** · tanpa instalasi, cukup buka di browser.
 
+**Bahasa Indonesia** (berkas ini) · **English:** [README.en.md](README.en.md)
+
 Emulator **Local on the 8s** ala The Weather Channel, dibangun ulang sebagai aplikasi web. Mendukung **Bahasa Indonesia** secara penuh dan mengambil **cuaca terkini untuk lokasi mana pun di dunia** — bukan cuma kode pos Amerika Serikat.
 
 Proyek ini menggabungkan dua sumber inspirasi:
@@ -169,9 +171,11 @@ wilayah CAP. Bila layanan sedang tidak menyediakan peringatan, halaman ini dilew
 │   └── webapp.py              # server HTTP: static + /api/*
 ├── web/
 │   ├── index.html             # kanvas tayangan + layar pengaturan
-│   ├── css/                   # gaya asli IntelliStar + scene/setup tambahan
-│   ├── assets/                # ikon kondisi, logo, grafis timeline
+│   ├── css/                   # gaya asli IntelliStar + scene/setup,
+│   │                          #   skin visual (xd.css, gen1.css) dan lite.css
+│   ├── assets/                # ikon kondisi, logo, grafis timeline, latar
 │   ├── fonts/                 # Akko Pro (dari proyek upstream)
+│   ├── images/gen1/           # panel & LDL asli dari intellistar-1 (GPL-3.0)
 │   ├── js/
 │   │   ├── app.js             # mesin tayangan & kontrol UI
 │   │   ├── weather.js         # logika murni: WMO → ikon/teks/narasi/satuan
@@ -179,11 +183,11 @@ wilayah CAP. Bila layanan sedang tidak menyediakan peringatan, halaman ini dilew
 │   │   ├── flavors.js         # port flavor/segment renderE
 │   │   ├── api.js             # Open-Meteo, geocoding, radar, alerts
 │   │   ├── alerts.js          # kode SAME, header ZCZC, urutan keparahan
-│   │   ├── xd.css             # Visual Putih / IntelliStar 2 XD (scoped ke body.visual-xd)
-│   │   ├── gen1.css           # Visual Generasi 1 / IntelliStar 1 (scoped ke body.visual-gen1)
-│   ├── images/gen1/           # panel & LDL asli dari intellistar-1 (GPL-3.0)
+│   │   ├── tts.js             # narasi suara dari layanan awan
 │   │   ├── scene.js           # latar cuaca CSS
 │   │   ├── radar.js           # peta Leaflet + RainViewer
+│   │   ├── regional.js        # halaman peta regional
+│   │   ├── perf.js            # mode ringan / deteksi perangkat
 │   │   ├── music.js           # musik generatif Web Audio
 │   │   ├── places.js          # daftar kota offline
 │   │   └── i18n.js            # kamus Indonesia/English
@@ -218,6 +222,8 @@ Cakupan uji:
 - Pencarian offline dan fallback berantai.
 - Server: static, MIME, traversal, 404, `/api/health`, validasi, dan kegagalan upstream → 502 dengan penanda demo.
 - Klien upstream: cache, validasi koordinat, normalisasi geocoding, alert AS.
+- Struktur markup: LDL, timeline, logo, badge, dan hint wajib berada di dalam kanvas
+  `#render-frame` yang diskalakan, dan setiap tautan CSS/JS wajib membawa tag versi build.
 
 ---
 

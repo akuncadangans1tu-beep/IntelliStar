@@ -1,0 +1,300 @@
+# IntelliStar
+
+[![Deploy GitHub Pages](https://github.com/akuncadangans1tu-beep/IntelliStar/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/akuncadangans1tu-beep/IntelliStar/actions/workflows/pages.yml)
+**▶ [Open the live broadcast](https://akuncadangans1tu-beep.github.io/IntelliStar/)** · no install, just open it in a browser.
+
+**Bahasa Indonesia:** [README.md](README.md) · **English** (this file)
+
+A **Local on the 8s** emulator in the style of The Weather Channel, rebuilt as a web app. It
+supports **Bahasa Indonesia** fully and fetches **current weather for any place on Earth** — not
+just US ZIP codes.
+
+The project draws on two sources of inspiration:
+
+- **[qconrad/intellistar-emulator](https://github.com/qconrad/intellistar-emulator)** — the visual
+  recreation of IntelliStar (2013 style): layout, CSS, condition icons, logo, and timeline graphics.
+- **[LeWolfYT/renderE](https://github.com/LeWolfYT/renderE)** — a Python/raylib IntelliStar 1
+  renderer. Its presentation model (`Local_*` products, flavors/segments, alerts first, LDL crawl)
+  is ported to the web broadcast engine here.
+
+> A fan project for educational purposes. Not affiliated with The Weather Channel. See
+> [NOTICE.md](NOTICE.md).
+
+---
+
+## Features
+
+| Feature | Description |
+| --- | --- |
+| Bahasa Indonesia | Every on-screen string, WMO condition name, forecast narration, wind direction, weekday name, 24-hour clock, and error message. English works too. |
+| Regional map | The **Regional** page shows the area around the chosen city (Esri tiles, no API key) with temperatures, condition icons, and neighbouring city names. The city list comes from OpenStreetMap/Overpass and every condition arrives in one Open-Meteo request. When the map service is unreachable the page shows a tidy note instead of an empty map. |
+| Broadcast length | **60 / 90 / 120 seconds** (or the default). Every page is scaled proportionally and each is clamped to 5–18 seconds so nothing flashes past or drags. |
+| Lower display line (LDL) | An IntelliStar 1 style bottom strip: scrolling text plus rotating observation blocks (temperature/feels-like, humidity/dew point, wind/gusts, pressure/visibility). Modes: **crawl + observation**, **observation only**, **crawl only**, or **off**. |
+| Almanac & air quality | An **Almanac** page (sunrise/sunset, day length, UV index) and **Air Quality** (US EPA AQI with a colour per band) — two IntelliStar 1 staples. AQI data from Open-Meteo Air Quality, no API key. |
+| Place search | **GeoNames** (no API key, just a username) combined with Open-Meteo Geocoding + Photon (ZIP codes/addresses), then ranked. You pick from the result list; large names still come first. |
+| Global weather | Open-Meteo (no API key) for a city, district, or `lat,lon` coordinates. ZIP codes and addresses go through Photon when OpenStreetMap has them. Region names are recognised too: the 50 US states + DC and 34 Indonesian provinces (e.g. "Arizona" → Arizona, United States; "Jawa Barat" → Indonesia) using the regional capital's coordinates. There is a built-in offline search as well. |
+| My location | Browser geolocation plus reverse geocoding. |
+| Global radar | RainViewer radar tiles over an **Esri** basemap (no API key — CARTO now requires one), two hours of animation, a location marker. The native tiles are capped at zoom 7 (RainViewer's free tier) and then upscaled by Leaflet, so the "Zoom Level Not Supported" box never appears. Graceful fallback when offline. |
+| Voice narration (TTS) | Voices from a cloud service, **not** the device's built-in TTS: Bahasa Indonesia, English (US) — the **[VT] James voice from EAS Tools** (50 requests/day, audio cached), and English (UK). Narration follows the page (Now, Today, Tonight, Tomorrow, 7-Day, Radar, alerts) and the music ducks automatically while the narrator speaks. |
+| Light mode | Turns on automatically on older devices (≤ 4 cores, small RAM, `prefers-reduced-motion`, or Data Saver) and can be enabled by hand. It disables background animation, blur, large shadows, count-up numbers, and trims radar frames. |
+| Light on load | Leaflet (140 KB) is only fetched when the radar page first appears, the broadcast fonts use `font-display: swap`, and the 1080p background is not rendered while the setup screen is open. |
+| Demo mode | When the weather services are unreachable, realistic sample data is generated deterministically so every page can still play. |
+| Full broadcast | Greeting, Now, Radar, Today, Tonight, Tomorrow, Tomorrow Night, 7-Day Forecast, a running crawl, the timeline, and the ending. |
+| Visuals | Three choices on the landing page: **Visual Hitam** (dark translucent panel over a photo), **Visual Putih** (bright frosted panel, navy type, amber accents — IntelliStar 2 XD), and **Visual Generasi 1** (IntelliStar 1: bright sky, white product title over the photo with a white rule, a city-name strip, a light product panel, then the blue LDL with its NOW tab, city name, readings, clock/temperature plates, weather.com and the TWC logo in the corner). The choice is saved and can be changed at any time. |
+| LDL | The reading bar along the bottom: a small label above a large number. It is never truncated — if the text is too long, the type scales down instead. |
+| Broadcast flavors | Automatic (day/night), Full, Compact, and Storm Focus — a port of renderE's flavor concept. |
+| Alerts | Three sources: NWS (US), GDACS (global hazards within 750 km), and **international CAP from the [Filtered Alert Hub](https://www.alert-hub.org/fah)** for other countries. Sorted by severity, complete with SAME event codes and `ZCZC` headers. |
+| Music | Background jazz and jingles synthesised with the Web Audio API — no large audio files. |
+| Units | Metric (default) or imperial. |
+| No dependencies | The server uses only the Python 3 standard library. |
+
+---
+
+## Running
+
+You need **Python 3.10+** (no `pip install` of any kind).
+
+```bash
+git clone https://github.com/akuncadangans1tu-beep/IntelliStar.git
+cd IntelliStar
+python3 server.py
+```
+
+Open <http://localhost:8000>.
+
+Other options:
+
+```bash
+python3 server.py --port 8080        # a different port
+PORT=3000 python3 server.py          # via an environment variable
+python3 server.py --host 127.0.0.1   # local only
+INTELLISTAR_GEONAMES_USER=my_account python3 server.py   # your own GeoNames username
+```
+
+Search uses GeoNames. Without configuration the server proxy falls back to GeoNames' built-in
+`demo` account, which has a small quota; for regular use create a free account at
+<https://www.geonames.org/login> and set `INTELLISTAR_GEONAMES_USER`.
+
+### Docker
+
+```bash
+docker build -t intellistar .
+docker run --rm -p 8080:8000 intellistar
+# open http://localhost:8080
+```
+
+### GitHub Pages (no server at all)
+
+The repo also runs as a purely static site on GitHub Pages:
+
+**<https://akuncadangans1tu-beep.github.io/IntelliStar/>**
+
+Deployment is automatic via the [`.github/workflows/pages.yml`](.github/workflows/pages.yml)
+workflow whenever `main` changes (or manually from **Actions → Deploy GitHub Pages → Run
+workflow**). Pull requests only run the *build* stage; only `main` deploys.
+
+Pages is already live for this repo. A fresh fork needs **one-time setup:** open **Settings →
+Pages → Build and deployment → Source: GitHub Actions**. The workflow token is not allowed to
+create a Pages site itself, so the owner has to flip that switch once; after that every push to
+`main` ships immediately. The workflow runs the JavaScript tests, copies the contents of `web/`
+(without the `tests/` folder) into `_site/`, and uploads it as a Pages artifact — no Jekyll, no
+build step.
+
+In static mode the browser calls Open-Meteo, RainViewer, Photon, and CARTO directly (all public,
+no API keys). The only thing missing is the `/api/*` proxy from `server.py`, which means:
+
+- Official alerts do not appear in pure static mode: both NWS and GDACS are fetched through the
+  `server.py` proxy (it needs a User-Agent and avoids CORS).
+- If the network is blocked, the broadcast falls back to demo data automatically.
+
+All asset paths are relative, so the site keeps working under the sub-path `/<repo-name>/`. Want
+Pages of your own? Fork the repo, enable **Settings → Pages → Source: GitHub Actions** once, then
+run the workflow.
+
+### No server?
+
+The front end is an ES module, so it has to be served over HTTP. `file://` is not supported for
+live data, though the page still opens with demo data. `python3 server.py` or GitHub Pages is
+enough.
+
+---
+
+## How to use
+
+1. Pick the language, **Bahasa Indonesia** or **English**.
+2. Search for a location — type a city, district, ZIP code, address, or coordinates such as
+   `-2.99,104.75`. The search uses **GeoNames** (plus Open-Meteo and Photon as supplements) and is
+   global. When several places match, a result list appears and **you** choose — the first hit is
+   no longer picked silently. You can also click **My location**.
+3. Set the units, broadcast length, and music.
+4. Choose **Voice narration** if you want sound (Off / Indonesian / English US / English UK).
+5. Click **Start broadcast**.
+
+> Browsers sometimes block geolocation when the page is embedded in an iframe (for example a
+> preview inside another app) even after permission is granted. The **My location** button then
+> offers an **Open in a new tab** link; once the page runs in its own tab, geolocation works
+> normally.
+
+While the broadcast is running:
+
+| Key | Action |
+| --- | --- |
+| `F` | Fullscreen |
+| `S` | Back to settings |
+| `M` | Toggle music |
+| Click the TWC logo | Toggle the loop |
+
+Direct URLs work too:
+
+```text
+http://localhost:8000/?lat=-2.9909&lon=104.7565&name=Palembang
+http://localhost:8000/?place=Bandung
+```
+
+---
+
+## Data sources & demo mode
+
+- **Forecast & geocoding:** [Open-Meteo](https://open-meteo.com/) — free, no API key.
+- **Fallback search:** [Photon](https://photon.komoot.io/) (ZIP codes/addresses) and a built-in
+  city list.
+- **Reverse geocoding:** [BigDataCloud](https://www.bigdatacloud.com/).
+- **Radar:** [RainViewer](https://www.rainviewer.com/) plus [CARTO](https://carto.com/) /
+  [OpenStreetMap](https://www.openstreetmap.org/) maps.
+- **US alerts:** [api.weather.gov](https://www.weather.gov/documentation/services-web-api)
+  (official CAP, including SAME area codes).
+- **Global alerts:** [GDACS](https://www.gdacs.org/) — a public keyless RSS feed for tropical
+  cyclones, floods, wildfires, earthquakes, and volcanoes.
+- **International CAP:** [Filtered Alert Hub (alert-hub.org)](https://www.alert-hub.org/fah) — the
+  `cap-alerts.s3.amazonaws.com/unfiltered/rss.xml` RSS feed that collects CAP from 150+ countries;
+  each CAP document is read for geometry (polygon/circle) and severity.
+
+How data is fetched:
+
+1. The browser tries Open-Meteo **directly** (CORS is supported).
+2. If that fails, the browser asks the local `/api/forecast` proxy (the server caches for five
+   minutes).
+3. If both fail, the emulator falls back to **demo mode** and shows the badge
+   `MODE DEMO · DATA CONTOH`.
+
+Official NWS weather alerts only cover the United States. For major hazards worldwide the app adds
+a second source, GDACS, fetched from the public RSS feed and filtered to a 750 km radius around the
+location. Both sources are merged and sorted by severity (Extreme → Severe → Moderate → Minor), so
+the alert page still appears outside the US when a cyclone, major flood, or earthquake is nearby.
+
+For countries outside the United States the app uses **CAP from the Filtered Alert Hub**: the
+global feed is filtered by the location's country code, then each CAP document (BMKG, BoM,
+MeteoAlarm, …) is read for its polygons/circles so only alerts that genuinely cover the location
+are shown.
+
+Every alert is presented like a real EAS product: a three-letter event code (e.g. `TOR`), severity,
+sender, validity window, official instructions, and the SAME header
+`ZCZC-WXR-EEE-PSSCCC+TTTT-JJJHHMM-LLLLLLLL-` assembled from the validity time and CAP area codes.
+When no service has an active alert, the page is skipped.
+
+---
+
+## Repository layout
+
+```text
+.
+├── server.py                  # entry point: python3 server.py
+├── intellistar/
+│   ├── upstream.py            # Open-Meteo + NWS client, TTL cache, validation
+│   └── webapp.py              # HTTP server: static files + /api/*
+├── web/
+│   ├── index.html             # broadcast canvas + setup screen
+│   ├── css/                   # the original IntelliStar styling plus scene/setup,
+│   │                          #   the visual skins (xd.css, gen1.css) and lite.css
+│   ├── assets/                # condition icons, logos, timeline graphics, backgrounds
+│   ├── fonts/                 # Akko Pro (from the upstream project)
+│   ├── images/gen1/           # real panels and LDL artwork from intellistar-1 (GPL-3.0)
+│   ├── js/
+│   │   ├── app.js             # broadcast engine & UI control
+│   │   ├── weather.js         # pure logic: WMO → icon/text/narration/units
+│   │   ├── demo.js            # deterministic sample weather generator
+│   │   ├── flavors.js         # renderE flavor/segment port
+│   │   ├── api.js             # Open-Meteo, geocoding, radar, alerts
+│   │   ├── alerts.js          # SAME codes, ZCZC headers, severity ordering
+│   │   ├── tts.js             # cloud TTS narration
+│   │   ├── scene.js           # CSS weather background
+│   │   ├── radar.js           # Leaflet + RainViewer map
+│   │   ├── regional.js        # regional map page
+│   │   ├── perf.js            # light mode / device detection
+│   │   ├── music.js           # generative Web Audio music
+│   │   ├── places.js          # offline city list
+│   │   └── i18n.js            # Indonesian/English dictionary
+│   ├── tests/                 # Node tests (weather logic, flavors, demo)
+│   └── vendor/leaflet/        # Leaflet 1.9.4 (BSD-2-Clause)
+├── tests/                     # Python tests (server & upstream)
+├── docs/                      # architecture & source notes
+├── .github/workflows/pages.yml # static deploy to GitHub Pages
+├── Dockerfile
+├── NOTICE.md
+└── LICENSE
+```
+
+---
+
+## Testing
+
+```bash
+npm test          # JavaScript + Python
+npm run test:js   # node --test web/tests/*.test.mjs
+npm run test:py   # python3 -m unittest discover -s tests -t . -v
+```
+
+What the tests cover:
+
+- Mapping 28 WMO weather codes to day/night icons and Indonesian/English text.
+- Unit conversions (Celsius/Fahrenheit, km/h/mph, hPa/inHg, km/miles).
+- Building the view model from the Open-Meteo response, including narration and the night forecast.
+- Picking the observation hour, the worst night condition, and the weekday labels.
+- The demo generator: deterministic, same data shape as Open-Meteo, responsive to the season.
+- renderE flavors: day/night segment order, alerts, compact, storm.
+- Offline search and the fallback chain.
+- Server: static files, MIME types, traversal, 404, `/api/health`, validation, and upstream
+  failures → 502 with a demo marker.
+- Upstream client: caching, coordinate validation, geocoding normalisation, US alerts.
+- Markup structure: the lower third, timeline, logo, badge, and hint must sit inside the scaled
+  `#render-frame` canvas, and every stylesheet/script link must carry the build tag.
+
+---
+
+## Limitations
+
+- This is a **fan emulator**, not a pixel-perfect recreation of IntelliStar 1. The flavor model and
+  broadcast flow are inspired by renderE; the look uses the IntelliStar 2013 recreation from
+  intellistar-emulator.
+- Official weather alerts are US-only, and only appear when running through `server.py` (it needs
+  the proxy).
+- Radar needs internet; on failure the radar page shows a "radar unavailable" panel and the
+  broadcast continues. Native radar tiles stop at zoom 7 (RainViewer's free API limit), so deeper
+  zooms show upscaled tiles.
+- The music is simple Web Audio synthesis, not the real TWC cues.
+- Voice narration uses a public Google Translate TTS endpoint (no API key, same as gTTS). That
+  endpoint is unofficial and may rate-limit per IP; on failure a notice appears and the broadcast
+  continues silently.
+- The radar basemap uses Esri tiles (free for non-commercial use) because CARTO raster tiles have
+  shown an "API KEY REQUIRED" watermark since 2026.
+- Data quality depends on Open-Meteo (global forecast models, limited local resolution).
+
+---
+
+## Credits & license
+
+The project's code is released under the [MIT License](LICENSE). Visual assets, fonts, and
+trademarks have their own terms — read [NOTICE.md](NOTICE.md). In particular `web/images/gen1/` is
+**GPL-3.0** (see `web/images/gen1/README.md`).
+
+- **qconrad/intellistar-emulator** (MIT, commit `7468bdd`, 2024-11-23): CSS, condition icons, logo,
+  timeline graphics, Akko Pro font, and the IntelliStar 2013 recreation layout.
+- **MistWeatherMedia/intellistar-1** (**GPL-3.0**): the Visual Generasi 1 assets in
+  `web/images/gen1/` — product panels, blue LDL template, tabs, and banner. Only the images are
+  used; the CSS is written here.
+- **LeWolfYT/renderE** (commit `edd18c7`): the inspiration for the `Local_*` product model,
+  flavors/segments, alert-first ordering, and the LDL crawl. No renderE Python code was copied.
+- **Leaflet** 1.9.4 (BSD-2-Clause), **Open-Meteo**, **RainViewer**, **Esri** (basemap),
+  **OpenStreetMap**, **Photon**, **BigDataCloud**, **NWS**, **Google Translate TTS** (narration).
+- The Weather Channel, Local on the 8s, and IntelliStar are trademarks of their respective owners.
+  This project is not affiliated with TWC.
