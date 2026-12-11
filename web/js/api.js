@@ -63,6 +63,17 @@ const FORECAST_FIELDS = {
 const DIRECT_TIMEOUT = 5500;
 const PROXY_TIMEOUT = 8000;
 
+/* The Python server exposes optional proxies under /api/*. They only exist
+ * when the app is served by server.py. On static hosting (GitHub Pages) or when
+ * the page is opened from disk, skip them so the app goes straight to the
+ * demo fallback instead of firing requests that can only 404. */
+const STATIC_HOSTING = (() => {
+  if (typeof location === 'undefined' || !location.hostname) return true;
+  if (location.protocol === 'file:') return true;
+  return /(^|\.)(github\.io|pages\.dev|vercel\.app|netlify\.app)$/i.test(location.hostname);
+})();
+const PROXY_ENABLED = !STATIC_HOSTING;
+
 export class ApiError extends Error {
   constructor(message, cause) {
     super(message);
@@ -122,6 +133,7 @@ export async function fetchForecastRaw(lat, lon) {
     data._source = 'open-meteo';
     return data;
   } catch (directError) {
+    if (!PROXY_ENABLED) return null;
     try {
       const params = new URLSearchParams({
         lat: String(lat),
@@ -132,7 +144,10 @@ export async function fetchForecastRaw(lat, lon) {
       data._source = data.demo ? 'demo' : 'open-meteo-proxy';
       return data;
     } catch (proxyError) {
-      console.warn('[IntelliStar] forecast unavailable', { directError, proxyError });
+      console.warn('[IntelliStar] forecast unavailable', {
+        directError,
+        proxyError: PROXY_ENABLED ? proxyError : 'proxy disabled (static hosting)',
+      });
       return null;
     }
   }
@@ -278,6 +293,8 @@ export async function searchPlaces(query, lang = 'id') {
   if (local.length) return mergePlaces(direct, local).slice(0, 8);
 
   // Next: the local proxy (useful when the browser network is restricted).
+  // Static hosting has no proxy; the offline list is the only fallback there.
+  if (!PROXY_ENABLED) return mergePlaces(direct, local).slice(0, 8);
   try {
     const data = await fetchJson(`/api/geocode?${new URLSearchParams({ q: text, lang })}`, PROXY_TIMEOUT);
     if (Array.isArray(data.results) && data.results.length) return data.results;
@@ -318,6 +335,7 @@ export async function reversePlace(lat, lon, lang = 'id') {
  * ------------------------------------------------------------------ */
 
 export async function fetchAlerts(lat, lon) {
+  if (!PROXY_ENABLED) return [];
   try {
     const data = await fetchJson(
       `/api/alerts?${new URLSearchParams({ lat: String(lat), lon: String(lon) })}`,

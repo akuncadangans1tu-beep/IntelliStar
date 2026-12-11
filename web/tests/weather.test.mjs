@@ -21,7 +21,7 @@ import {
   windDirection,
 } from '../js/weather.js';
 import { generateDemoForecast } from '../js/demo.js';
-import { buildForecastUrl, searchPlaces } from '../js/api.js';
+import { buildForecastUrl, fetchAlerts, searchPlaces } from '../js/api.js';
 import { applyScene } from '../js/scene.js';
 import { t } from '../js/i18n.js';
 import { QUICK_PLACES, searchLocalPlaces } from '../js/places.js';
@@ -318,5 +318,22 @@ test('flavors follow renderE-style presentation products', () => {
     assert.ok(segment.label.startsWith('timeline.'));
     assert.ok(segment.dur >= 7000);
     assert.ok(segment.logo.endsWith('.svg'));
+  }
+});
+
+test('static hosting never calls the /api proxy', async () => {
+  const original = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    throw new Error('network disabled');
+  };
+  try {
+    // Node has no `location`, which mirrors a static GitHub Pages build:
+    // alerts are proxy-only, so they must resolve to [] without a request.
+    assert.deepEqual(await fetchAlerts(-2.99, 104.75), []);
+    assert.equal(calls, 0);
+  } finally {
+    globalThis.fetch = original;
   }
 });

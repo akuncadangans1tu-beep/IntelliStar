@@ -57,9 +57,24 @@ docker run --rm -p 8080:8000 intellistar
 # buka http://localhost:8080
 ```
 
+### GitHub Pages (tanpa server sama sekali)
+
+Repo ini juga bisa dijalankan sebagai situs statis murni di GitHub Pages:
+
+**<https://akuncadangans1tu-beep.github.io/IntelliStar/>**
+
+Deploy otomatis lewat workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) setiap kali `main` berubah (atau manual dari tab **Actions → Deploy GitHub Pages → Run workflow**). Workflow menjalankan uji JavaScript, menyalin isi `web/` (tanpa folder `tests/`) ke `_site/`, lalu mengunggahnya sebagai artefak Pages — tanpa Jekyll, tanpa build step.
+
+Di mode statis, browser memanggil Open-Meteo, RainViewer, Photon, dan CARTO langsung (semuanya publik, tanpa API key). Yang tidak tersedia hanyalah proxy `/api/*` milik `server.py`, sehingga:
+
+- Peringatan resmi NWS tidak tampil (endpoint itu butuh User-Agent dari sisi server).
+- Bila jaringan diblokir, tayangan otomatis memakai data demo.
+
+Semua path aset relatif, jadi situs tetap benar di sub-path `/<nama-repo>/`. Ingin punya Pages sendiri? Fork repo, buka **Settings → Pages → Build and deployment → Source: GitHub Actions**, lalu jalankan workflow-nya.
+
 ### Tanpa server?
 
-Front-end berupa modul ES, jadi perlu disajikan lewat HTTP. `file://` tidak didukung. Server Python di atas sudah cukup.
+Front-end berupa modul ES, jadi perlu disajikan lewat HTTP. `file://` tidak didukung untuk memuat data langsung, tapi halaman tetap terbuka dengan data demo. `python3 server.py` atau GitHub Pages sudah cukup.
 
 ---
 
@@ -134,6 +149,7 @@ Peringatan cuaca hanya tersedia untuk Amerika Serikat karena keterbatasan layana
 │   └── vendor/leaflet/        # Leaflet 1.9.4 (BSD-2-Clause)
 ├── tests/                     # uji Python (server & upstream)
 ├── docs/                      # arsitektur & catatan sumber
+├── .github/workflows/pages.yml # deploy statis ke GitHub Pages
 ├── Dockerfile
 ├── NOTICE.md
 └── LICENSE
@@ -166,7 +182,7 @@ Cakupan uji:
 ## Batasan
 
 - Ini **emulator penggemar**, bukan rekreasi piksel-per-piksel IntelliStar 1. Model flavor dan alur tayangan terinspirasi renderE; tampilan memakai rekreasi IntelliStar 2013 dari intellistar-emulator.
-- Peringatan cuaca resmi hanya untuk AS.
+- Peringatan cuaca resmi hanya untuk AS, dan hanya muncul bila dijalankan lewat `server.py` (butuh proxy).
 - Radar memerlukan internet; jika gagal, halaman radar menampilkan panel "radar tidak tersedia" dan tayangan lanjut.
 - Musik adalah sintesis Web Audio sederhana, bukan lagu asli TWC.
 - Kualitas data bergantung pada Open-Meteo (model prakiraan global, resolusi lokal terbatas).
