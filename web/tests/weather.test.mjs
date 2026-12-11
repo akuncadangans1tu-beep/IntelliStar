@@ -26,6 +26,8 @@ import { applyScene } from '../js/scene.js';
 import { t } from '../js/i18n.js';
 import { QUICK_PLACES, searchLocalPlaces } from '../js/places.js';
 import { buildSegments, flavorDuration, SEGMENTS } from '../js/flavors.js';
+import { RADAR_NATIVE_MAX_ZOOM } from '../js/radar.js';
+import { applyLiteClass, prefersLiteMode, radarQuality } from '../js/perf.js';
 
 const fixture = JSON.parse(
   await readFile(new URL('./fixtures/palembang-openmeteo.json', import.meta.url), 'utf8'),
@@ -336,4 +338,46 @@ test('static hosting never calls the /api proxy', async () => {
   } finally {
     globalThis.fetch = original;
   }
+});
+
+test('setup screen offers global search, not preset cities', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('id="place-input"'));
+  assert.ok(html.includes('data-i18n="setup.searchHint"'));
+  assert.equal(/quick-places|class="chips"/.test(html), false);
+});
+
+test('radar tiles stay inside RainViewer\'s free zoom range', () => {
+  // RainViewer serves placeholder tiles ("Zoom Level Not Supported") above 7.
+  assert.equal(RADAR_NATIVE_MAX_ZOOM, 7);
+});
+
+test('lite mode is chosen for small or motion-averse devices', () => {
+  const base = { navigator: {}, matchMedia: () => ({ matches: false }) };
+  assert.equal(prefersLiteMode(base), false);
+  assert.equal(prefersLiteMode({ ...base, navigator: { hardwareConcurrency: 2 } }), true);
+  assert.equal(prefersLiteMode({ ...base, navigator: { deviceMemory: 2 } }), true);
+  assert.equal(prefersLiteMode({ ...base, navigator: { connection: { saveData: true } } }), true);
+  assert.equal(
+    prefersLiteMode({ navigator: { hardwareConcurrency: 16 }, matchMedia: () => ({ matches: true }) }),
+    true,
+  );
+  // Desktop-class hardware stays in full quality.
+  assert.equal(prefersLiteMode({ navigator: { hardwareConcurrency: 8, deviceMemory: 8 }, matchMedia: () => ({ matches: false }) }), false);
+});
+
+test('lite mode reduces the radar animation budget', () => {
+  const full = radarQuality(false);
+  const lite = radarQuality(true);
+  assert.ok(lite.frames < full.frames);
+  assert.ok(lite.intervalMs > full.intervalMs);
+});
+
+test('applyLiteClass toggles the lite hook on <html>', () => {
+  const classes = new Set();
+  const doc = { documentElement: { classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)) } } };
+  applyLiteClass(doc, true);
+  assert.ok(classes.has('lite'));
+  applyLiteClass(doc, false);
+  assert.equal(classes.has('lite'), false);
 });

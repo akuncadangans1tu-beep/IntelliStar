@@ -5,6 +5,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0b1524">
+  <meta name="color-scheme" content="dark">
+  <link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
+  <link rel="preconnect" href="https://geocoding-api.open-meteo.com" crossorigin>
+  <link rel="preconnect" href="https://basemaps.cartocdn.com" crossorigin>
+  <link rel="preconnect" href="https://tilecache.rainviewer.com" crossorigin>
+  <link rel="preload" href="fonts/akkopro-light.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="assets/backgrounds/landscape.jpg" as="image">
   <meta name="description" content="IntelliStar — emulator prakiraan cuaca lokal (Local on the 8s) dengan dukungan bahasa Indonesia dan cuaca untuk lokasi mana pun.">
   <link rel="shortcut icon" type="image/png" href="assets/logos/favicon.png">
 
@@ -26,12 +33,13 @@
   <link rel="stylesheet" href="css/scene.css">
   <link rel="stylesheet" href="css/setup.css">
   <link rel="stylesheet" href="css/extras.css">
+  <link rel="stylesheet" href="css/lite.css">
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 
   <title>IntelliStar · Local on the 8s</title>
 </head>
 
-<body>
+<body class="setup-open">
 
   <!-- ============================ BROADCAST CANVAS ============================ -->
   <div id="render-frame">
@@ -391,11 +399,15 @@
     <div class="setup-bg"></div>
 
     <div class="setup-card" role="dialog" aria-labelledby="setup-title">
-      <header class="setup-header">
+      <div class="console-bar">
         <div class="brand-row">
           <img src="assets/logos/twc.svg" class="brand-twc" alt="The Weather Channel" />
           <span class="brand-local">LOCAL ON THE 8s</span>
         </div>
+        <span class="console-state"><i aria-hidden="true"></i><span data-i18n="setup.ready">SIAP</span></span>
+      </div>
+
+      <header class="setup-header">
         <h1 id="setup-title">IntelliStar<span class="tm">®</span></h1>
         <p class="setup-subtitle" data-i18n="setup.subtitle">
           Emulator prakiraan cuaca lokal dengan data cuaca terkini untuk lokasi mana pun di dunia.
@@ -419,7 +431,9 @@
             </button>
           </div>
           <ul id="suggestions" class="suggestions" role="listbox" hidden></ul>
-          <div class="chips" id="quick-places"></div>
+          <p class="search-hint" data-i18n="setup.searchHint">
+            Ketik nama kota, kecamatan, kode pos, atau koordinat lat,lon — berlaku untuk seluruh dunia.
+          </p>
           <p id="selected-place" class="selected-place" hidden></p>
         </div>
 
@@ -476,6 +490,14 @@
               <span class="toggle"></span>
               <span data-i18n="setup.loop">Ulangi terus-menerus</span>
             </label>
+            <label class="toggle-row">
+              <input type="checkbox" id="lite-toggle" />
+              <span class="toggle"></span>
+              <span data-i18n="setup.lite">Mode ringan</span>
+            </label>
+            <p class="field-hint" data-i18n="setup.liteHint">
+              Matikan animasi latar, blur, dan bayangan agar tetap lancar di perangkat lama.
+            </p>
           </div>
         </details>
 
@@ -497,7 +519,8 @@
 
   <div id="toast" class="toast" role="status"></div>
 
-  <script src="vendor/leaflet/leaflet.js"></script>
+  <!-- Leaflet is injected by radar.js the first time a radar page is shown,
+       so the setup screen stays light on old devices. -->
   <script type="module" src="js/app.js"></script>
 </body>
 

@@ -10,7 +10,16 @@
 
 import { fetchRadarFrames } from './api.js';
 import { t } from './i18n.js';
+import { radarQuality } from './perf.js';
 
+/**
+ * RainViewer's free tile cache only renders radar up to zoom 7; deeper levels
+ * come back as "Zoom Level Not Supported" placeholder tiles. Capping the
+ * native zoom makes Leaflet upscale the last good tiles instead.
+ */
+export const RADAR_NATIVE_MAX_ZOOM = 7;
+
+const LEAFLET_URL = 'vendor/leaflet/leaflet.js';
 const BASE_TILE = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
 const BASE_ATTRIB = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a> · Radar <a href="https://www.rainviewer.com/">RainViewer</a>';
 
@@ -24,18 +33,53 @@ let framesReady = null;
 let frameTimer = null;
 let activeFrame = 0;
 let activeKind = null;
+let lite = false;
+let leafletPromise = null;
+
+/**
+ * Leaflet is ~140 KB of JavaScript. It is only needed for the radar pages, so
+ * it is injected on first use instead of blocking the setup screen.
+ */
+function ensureLeaflet() {
+  if (window.L) return Promise.resolve(window.L);
+  if (!leafletPromise) {
+    leafletPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = LEAFLET_URL;
+      script.async = true;
+      script.onload = () => (window.L ? resolve(window.L) : reject(new Error('Leaflet missing')));
+      script.onerror = () => reject(new Error('Leaflet failed to load'));
+      document.head.appendChild(script);
+      // If the file is blocked (CSP, captive portal, very slow link) the page
+      // must fall back to the "radar unavailable" panel instead of hanging.
+      setTimeout(() => reject(new Error('Leaflet load timeout')), 6000);
+    }).catch((error) => {
+      leafletPromise = null;
+      throw error;
+    });
+  }
+  return leafletPromise;
+}
+
+function viewZoom(kind) {
+  // Radar tiles are native up to zoom 7; the zoomed page shows them enlarged.
+  return kind === 'zoom' ? 9 : RADAR_NATIVE_MAX_ZOOM;
+}
 
 function containerFor(kind) {
   return document.getElementById(kind === 'zoom' ? 'zoomed-radar-container' : 'radar-container');
 }
 
 function fallbackFor(kind) {
-  if (kind !== 'main') return;
-  const fallback = document.getElementById('radar-fallback');
-  const text = document.getElementById('radar-fallback-text');
-  if (fallback) fallback.hidden = false;
-  if (text) text.textContent = t(location.lang, 'radar.unavailable');
-  setStatus('');
+  if (kind === 'main') {
+    const fallback = document.getElementById('radar-fallback');
+    const text = document.getElementById('radar-fallback-text');
+    if (fallback) fallback.hidden = false;
+    if (text) text.textContent = t(location.lang, 'radar.unavailable');
+  }
+  // The zoomed page has no fallback panel of its own, so at least say why the
+  // map is empty instead of leaving "loading" on screen forever.
+  setStatus(t(location.lang, 'radar.statusUnavailable'));
 }
 
 function setStatus(text) {
@@ -60,14 +104,21 @@ function createMap(kind) {
     zoomControl: true,
     attributionControl: true,
     zoomSnap: 0.5,
-    minZoom: 3,
-    maxZoom: 11,
+    minZoom: 2,
+    maxZoom: RADAR_NATIVE_MAX_ZOOM + 3,
     worldCopyJump: true,
-  }).setView([location.lat, location.lon], kind === 'zoom' ? 10 : 8);
+    preferCanvas: true,
+    zoomAnimation: !lite,
+    fadeAnimation: !lite,
+    markerZoomAnimation: !lite,
+    updateWhenIdle: true,
+  }).setView([location.lat, location.lon], viewZoom(kind));
 
   window.L.tileLayer(BASE_TILE, {
     subdomains: 'abcd',
     maxZoom: 19,
+    updateWhenIdle: true,
+    keepBuffer: 1,
     attribution: BASE_ATTRIB,
   }).addTo(map);
 
@@ -101,18 +152,23 @@ function buildRadarLayers(kind, frames) {
   for (const layer of layers[kind]) {
     map.removeLayer(layer);
   }
-  layers[kind] = frames.map((frame, index) => {
+  const { frames: frameBudget } = radarQuality(lite);
+  const usable = frames.slice(-frameBudget);
+  layers[kind] = usable.map((frame, index) => {
     const layer = window.L.tileLayer(frame.url, {
       opacity: 0,
       zIndex: 30,
-      maxNativeZoom: 10,
-      maxZoom: 12,
+      maxNativeZoom: RADAR_NATIVE_MAX_ZOOM,
+      maxZoom: RADAR_NATIVE_MAX_ZOOM + 3,
+      updateWhenIdle: true,
+      keepBuffer: 1,
       attribution: '',
     });
     layer.addTo(map);
-    if (index === frames.length - 1) layer.setOpacity(0.72);
+    if (index === usable.length - 1) layer.setOpacity(0.72);
     return layer;
   });
+  activeFrame = usable.length - 1;
 }
 
 async function loadLayers() {
@@ -122,8 +178,9 @@ async function loadLayers() {
   try {
     const frames = await framesReady;
     if (!frames.length) throw new Error('no radar frames');
-    buildRadarLayers('main', frames);
-    buildRadarLayers('zoom', frames);
+    // Only build tiles for the map that is actually on screen; the other one
+    // is built when its page comes up (saves memory on old devices).
+    if (activeKind) buildRadarLayers(activeKind, frames);
     startAnimation(frames);
   } catch (error) {
     console.warn('[IntelliStar] radar frames unavailable', error);
@@ -141,7 +198,11 @@ function formatFrameTime(unix) {
 
 function startAnimation(frames) {
   stopAnimation();
-  activeFrame = frames.length - 1;
+  const { frames: frameBudget, intervalMs } = radarQuality(lite);
+  // buildRadarLayers() only draws the newest `frameBudget` frames, so keep the
+  // timeline in the same order or the clock would drift out of sync.
+  const usable = frames.slice(-frameBudget);
+  activeFrame = usable.length - 1;
   frameTimer = setInterval(() => {
     if (!activeKind) return;
     const list = layers[activeKind];
@@ -149,9 +210,9 @@ function startAnimation(frames) {
     list[activeFrame]?.setOpacity(0);
     activeFrame = (activeFrame + 1) % list.length;
     list[activeFrame]?.setOpacity(0.72);
-    const time = frames[activeFrame]?.time;
+    const time = usable[activeFrame]?.time;
     setStatus(time ? t(location.lang, 'radar.frame', { time: formatFrameTime(time) }) : '');
-  }, 700);
+  }, intervalMs);
 }
 
 function stopAnimation() {
@@ -172,6 +233,14 @@ export const Radar = {
 
   async show(kind = 'main') {
     activeKind = kind;
+    setStatus(t(location.lang, 'radar.loading'));
+    try {
+      await ensureLeaflet();
+    } catch (error) {
+      console.warn('[IntelliStar] Leaflet unavailable', error);
+      fallbackFor(kind);
+      return;
+    }
     const map = createMap(kind);
     if (!map) {
       fallbackFor(kind);
@@ -179,13 +248,27 @@ export const Radar = {
     }
     document.getElementById('radar-fallback')?.setAttribute('hidden', '');
     map.invalidateSize();
-    map.setView([location.lat, location.lon], kind === 'zoom' ? 10 : 8);
+    map.setView([location.lat, location.lon], viewZoom(kind));
     if (!layers[kind].length) {
-      setStatus(t(location.lang, 'radar.loading'));
       await loadLayers();
     } else {
       setStatus('');
     }
+  },
+
+  /** Switch animation budget (fewer frames, slower loop) at runtime. */
+  setLite(value) {
+    const next = Boolean(value);
+    if (next === lite) return;
+    lite = next;
+    stopAnimation();
+    framesReady = null;
+    Object.keys(layers).forEach((kind) => {
+      const map = maps[kind];
+      if (!map) return;
+      for (const layer of layers[kind]) map.removeLayer(layer);
+      layers[kind] = [];
+    });
   },
 
   hide() {

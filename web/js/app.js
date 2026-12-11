@@ -16,6 +16,7 @@ import { Music } from './music.js';
 import { Radar } from './radar.js';
 import { QUICK_PLACES, searchLocalPlaces } from './places.js';
 import { buildSegments } from './flavors.js';
+import { prefersLiteMode, applyLiteClass } from './perf.js';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'intellistar.settings.v1';
@@ -27,6 +28,7 @@ const state = {
   flavor: 'auto',
   music: true,
   loop: false,
+  lite: false,
   greeting: '',
   crawl: '',
   place: { ...QUICK_PLACES[0] },
@@ -61,6 +63,7 @@ function loadSettings() {
     if (!saved) {
       // Bahasa Indonesia is the default for this emulator.
       state.lang = 'id';
+      state.lite = prefersLiteMode();
       return;
     }
     state.lang = normalizeLang(saved.lang);
@@ -70,6 +73,7 @@ function loadSettings() {
     state.loop = saved.loop === true;
     state.greeting = typeof saved.greeting === 'string' ? saved.greeting : '';
     state.crawl = typeof saved.crawl === 'string' ? saved.crawl : '';
+    state.lite = typeof saved.lite === 'boolean' ? saved.lite : prefersLiteMode();
     if (saved.place && Number.isFinite(saved.place.lat) && Number.isFinite(saved.place.lon)) {
       state.place = saved.place;
     }
@@ -86,6 +90,7 @@ function saveSettings() {
       flavor: state.flavor,
       music: state.music,
       loop: state.loop,
+      lite: state.lite,
       greeting: state.greeting,
       crawl: state.crawl,
       place: state.place,
@@ -156,6 +161,7 @@ function syncControls() {
   $('flavor-select').value = state.flavor;
   $('music-toggle').checked = state.music;
   $('loop-toggle').checked = state.loop;
+  $('lite-toggle').checked = state.lite;
   $('greeting-input').value = state.greeting;
   $('crawl-input').value = state.crawl;
   if (state.place) {
@@ -164,22 +170,12 @@ function syncControls() {
   }
 }
 
-function buildQuickPlaces() {
-  const wrap = $('quick-places');
-  if (!wrap) return;
-  wrap.innerHTML = '';
-  for (const place of QUICK_PLACES) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'chip';
-    button.textContent = place.name;
-    button.addEventListener('click', () => {
-      setPlace(place);
-      $('place-input').value = place.name;
-      hideSuggestions();
-    });
-    wrap.appendChild(button);
-  }
+/** Toggle lite mode and apply it to the stylesheets + radar. */
+function applyLiteMode() {
+  applyLiteClass(document, state.lite);
+  Radar.setLite(state.lite);
+  const toggle = $('lite-toggle');
+  if (toggle) toggle.checked = state.lite;
 }
 
 function setPlace(place) {
@@ -322,6 +318,12 @@ function initSetupEvents() {
 
   $('loop-toggle').addEventListener('change', (event) => {
     state.loop = event.target.checked;
+    saveSettings();
+  });
+
+  $('lite-toggle').addEventListener('change', (event) => {
+    state.lite = event.target.checked;
+    applyLiteMode();
     saveSettings();
   });
 
@@ -757,6 +759,7 @@ function buildTimeline(segments) {
       const img = new Image();
       img.src = `assets/timeline/${segment.logo}`;
       img.alt = '';
+      img.decoding = 'async';
       img.style.width = '85px';
       img.style.height = '85px';
       img.style.marginRight = '20px';
@@ -875,27 +878,38 @@ function animateCurrent(duration, token) {
     groups.forEach((group) => { group.style.top = '0px'; });
   });
 
-  const start = Math.min(target - 15, target < 0 ? target : 0);
-  animateNumber($('cc-temperature-text'), start, target, 2400, token, (v) => String(Math.round(v)));
-
-  const dial = $('cc-dial-color');
-  const dialStart = performance.now();
-  const dialTick = (now) => {
-    if (token !== runToken) return;
-    const progress = Math.min(1, (now - dialStart) / 2400);
-    const eased = 1 - (1 - progress) ** 2;
-    const value = start + (target - start) * eased;
-    dial.style.fill = temperatureColor(value);
-    if (progress < 1) requestAnimationFrame(dialTick);
-    else dial.style.fill = temperatureColor(target);
-  };
-  requestAnimationFrame(dialTick);
-
-  animateNumber($('cc-humidity'), 0, Number(c.humidity), 900, token);
-  animateNumber($('cc-dewpoint'), 0, Number(c.dew), 1100, token);
   const visibilityTarget = parseFloat(c.visibility) || 0;
-  animateNumber($('cc-visibility'), 0, visibilityTarget, 900, token,
-    (v) => (visibilityTarget < 3 ? v.toFixed(1) : String(Math.round(v))));
+  const formatVisibilityValue = (v) => (visibilityTarget < 3 ? v.toFixed(1) : String(Math.round(v)));
+
+  if (state.lite) {
+    // Old GPUs spend the whole segment repainting text and SVG fills; show the
+    // final values straight away instead of counting up frame by frame.
+    $('cc-temperature-text').textContent = String(Math.round(target));
+    $('cc-humidity').textContent = String(Math.round(Number(c.humidity)));
+    $('cc-dewpoint').textContent = String(Math.round(Number(c.dew)));
+    $('cc-visibility').textContent = formatVisibilityValue(visibilityTarget);
+    $('cc-dial-color').style.fill = temperatureColor(target);
+  } else {
+    const start = Math.min(target - 15, target < 0 ? target : 0);
+    animateNumber($('cc-temperature-text'), start, target, 2400, token, (v) => String(Math.round(v)));
+
+    const dial = $('cc-dial-color');
+    const dialStart = performance.now();
+    const dialTick = (now) => {
+      if (token !== runToken) return;
+      const progress = Math.min(1, (now - dialStart) / 2400);
+      const eased = 1 - (1 - progress) ** 2;
+      const value = start + (target - start) * eased;
+      dial.style.fill = temperatureColor(value);
+      if (progress < 1) requestAnimationFrame(dialTick);
+      else dial.style.fill = temperatureColor(target);
+    };
+    requestAnimationFrame(dialTick);
+
+    animateNumber($('cc-humidity'), 0, Number(c.humidity), 900, token);
+    animateNumber($('cc-dewpoint'), 0, Number(c.dew), 1100, token);
+    animateNumber($('cc-visibility'), 0, visibilityTarget, 900, token, formatVisibilityValue);
+  }
 
   // Reveal the second row of values partway through the page.
   const scrollDelay = Math.min(4600, Math.max(3200, duration * 0.45));
@@ -1037,6 +1051,7 @@ function resetStage() {
 
 function showSetup() {
   cancelRun();
+  document.body.classList.add('setup-open');
   clearTimeout(musicTimer);
   music.stop();
   resetStage();
@@ -1057,6 +1072,7 @@ async function runShow() {
   const token = runToken;
   const vm = state.vm;
   if (!vm) return;
+  document.body.classList.remove('setup-open');
 
   const segments = buildSegments(state.flavor, { alerts: state.alerts.length, isDay: vm.isDay });
   state.segments = segments;
@@ -1226,8 +1242,8 @@ function init() {
   resizeCanvas();
   window.addEventListener('resize', resizeCanvas);
   window.addEventListener('orientationchange', resizeCanvas);
-  buildQuickPlaces();
   syncControls();
+  applyLiteMode();
   refreshI18n();
   initSetupEvents();
 

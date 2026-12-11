@@ -21,7 +21,9 @@ Proyek ini menggabungkan dua sumber inspirasi:
 | Bahasa Indonesia | Seluruh teks tayangan, nama kondisi WMO, narasi prakiraan, arah angin, nama hari, jam 24 jam, dan pesan kesalahan. Tersedia juga English. |
 | Cuaca global | Open-Meteo (tanpa API key) untuk kota, kecamatan, atau koordinat `lat,lon`. Kode pos/alamat dicari lewat Photon bila tersedia di OpenStreetMap. Ada pencarian offline bawaan. |
 | Lokasi saya | Geolokasi browser + reverse geocoding. |
-| Radar global | Ubin radar RainViewer di atas peta CARTO/OpenStreetMap, animasi 2 jam, marker lokasi. Fallback rapi bila offline. |
+| Radar global | Ubin radar RainViewer di atas peta CARTO/OpenStreetMap, animasi 2 jam, marker lokasi. Ubin asli dibatasi zoom 7 (batas gratis RainViewer) lalu diperbesar Leaflet, jadi tidak muncul kotak "Zoom Level Not Supported". Fallback rapi bila offline. |
+| Mode ringan | Otomatis aktif di perangkat lama (≤ 4 core, RAM kecil, `prefers-reduced-motion`, atau Data Saver) dan bisa dinyalakan manual. Mematikan animasi latar, blur, bayangan besar, angka yang menghitung naik, serta memangkas frame radar. |
+| Ringan saat memuat | Leaflet (140 KB) baru diunduh ketika halaman radar pertama muncul, font siaran memakai `font-display: swap`, dan latar 1080p tidak dirender selama layar setup terbuka. |
 | Mode demo | Bila layanan cuaca tidak terjangkau, data contoh yang realistis dihasilkan secara deterministik agar semua halaman tetap bisa diputar. |
 | Tayangan lengkap | Sapaan, Now, Radar, Hari Ini, Malam Ini, Besok, Besok Malam, Prakiraan 7 Hari, crawl berjalan, timeline, dan ending. |
 | Flavor tayangan | Otomatis (siang/malam), Lengkap, Ringkas, dan Fokus Badai — port konsep flavor renderE. |
@@ -86,7 +88,7 @@ Front-end berupa modul ES, jadi perlu disajikan lewat HTTP. `file://` tidak didu
 ## Cara pakai
 
 1. Pilih bahasa **Indonesia** atau **English**.
-2. Cari lokasi — ketik nama kota/kecamatan, kode pos, atau `-2.99,104.75`. Bisa juga klik **Lokasi saya** atau chip cepat (Palembang, Jakarta, Bandung, …).
+2. Cari lokasi — ketik nama kota, kecamatan, kode pos, alamat, atau koordinat `-2.99,104.75`. Tidak ada daftar kota bawaan di layar; pencarian berlaku global. Bisa juga klik **Lokasi saya**.
 3. Atur satuan, durasi tayangan, dan musik.
 4. Klik **Mulai tayangan**.
 
@@ -188,7 +190,7 @@ Cakupan uji:
 
 - Ini **emulator penggemar**, bukan rekreasi piksel-per-piksel IntelliStar 1. Model flavor dan alur tayangan terinspirasi renderE; tampilan memakai rekreasi IntelliStar 2013 dari intellistar-emulator.
 - Peringatan cuaca resmi hanya untuk AS, dan hanya muncul bila dijalankan lewat `server.py` (butuh proxy).
-- Radar memerlukan internet; jika gagal, halaman radar menampilkan panel "radar tidak tersedia" dan tayangan lanjut.
+- Radar memerlukan internet; jika gagal, halaman radar menampilkan panel "radar tidak tersedia" dan tayangan lanjut. Ubin radar asli berhenti di zoom 7 (batas API gratis RainViewer), jadi zoom lebih dalam menampilkan ubin yang diperbesar.
 - Musik adalah sintesis Web Audio sederhana, bukan lagu asli TWC.
 - Kualitas data bergantung pada Open-Meteo (model prakiraan global, resolusi lokal terbatas).
 

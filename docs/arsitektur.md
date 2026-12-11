@@ -21,6 +21,32 @@ sumber digabungkan, dan di mana bagian-bagian penting berada.
 
 ---
 
+## 1a. Anggaran performa (perangkat lama)
+
+Tayangan digambar pada kanvas tetap 1920×1080 yang diskalakan dengan
+`transform: scale()`. Supaya tetap lancar di perangkat lama:
+
+- **Mode ringan** (`html.lite`, lihat `web/js/perf.js` + `web/css/lite.css`)
+  aktif otomatis bila perangkat melaporkan ≤ 4 core, RAM ≤ 4 GB,
+  `prefers-reduced-motion`, atau Data Saver. Efek yang dimatikan: animasi awan
+  dan hujan, `filter: blur()`, bayangan besar, transisi panjang, dan angka
+  yang menghitung naik pada halaman *Now*.
+- **Leaflet dimuat saat dibutuhkan** (`radar.js` menyuntikkan skrip pada
+  halaman radar pertama), jadi layar setup tidak menunggu 140 KB JavaScript.
+- **Kanvas siaran disembunyikan** (`body.setup-open #render-frame`) selama
+  layar setup terbuka agar tidak ikut dikomposit.
+- **Tidak ada `backdrop-filter`** di panel konten; dulu ini repaint termahal
+  di halaman.
+- **Font siaran memakai `font-display: swap`** sehingga teks tidak pernah
+  hilang menunggu Akko Pro selesai diunduh.
+
+## 1b. Batas radar
+
+RainViewer (API gratis) hanya menyediakan ubin radar sampai **zoom 7**; di atas
+itu servernya mengembalikan ubin placeholder "Zoom Level Not Supported". Karena
+itu `RADAR_NATIVE_MAX_ZOOM = 7` dan Leaflet diatur `maxNativeZoom: 7` sehingga
+zoom lebih dalam memakai ubin yang diperbesar, bukan ubin rusak.
+
 ## 2. Alur data
 
 ```text

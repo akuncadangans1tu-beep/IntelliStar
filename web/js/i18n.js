@@ -39,6 +39,12 @@ const STRINGS = {
     'setup.geoUnsupported': 'Perangkat ini tidak mendukung geolokasi.',
     'setup.geoError': 'Lokasi tidak dapat ditentukan. Coba lagi.',
     'setup.selected': 'Lokasi dipilih',
+    'setup.ready': 'SIAP',
+    'setup.searchHint':
+      'Ketik nama kota, kecamatan, kode pos, atau koordinat lat,lon — berlaku untuk seluruh dunia.',
+    'setup.lite': 'Mode ringan',
+    'setup.liteHint':
+      'Matikan animasi latar, blur, dan bayangan agar tetap lancar di perangkat lama.',
     'setup.loading': 'Mengambil data cuaca…',
     'setup.loadError': 'Data cuaca tidak dapat diambil. Periksa koneksi lalu coba lagi.',
     'setup.startError': 'Tidak dapat memulai tayangan.',
@@ -254,6 +260,12 @@ const STRINGS = {
     'setup.geoUnsupported': 'This device does not support geolocation.',
     'setup.geoError': 'Could not determine your location. Please try again.',
     'setup.selected': 'Selected location',
+    'setup.ready': 'READY',
+    'setup.searchHint':
+      'Type a city, district, postal code or lat,lon coordinates — works anywhere on Earth.',
+    'setup.lite': 'Lite mode',
+    'setup.liteHint':
+      'Disables background animation, blur and shadows so older devices stay smooth.',
     'setup.loading': 'Fetching weather data…',
     'setup.loadError': 'Weather data could not be fetched. Check your connection and try again.',
     'setup.startError': 'Could not start the broadcast.',

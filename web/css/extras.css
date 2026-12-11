@@ -320,3 +320,12 @@
 @media (prefers-reduced-motion: reduce) {
   .radar-pin::before { animation: none; }
 }
+
+/* ---------- Idle canvas ---------- */
+
+/* While the setup console is open the 1920×1080 broadcast canvas is not
+   visible anyway; keeping it out of the compositor makes the landing screen
+   paint immediately, even on old GPUs. */
+body.setup-open #render-frame {
+  visibility: hidden;
+}
