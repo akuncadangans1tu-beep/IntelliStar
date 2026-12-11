@@ -39,6 +39,9 @@
   <link rel="stylesheet" href="css/setup.css">
   <link rel="stylesheet" href="css/extras.css">
   <link rel="stylesheet" href="css/lite.css">
+  <!-- The IntelliStar 2 XD skin. Every rule is scoped to body.visual-xd, so the
+       classic look is untouched when the other option is chosen. -->
+  <link rel="stylesheet" href="css/xd.css">
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 
   <title>IntelliStar · Local on the 8s</title>
@@ -538,6 +541,25 @@
           <p id="selected-place" class="selected-place" hidden></p>
           <a id="geo-newtab" class="link-btn" target="_blank" rel="noopener" hidden
              data-i18n="setup.openNewTab">Buka di tab baru</a>
+        </div>
+
+        <div class="field">
+          <span class="field-label" data-i18n="setup.visual">Visual tayangan</span>
+          <div class="visual-picker" id="visual-control" role="radiogroup"
+               aria-label="Visual tayangan">
+            <button type="button" class="visual-option is-active" data-value="classic"
+                    role="radio" aria-checked="true">
+              <span class="visual-swatch" aria-hidden="true"></span>
+              <span class="visual-name" data-i18n="visual.classic">Visual lama</span>
+              <span class="visual-desc" data-i18n="visual.classicHint">Panel gelap transparan di atas foto, seperti IntelliStar 1.</span>
+            </button>
+            <button type="button" class="visual-option" data-value="xd"
+                    role="radio" aria-checked="false">
+              <span class="visual-swatch" aria-hidden="true"></span>
+              <span class="visual-name" data-i18n="visual.xd">Visual baru · IntelliStar 2 XD</span>
+              <span class="visual-desc" data-i18n="visual.xdHint">Panel frosted terang, teks navy, aksen amber, dan LDL biru tua.</span>
+            </button>
+          </div>
         </div>
 
         <div class="option-grid">

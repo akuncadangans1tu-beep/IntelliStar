@@ -32,6 +32,7 @@ Proyek ini menggabungkan dua sumber inspirasi:
 | Ringan saat memuat | Leaflet (140 KB) baru diunduh ketika halaman radar pertama muncul, font siaran memakai `font-display: swap`, dan latar 1080p tidak dirender selama layar setup terbuka. |
 | Mode demo | Bila layanan cuaca tidak terjangkau, data contoh yang realistis dihasilkan secara deterministik agar semua halaman tetap bisa diputar. |
 | Tayangan lengkap | Sapaan, Now, Radar, Hari Ini, Malam Ini, Besok, Besok Malam, Prakiraan 7 Hari, crawl berjalan, timeline, dan ending. |
+| Visual | Dua pilihan di halaman awal: **Visual lama** (panel gelap transparan di atas foto, gaya IntelliStar 1) dan **Visual baru · IntelliStar 2 XD** (panel frosted terang, teks navy, aksen amber, LDL biru tua). Pilihan disimpan dan bisa diganti kapan saja. |
 | Flavor tayangan | Otomatis (siang/malam), Lengkap, Ringkas, dan Fokus Badai — port konsep flavor renderE. |
 | Peringatan | Tiga sumber: NWS (AS), GDACS (bahaya sedunia dalam radius 750 km), dan **CAP international dari [Filtered Alert Hub](https://www.alert-hub.org/fah)** untuk negara lain. Diurutkan dari yang paling berat, lengkap dengan kode peristiwa SAME dan header `ZCZC`. |
 | Musik | Musik latar jazz dan jingle disintesis dengan Web Audio API — tanpa file audio besar. |
@@ -176,6 +177,8 @@ wilayah CAP. Bila layanan sedang tidak menyediakan peringatan, halaman ini dilew
 │   │   ├── demo.js            # generator cuaca contoh deterministik
 │   │   ├── flavors.js         # port flavor/segment renderE
 │   │   ├── api.js             # Open-Meteo, geocoding, radar, alerts
+│   │   ├── alerts.js          # kode SAME, header ZCZC, urutan keparahan
+│   │   ├── xd.css             # skin IntelliStar 2 XD (scoped ke body.visual-xd)
 │   │   ├── scene.js           # latar cuaca CSS
 │   │   ├── radar.js           # peta Leaflet + RainViewer
 │   │   ├── music.js           # musik generatif Web Audio
