@@ -1,79 +1,37 @@
 /**
  * gen1.css — "Visual Generasi 1" (IntelliStar 1, the intellistar-32 package).
  *
- * The product panels, the blue LDL and the banners are the reference package's
- * own artwork, imported from MistWeatherMedia/intellistar-1 (GPL-3.0 — see
- * web/images/gen1/README.md). The colour values come from its stylesheet
- * (webroot/css/intellistar-32-2009.css):
+ * The colours and geometry are taken from the reference emulator's own
+ * stylesheet and panel artwork (MistWeatherMedia/intellistar-1,
+ * webroot/css/intellistar-32-2009.css and webroot/images/boxes/*.png):
  *
+ *   product panel  frosted blue-white, rgba(194,209,232) → rgba(238,242,239)
+ *   product title  white, on the scene above the panel (i1 puts `.header`
+ *                  above `.box`, not inside it)
  *   body copy      #171717 on the light panel
  *   navy / blue    #00133a / #0082ea / #3174e3
- *   gold accents   rgb(255,226,109)
- *   LDL labels     gold uppercase over a big white value
+ *   gold accents   #ffe26d
+ *   LDL            #001239 with a blue glow and a #0082ea bottom rule
  *
  * Everything is scoped to `body.visual-gen1`, so the black and white visuals
  * are untouched.
  */
 
 /* The panel starts below the title, like the reference: `.header` sits at 78px
-   and `.box` at 16% of a 1080-high frame. The artwork itself hangs on the page
-   body (`.page-content-container`), so the container just holds the geometry. */
+   and `.box` at 16% of a 1080-high frame. */
 body.visual-gen1 #content-container.shown {
   top: 290px;
   height: 525px;
-  background: none;
-  border: none;
-  border-radius: 0;
-  box-shadow: none;
-}
-
-/* Product body: the real box art, stretched to the frame like the reference
-   does with `background-size: 100% 100%`. */
-body.visual-gen1 .page-content-container {
-  position: relative;
-  background-image: url("../images/gen1/current_box.png");
-  background-repeat: no-repeat;
-  background-size: 100% 100%;
-  border-radius: 14px;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.42);
-}
-
-/* One box per product, exactly the mapping the reference uses. */
-body.visual-gen1 #today-page .page-content-container,
-body.visual-gen1 #tomorrow-page .page-content-container {
-  background-image: url("../images/gen1/text_forecast_box.png");
-}
-
-body.visual-gen1 #tonight-page .page-content-container,
-body.visual-gen1 #tomorrow-night-page .page-content-container {
-  background-image: url("../images/gen1/daypart_box.png");
-}
-
-body.visual-gen1 #7day-page .page-content-container {
-  background-image: url("../images/gen1/7_day_box.png");
-}
-
-body.visual-gen1 #almanac-page .page-content-container {
-  background-image: url("../images/gen1/alm_climo_box.png");
-}
-
-body.visual-gen1 #air-page .page-content-container {
-  background-image: url("../images/gen1/aq_1_box.png");
-}
-
-body.visual-gen1 #single-alert-page .page-content-container,
-body.visual-gen1 #multiple-alerts-page .page-content-container {
-  background-image: url("../images/gen1/nws_headlines_box.png");
-  box-shadow: none;
-}
-
-/* The map pages are covered by the map itself, so they get the plain box art
-   only as a frame; the banner lives on their title bar (see below). */
-body.visual-gen1 #radar-page .page-content-container,
-body.visual-gen1 #zoomed-radar-page .page-content-container,
-body.visual-gen1 #regional-page .page-content-container {
-  border-radius: 0;
-  box-shadow: none;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(194, 209, 232, 0.94) 0%,
+      rgba(226, 234, 242, 0.92) 42%,
+      rgba(238, 242, 239, 0.88) 100%
+    );
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  border-radius: 16px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
 }
 
 /* Product title: white, above the panel, over the scene. */
@@ -84,9 +42,6 @@ body.visual-gen1 .page-title-bar {
   text-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
   border-bottom: none;
   padding-left: 18px;
-  /* the reference stretches the product name: `.header { scaleX(1.1) }` */
-  transform: scaleX(1.06);
-  transform-origin: left center;
 }
 
 body.visual-gen1 .alert-title-bar {
@@ -112,16 +67,16 @@ body.visual-gen1 .page-container .shaded-page-content {
   background-color: transparent;
 }
 
-/* The map banner doubles as the title strip on the radar and map pages. */
-body.visual-gen1 #radar-page .page-title-bar,
-body.visual-gen1 #zoomed-radar-page .page-title-bar,
-body.visual-gen1 #regional-page .page-title-bar {
-  background-image: url("../images/gen1/radar_banner.png");
-  background-repeat: no-repeat;
-  background-size: 100% 100%;
-  color: #171717;
-  font-style: italic;
-  text-shadow: none;
+/* Gold rule under the content, the i1 accent colour. */
+body.visual-gen1 .page-content-container::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 5px;
+  background: linear-gradient(90deg, #ffe26d 0%, #ffd23f 55%, #f2b705 100%);
+  opacity: 0.9;
 }
 
 /* Seven day strip: white cards with navy type. */
@@ -139,131 +94,69 @@ body.visual-gen1 .outlook-day .day-condition {
   color: #223;
 }
 
-/* Alert page: the bulletin box is the dark blue panel with the red band, so the
-   copy on it has to be light — the opposite of the product panels. */
+/* Alert page on the light panel. */
 body.visual-gen1 .alert-content .narrative-text {
-  color: #f2f6ff;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-}
-
-body.visual-gen1 .alert-eas {
-  border-bottom-color: rgba(255, 255, 255, 0.25);
-}
-
-body.visual-gen1 .alert-eas-source {
-  color: #ffe26d;
-  border-color: rgba(255, 226, 109, 0.55);
-  background: rgba(255, 226, 109, 0.14);
-}
-
-body.visual-gen1 .alert-eas-code {
-  color: #ffffff;
-}
-
-body.visual-gen1 .alert-eas-header {
-  color: rgba(242, 246, 255, 0.72);
-}
-
-body.visual-gen1 .alert-meta {
-  color: #ffe26d;
-}
-
-body.visual-gen1 .alert-instruction {
-  color: #dfeaf7;
-}
-
-body.visual-gen1 .alert-empty {
-  color: rgba(242, 246, 255, 0.72);
-}
-
-/* Lower display line: the reference "blue LDL". It is two rows — the readings
-   on the navy/blue template, the crawl on its own navy strip under it — with a
-   gold label over every value, exactly like `.ldl-blue .obsheader` + `.info`. */
-body.visual-gen1 #crawler-container {
-  /* The bar grows downwards from its usual spot: the panel above it ends at
-     815px and the timeline starts at 930px, so nothing has to move. */
-  top: 820px;
-  height: 96px;
-  flex-direction: column;
-  background-color: #001239;
-  border-left: none;
-  border-top: 3px solid #3174e3;
-  border-bottom: none;
-}
-
-body.visual-gen1 #ldl-container {
-  order: 0;
-  flex: 1 1 auto;
-  width: 100%;
-  max-width: 100%;
-  gap: 64px;
-  padding: 0 34px;
-  justify-content: center;
-  background-image: url("../images/gen1/blueldl.png");
-  background-repeat: no-repeat;
-  background-size: 100% 100%;
-  border-left: none;
-}
-
-/* Readings stack: small gold label over a big white number. */
-body.visual-gen1 .ldl-field {
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 0;
-  line-height: 1;
-  opacity: 1;
-}
-
-body.visual-gen1 .ldl-label {
-  color: #ffe26d;
-  font-size: 19px;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  transform: scaleY(0.95);
-}
-
-body.visual-gen1 .ldl-value {
-  color: #ffffff;
-  font-size: 38px;
-  font-weight: bold;
-  text-shadow: 2px 4px 1px rgba(20, 20, 20, 0.5);
-  transform: scaleY(0.92);
-}
-
-body.visual-gen1 .ldl-compact .ldl-label {
-  font-size: 16px;
-}
-
-body.visual-gen1 .ldl-compact .ldl-value {
-  font-size: 30px;
-}
-
-/* Crawl strip under the readings, with the bright blue rule between them. */
-body.visual-gen1 #crawl-viewport {
-  order: 1;
-  flex: 0 0 34px;
-  background-image: url("../images/gen1/scrolltextbox.png");
-  background-repeat: no-repeat;
-  background-size: 100% 100%;
-  border-top: none;
-}
-
-body.visual-gen1 #crawl-text {
-  line-height: 32px;
-  font-size: 24px;
-  color: #f2f6ff;
+  color: #171717;
   text-shadow: none;
 }
 
-/* Single-row modes shrink the bar back to one line. */
-body.visual-gen1 #crawler-container.ldl-crawl,
-body.visual-gen1 #crawler-container.ldl-obs {
-  height: 62px;
+body.visual-gen1 .alert-eas {
+  border-bottom-color: rgba(0, 19, 58, 0.25);
 }
 
-body.visual-gen1 #crawler-container.ldl-crawl #crawl-viewport {
-  flex: 1 1 auto;
+body.visual-gen1 .alert-eas-source {
+  color: #8a5a00;
+  border-color: rgba(138, 90, 0, 0.55);
+  background: rgba(255, 226, 109, 0.55);
+}
+
+body.visual-gen1 .alert-eas-code {
+  color: #00133a;
+}
+
+body.visual-gen1 .alert-eas-header {
+  color: rgba(0, 19, 58, 0.7);
+}
+
+body.visual-gen1 .alert-meta {
+  color: #8a5a00;
+}
+
+body.visual-gen1 .alert-instruction {
+  color: #00133a;
+}
+
+body.visual-gen1 .alert-empty {
+  color: rgba(23, 23, 23, 0.72);
+}
+
+/* Lower display line: the reference "blue LDL" — navy with a blue glow, gold
+   labels and a bright blue bottom rule. */
+body.visual-gen1 #crawler-container {
+  background:
+    linear-gradient(90deg, #021340 0%, #114598 45%, #0b3f74 70%, #021340 100%);
+  border-top: 2px solid #3174e3;
+  border-bottom: 4px solid #0082ea;
+  border-left: 12px solid #ffe26d;
+}
+
+body.visual-gen1 #ldl-container {
+  background-color: rgba(0, 18, 57, 0.55);
+  border-left-color: rgba(255, 226, 109, 0.55);
+}
+
+body.visual-gen1 #crawler-container .ldl-field {
+  color: #ffffff;
+  text-shadow: none;
+}
+
+body.visual-gen1 #crawler-container .ldl-field:nth-child(odd) {
+  color: #ffe26d;
+}
+
+body.visual-gen1 #crawl-text {
+  color: #f2f6ff;
+  text-shadow: none;
 }
 
 /* Product strip: navy band with a blue tab, like the i1 "up next" strip. */
@@ -301,19 +194,10 @@ body.visual-gen1 .infobar-text {
 }
 
 /* Legends, map labels and fallbacks on the light panel. */
-/* Radar and satellite labels sit on a white plate with dark italic type, the
-   IntelliStar 1 banner. */
 body.visual-gen1 .radar-legend,
 body.visual-gen1 .radar-fallback {
-  color: #171717;
+  color: #17242e;
   text-shadow: none;
-}
-
-body.visual-gen1 .radar-legend {
-  background-color: rgba(255, 255, 255, 0.86);
-  padding: 10px 18px;
-  border-radius: 6px;
-  font-style: italic;
 }
 
 body.visual-gen1 .radar-fallback-inner {

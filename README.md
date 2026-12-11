@@ -32,8 +32,7 @@ Proyek ini menggabungkan dua sumber inspirasi:
 | Ringan saat memuat | Leaflet (140 KB) baru diunduh ketika halaman radar pertama muncul, font siaran memakai `font-display: swap`, dan latar 1080p tidak dirender selama layar setup terbuka. |
 | Mode demo | Bila layanan cuaca tidak terjangkau, data contoh yang realistis dihasilkan secara deterministik agar semua halaman tetap bisa diputar. |
 | Tayangan lengkap | Sapaan, Now, Radar, Hari Ini, Malam Ini, Besok, Besok Malam, Prakiraan 7 Hari, crawl berjalan, timeline, dan ending. |
-| Visual | Tiga pilihan di halaman awal: **Visual Hitam** (panel gelap transparan di atas foto), **Visual Putih** (panel frosted terang, teks navy, aksen amber — IntelliStar 2 XD), dan **Visual Generasi 1** (panel dan LDL dari paket asli IntelliStar 1, judul putih di atas foto, teks gelap di panel terang, label LDL emas — IntelliStar 1). Pilihan disimpan dan bisa diganti kapan saja. |
-| LDL | Baris bacaan di bawah layar: label kecil di atas angka besar. Lebarnya tidak pernah dipotong — bila teks terlalu panjang, hurufnya yang mengecil. |
+| Visual | Tiga pilihan di halaman awal: **Visual Hitam** (panel gelap transparan di atas foto), **Visual Putih** (panel frosted terang, teks navy, aksen amber — IntelliStar 2 XD), dan **Visual Generasi 1** (panel kaca biru muda dengan judul putih di atas foto, garis emas, LDL biru tua bergaris biru — IntelliStar 1). Pilihan disimpan dan bisa diganti kapan saja. |
 | Flavor tayangan | Otomatis (siang/malam), Lengkap, Ringkas, dan Fokus Badai — port konsep flavor renderE. |
 | Peringatan | Tiga sumber: NWS (AS), GDACS (bahaya sedunia dalam radius 750 km), dan **CAP international dari [Filtered Alert Hub](https://www.alert-hub.org/fah)** untuk negara lain. Diurutkan dari yang paling berat, lengkap dengan kode peristiwa SAME dan header `ZCZC`. |
 | Musik | Musik latar jazz dan jingle disintesis dengan Web Audio API — tanpa file audio besar. |
@@ -181,7 +180,6 @@ wilayah CAP. Bila layanan sedang tidak menyediakan peringatan, halaman ini dilew
 │   │   ├── alerts.js          # kode SAME, header ZCZC, urutan keparahan
 │   │   ├── xd.css             # Visual Putih / IntelliStar 2 XD (scoped ke body.visual-xd)
 │   │   ├── gen1.css           # Visual Generasi 1 / IntelliStar 1 (scoped ke body.visual-gen1)
-│   ├── images/gen1/           # panel & LDL asli dari intellistar-1 (GPL-3.0)
 │   │   ├── scene.js           # latar cuaca CSS
 │   │   ├── radar.js           # peta Leaflet + RainViewer
 │   │   ├── music.js           # musik generatif Web Audio
@@ -235,10 +233,9 @@ Cakupan uji:
 
 ## Kredit & lisensi
 
-Kode proyek ini dirilis di bawah [MIT License](LICENSE). Aset visual, font, dan merek memiliki ketentuan masing-masing — baca [NOTICE.md](NOTICE.md). Khusus `web/images/gen1/` berlaku **GPL-3.0** (lihat `web/images/gen1/README.md`).
+Kode proyek ini dirilis di bawah [MIT License](LICENSE). Aset visual, font, dan merek memiliki ketentuan masing-masing — baca [NOTICE.md](NOTICE.md).
 
 - **qconrad/intellistar-emulator** (MIT, commit `7468bdd`, 2024-11-23): CSS, ikon kondisi, logo, grafis timeline, font Akko Pro, dan tata letak rekreasi IntelliStar 2013.
-- **MistWeatherMedia/intellistar-1** (**GPL-3.0**): aset Visual Generasi 1 di `web/images/gen1/` — panel produk, template LDL biru, tab, dan banner. Hanya gambarnya yang dipakai; CSS-nya ditulis sendiri.
 - **LeWolfYT/renderE** (commit `edd18c7`): inspirasi model produk `Local_*`, flavor/segmen, alert-first, dan crawl LDL. Tidak ada kode Python renderE yang disalin.
 - **Leaflet** 1.9.4 (BSD-2-Clause), **Open-Meteo**, **RainViewer**, **Esri** (basemap), **OpenStreetMap**, **Photon**, **BigDataCloud**, **NWS**, **Google Translate TTS** (narasi suara).
 - The Weather Channel, Local on the 8s, dan IntelliStar adalah merek dagang pemiliknya masing-masing. Proyek ini tidak berafiliasi dengan TWC.

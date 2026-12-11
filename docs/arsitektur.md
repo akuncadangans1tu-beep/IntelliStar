@@ -341,20 +341,11 @@ mengubah yang lain:
 - **Putih** (`body.visual-xd`, gaya mengudara 2019 / IntelliStar 2 XD): panel frosted terang dengan
   tulang amber di tepi kiri, judul navy, kartu 7 hari putih, LDL biru tua solid, infobar plat navy.
 - **Generasi 1** (`body.visual-gen1`, paket `intellistar-32` / IntelliStar 1): judul putih di atas
-  foto, panel mulai 65 px di bawah judul (meniru `.header` di atas `.box`), teks `#171717` di panel
-  terang, dan **gambar asli** dari repo rujukan — `current_box.png` (dan satu panel per produk:
-  `7_day_box`, `daypart_box`, `text_forecast_box`, `alm_climo_box`, `aq_1_box`,
-  `nws_headlines_box`) direntangkan `100% 100%` seperti `main.css` rujukan, `blueldl.png` +
-  `scrolltextbox.png` untuk LDL dua baris dengan label emas `#ffe26d`, serta `radar_banner.png`
-  sebagai strip judul Radar/Peta. Gambar itu **GPL-3.0**; kodenya tetap MIT. Warna dan geometri diambil dari `webroot/css/intellistar-32-2009.css` dan
+  foto, panel kaca biru muda dengan sudut membulat (panel mulai 65 px di bawah judul, seperti
+  `.header` di atas `.box` pada rujukannya), teks `#171717`, garis emas `#ffe26d` di dasar panel,
+  LDL biru tua `#001239` bergradasi dengan garis bawah `#0082ea` dan label emas, serta strip produk
+  biru `#3174e3`. Warna dan geometri diambil dari `webroot/css/intellistar-32-2009.css` dan
   `webroot/images/boxes/*.png` milik [MistWeatherMedia/intellistar-1](https://github.com/MistWeatherMedia/intellistar-1).
-
-LDL dipakai bersama ketiga visual: `renderLdl()` menulis tiap bacaan sebagai
-`.ldl-label` + `.ldl-value`, jadi skin bisa menumpuk label kecil di atas angka besar (Generasi 1)
-atau menaruhnya sebaris (Hitam/Putih). Blok bacaan tidak boleh menyusut — dulu `max-width: 62%`
-membuat "Pressure 1010 mb" terpotong; sekarang `#ldl-container` memakai `flex: 0 0 auto` dan
-giliran `#crawl-viewport` yang menyerahkan ruang, ditambah cadangan `.ldl-compact` yang mengecilkan
-huruf bila terjemahan terlalu panjang.
 
 `state.visual` (`'classic'` | `'xd'` | `'gen1'`) disimpan di `localStorage` bersama setelan lain dan
 diterapkan oleh `applyVisual()` yang hanya membalik kelas di `<body>`; karena itu pilihan bisa
