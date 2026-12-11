@@ -19,9 +19,10 @@ Proyek ini menggabungkan dua sumber inspirasi:
 | Fitur | Keterangan |
 | --- | --- |
 | Bahasa Indonesia | Seluruh teks tayangan, nama kondisi WMO, narasi prakiraan, arah angin, nama hari, jam 24 jam, dan pesan kesalahan. Tersedia juga English. |
-| Cuaca global | Open-Meteo (tanpa API key) untuk kota, kecamatan, atau koordinat `lat,lon`. Kode pos/alamat dicari lewat Photon bila tersedia di OpenStreetMap. Ada pencarian offline bawaan. |
+| Cuaca global | Open-Meteo (tanpa API key) untuk kota, kecamatan, atau koordinat `lat,lon`. Kode pos/alamat dicari lewat Photon bila tersedia di OpenStreetMap. Nama wilayah juga dikenali: 50 negara bagian AS + DC dan 34 provinsi Indonesia (mis. "Arizona" → Arizona, United States; "Jawa Barat" → Indonesia) memakai koordinat ibu kota wilayah. Ada pencarian offline bawaan. |
 | Lokasi saya | Geolokasi browser + reverse geocoding. |
-| Radar global | Ubin radar RainViewer di atas peta CARTO/OpenStreetMap, animasi 2 jam, marker lokasi. Ubin asli dibatasi zoom 7 (batas gratis RainViewer) lalu diperbesar Leaflet, jadi tidak muncul kotak "Zoom Level Not Supported". Fallback rapi bila offline. |
+| Radar global | Ubin radar RainViewer di atas peta **Esri** (tanpa kunci API — CARTO kini mewajibkan kunci), animasi 2 jam, marker lokasi. Ubin asli dibatasi zoom 7 (batas gratis RainViewer) lalu diperbesar Leaflet, jadi tidak muncul kotak "Zoom Level Not Supported". Fallback rapi bila offline. |
+| Narasi suara (TTS) | Suara dari layanan awan, **bukan TTS bawaan perangkat**: Bahasa Indonesia, English (US), dan English (UK). Narasi mengikuti halaman (Now, Hari Ini, Malam Ini, Besok, 7 Hari, Radar, alert), musik dikecilkan otomatis saat narator bicara. |
 | Mode ringan | Otomatis aktif di perangkat lama (≤ 4 core, RAM kecil, `prefers-reduced-motion`, atau Data Saver) dan bisa dinyalakan manual. Mematikan animasi latar, blur, bayangan besar, angka yang menghitung naik, serta memangkas frame radar. |
 | Ringan saat memuat | Leaflet (140 KB) baru diunduh ketika halaman radar pertama muncul, font siaran memakai `font-display: swap`, dan latar 1080p tidak dirender selama layar setup terbuka. |
 | Mode demo | Bila layanan cuaca tidak terjangkau, data contoh yang realistis dihasilkan secara deterministik agar semua halaman tetap bisa diputar. |
@@ -90,7 +91,10 @@ Front-end berupa modul ES, jadi perlu disajikan lewat HTTP. `file://` tidak didu
 1. Pilih bahasa **Indonesia** atau **English**.
 2. Cari lokasi — ketik nama kota, kecamatan, kode pos, alamat, atau koordinat `-2.99,104.75`. Tidak ada daftar kota bawaan di layar; pencarian berlaku global. Bisa juga klik **Lokasi saya**.
 3. Atur satuan, durasi tayangan, dan musik.
-4. Klik **Mulai tayangan**.
+4. Pilih **Narasi suara** bila ingin suara (Mati / Indonesia / English US / English UK).
+5. Klik **Mulai tayangan**.
+
+> Geolokasi kadang diblokir peramban bila halaman dibuka di dalam iframe (misalnya pratinjau di dalam aplikasi lain) meskipun izin lokasi sudah diberikan. Tombol **Lokasi saya** akan menampilkan tautan **Buka di tab baru**; setelah terbuka di tab sendiri, geolokasi berfungsi normal.
 
 Saat tayangan berjalan:
 
@@ -192,6 +196,8 @@ Cakupan uji:
 - Peringatan cuaca resmi hanya untuk AS, dan hanya muncul bila dijalankan lewat `server.py` (butuh proxy).
 - Radar memerlukan internet; jika gagal, halaman radar menampilkan panel "radar tidak tersedia" dan tayangan lanjut. Ubin radar asli berhenti di zoom 7 (batas API gratis RainViewer), jadi zoom lebih dalam menampilkan ubin yang diperbesar.
 - Musik adalah sintesis Web Audio sederhana, bukan lagu asli TWC.
+- Narasi suara memakai endpoint TTS publik Google Translate (tanpa kunci API, sama seperti gTTS). Endpoint ini tidak resmi dan bisa membatasi permintaan per IP; bila gagal, muncul pemberitahuan dan tayangan tetap berjalan tanpa suara.
+- Peta dasar radar memakai ubin Esri (gratis untuk penggunaan non-komersial) karena ubin raster CARTO sejak 2026 menampilkan tanda "API KEY REQUIRED".
 - Kualitas data bergantung pada Open-Meteo (model prakiraan global, resolusi lokal terbatas).
 
 ---
@@ -202,5 +208,5 @@ Kode proyek ini dirilis di bawah [MIT License](LICENSE). Aset visual, font, dan 
 
 - **qconrad/intellistar-emulator** (MIT, commit `7468bdd`, 2024-11-23): CSS, ikon kondisi, logo, grafis timeline, font Akko Pro, dan tata letak rekreasi IntelliStar 2013.
 - **LeWolfYT/renderE** (commit `edd18c7`): inspirasi model produk `Local_*`, flavor/segmen, alert-first, dan crawl LDL. Tidak ada kode Python renderE yang disalin.
-- **Leaflet** 1.9.4 (BSD-2-Clause), **Open-Meteo**, **RainViewer**, **CARTO**, **OpenStreetMap**, **Photon**, **BigDataCloud**, **NWS**.
+- **Leaflet** 1.9.4 (BSD-2-Clause), **Open-Meteo**, **RainViewer**, **Esri** (basemap), **OpenStreetMap**, **Photon**, **BigDataCloud**, **NWS**, **Google Translate TTS** (narasi suara).
 - The Weather Channel, Local on the 8s, dan IntelliStar adalah merek dagang pemiliknya masing-masing. Proyek ini tidak berafiliasi dengan TWC.

@@ -6,15 +6,22 @@
   vertical-align: middle;
 }
 
+/* Pages slide with transforms instead of left/top: a transform is composited
+   on the GPU, while animating `left` forced a layout pass over the whole
+   1235×590 panel on every frame — the main source of stutter on old devices. */
 .page-container{
   height: 100%;
   width: 100%;
   position: absolute;
-  transition: left 0.7s, top 0.7s;
+  left: 0;
+  top: 0;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  transition: transform 0.7s ease;
 }
 
 .regular-page-container{
-  left: 101%;
+  transform: translate3d(101%, 0, 0);
 }
 
 .page-content-container{

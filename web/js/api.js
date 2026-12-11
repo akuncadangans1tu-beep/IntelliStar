@@ -7,7 +7,7 @@
  * responses. Callers fall back to `demo.js` when both fail.
  */
 
-import { searchLocalPlaces } from './places.js';
+import { matchRegion, rankPlaces, searchLocalPlaces } from './places.js';
 
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 const GEOCODE_URL = 'https://geocoding-api.open-meteo.com/v1/search';
@@ -178,7 +178,20 @@ function normalizeOpenMeteoPlace(item, index) {
     lon: item.longitude,
     timezone: item.timezone || '',
     population: item.population || 0,
+    featureCode: item.feature_code || '',
   };
+}
+
+/** Photon reports a coarse `type`; map it onto Open-Meteo's feature codes so
+ *  the relevance ranking can treat capitals and provinces properly. */
+function photonFeatureCode(props) {
+  const type = String(props.type || '').toLowerCase();
+  if (type === 'state') return 'ADM1';
+  if (type === 'county') return 'ADM2';
+  if (type === 'city') return 'PPLA';
+  if (type === 'district') return 'PPLA2';
+  if (type === 'country') return 'PCLI';
+  return 'PPL';
 }
 
 function normalizePhotonPlace(feature, index) {
@@ -200,6 +213,7 @@ function normalizePhotonPlace(feature, index) {
     lon,
     timezone: '',
     population: 0,
+    featureCode: photonFeatureCode(p),
   };
 }
 
@@ -236,7 +250,9 @@ function mergePlaces(...lists) {
       out.push(place);
     }
   }
-  return out.sort((a, b) => (b.population || 0) - (a.population || 0));
+  // Order is decided by rankPlaces() later: population alone is what made
+  // "Arizona" resolve to a hamlet in El Salvador instead of the US state.
+  return out;
 }
 
 /**
@@ -263,6 +279,12 @@ export async function searchPlaces(query, lang = 'id') {
     }];
   }
 
+  // Region names ("Arizona", "Jawa Barat", "AZ") resolve instantly and
+  // correctly: the geocoders rank a same-named village abroad above the US
+  // state, which is what made "Arizona" land in El Salvador.
+  const region = matchRegion(text);
+  if (region) return [region];
+
   // Exact match in the built-in list: no need to wait for the network.
   const exactLocal = searchLocalPlaces(text).filter(
     (place) => place.name.toLowerCase() === text.toLowerCase(),
@@ -279,7 +301,7 @@ export async function searchPlaces(query, lang = 'id') {
   const direct = directResult.status === 'fulfilled' ? directResult.value : [];
   const photon = photonResult.status === 'fulfilled' ? photonResult.value : [];
   const merged = mergePlaces(direct, photon);
-  if (merged.length) return merged.slice(0, 8);
+  if (merged.length) return rankPlaces(merged, text).slice(0, 8);
 
   if (directResult.status === 'rejected') {
     console.warn('[IntelliStar] Open-Meteo geocoder failed', directResult.reason);
@@ -290,19 +312,21 @@ export async function searchPlaces(query, lang = 'id') {
 
   // Offline list first: instant results for major places.
   const local = searchLocalPlaces(text);
-  if (local.length) return mergePlaces(direct, local).slice(0, 8);
+  if (local.length) return rankPlaces(mergePlaces(direct, local), text).slice(0, 8);
 
   // Next: the local proxy (useful when the browser network is restricted).
   // Static hosting has no proxy; the offline list is the only fallback there.
-  if (!PROXY_ENABLED) return mergePlaces(direct, local).slice(0, 8);
+  if (!PROXY_ENABLED) return rankPlaces(mergePlaces(direct, local), text).slice(0, 8);
   try {
     const data = await fetchJson(`/api/geocode?${new URLSearchParams({ q: text, lang })}`, PROXY_TIMEOUT);
-    if (Array.isArray(data.results) && data.results.length) return data.results;
+    if (Array.isArray(data.results) && data.results.length) {
+      return rankPlaces(data.results, text).slice(0, 8);
+    }
   } catch (error) {
     console.warn('[IntelliStar] geocode proxy failed', error);
   }
 
-  return mergePlaces(direct, local).slice(0, 8);
+  return rankPlaces(mergePlaces(direct, local), text).slice(0, 8);
 }
 
 export async function reversePlace(lat, lon, lang = 'id') {

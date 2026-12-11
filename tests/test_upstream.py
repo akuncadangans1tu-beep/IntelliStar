@@ -9,6 +9,9 @@ import urllib.error
 from intellistar.upstream import (
     FetchResult,
     OpenMeteoClient,
+    find_region,
+    rank_places,
+    region_place,
     TTLCache,
     UpstreamError,
     ValidationError,
@@ -193,6 +196,87 @@ class GeocodeTests(unittest.TestCase):
         opener = FakeOpener([json_response({})])
         client = OpenMeteoClient(opener=opener)
         self.assertEqual(client.geocode("Nowhere"), [])
+
+    def test_region_names_resolve_to_the_right_country(self):
+        client = OpenMeteoClient(opener=FakeOpener([]))
+        results = client.geocode("Arizona", "en")
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["name"], "Arizona")
+        self.assertEqual(results[0]["countryCode"], "US")
+        self.assertEqual(results[0]["country"], "United States")
+        self.assertLess(results[0]["lon"], -100)  # US southwest, not El Salvador
+
+        java_barat = client.geocode("Jawa Barat", "id")
+        self.assertEqual(java_barat[0]["countryCode"], "ID")
+
+        # Two-letter codes only when typed in capitals.
+        self.assertEqual(client.geocode("AZ", "en")[0]["name"], "Arizona")
+        self.assertIsNone(find_region("az"))
+        self.assertIsNone(find_region("in"))
+
+    def test_region_entry_is_a_usable_place(self):
+        region = find_region("Arizona")
+        self.assertIsNotNone(region)
+        place = region_place(region)
+        self.assertEqual(place["id"], "region-arizona")
+        self.assertTrue(-90 <= place["lat"] <= 90)
+        self.assertTrue(-180 <= place["lon"] <= 180)
+
+    def test_homonym_village_does_not_beat_a_state(self):
+        village = {
+            "name": "Arizona",
+            "region": "Ahuachapán",
+            "country": "El Salvador",
+            "countryCode": "SV",
+            "lat": 13.92,
+            "lon": -89.9,
+            "population": 620,
+            "featureCode": "PPL",
+        }
+        state = {
+            "name": "Arizona",
+            "region": "United States",
+            "country": "United States",
+            "countryCode": "US",
+            "lat": 33.45,
+            "lon": -112.07,
+            "population": 7151502,
+            "featureCode": "ADM1",
+        }
+        self.assertEqual([p["countryCode"] for p in rank_places([village, state], "Arizona")], ["US", "SV"])
+
+    def test_geocoder_results_are_ranked_by_relevance(self):
+        payload = {
+            "results": [
+                {
+                    "id": 1,
+                    "name": "Arizona",
+                    "latitude": 13.9211,
+                    "longitude": -89.9022,
+                    "country": "El Salvador",
+                    "country_code": "SV",
+                    "admin1": "Ahuachapán",
+                    "population": 620,
+                    "feature_code": "PPL",
+                },
+                {
+                    "id": 2,
+                    "name": "Arizona",
+                    "latitude": 33.4484,
+                    "longitude": -112.074,
+                    "country": "United States",
+                    "country_code": "US",
+                    "admin1": "Arizona",
+                    "population": 7151502,
+                    "feature_code": "ADM1",
+                },
+            ]
+        }
+        opener = FakeOpener([json_response(payload)])
+        client = OpenMeteoClient(opener=opener)
+        results = client.geocode("Arizona City", "en")
+        self.assertEqual(results[0]["countryCode"], "US")
+        self.assertEqual(results[0]["featureCode"], "ADM1")
 
 
 class AlertTests(unittest.TestCase):

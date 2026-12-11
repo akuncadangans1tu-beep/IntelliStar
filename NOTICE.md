@@ -106,3 +106,18 @@ work released under the MIT license in [LICENSE](LICENSE).
 
 `web/assets/backgrounds/landscape.jpg` was generated for this project with an
 image model and is distributed under the same MIT license as the original code.
+
+## Peta dasar radar
+
+Halaman radar memakai ubin peta *World Dark Gray Canvas* dari **Esri**
+(`server.arcgisonline.com`), tersedia tanpa kunci API untuk penggunaan
+non-komersial, dengan atribusi Esri/HERE/Garmin/OpenStreetMap. Ubin raster
+CARTO tidak dipakai lagi karena sejak 2026 mewajibkan kunci API dan
+menampilkan tanda air "API KEY REQUIRED".
+
+## Narasi suara
+
+Narasi suara dirender oleh endpoint TTS publik Google Translate (tanpa kunci
+API, pendekatan yang sama dengan pustaka `gTTS`), lalu diputar sebagai audio di
+peramban. Ini bukan layanan resmi Google dan dapat berubah atau membatasi
+permintaan; aplikasi tetap berjalan tanpa suara bila endpoint menolak.

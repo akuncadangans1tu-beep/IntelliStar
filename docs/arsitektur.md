@@ -39,6 +39,53 @@ Tayangan digambar pada kanvas tetap 1920×1080 yang diskalakan dengan
   di halaman.
 - **Font siaran memakai `font-display: swap`** sehingga teks tidak pernah
   hilang menunggu Akko Pro selesai diunduh.
+- **Transisi halaman, timeline, dan progress bar memakai `transform`**, bukan
+  `left`/`top`/`width`. Animasi properti layout memaksa perhitungan ulang tata
+  letak seluruh panel 1235×590 pada setiap frame — penyebab utama tersendat di
+  perangkat lama. `#progressbar` sekarang `scaleX()`, bukan perubahan `width`.
+
+## 1c. Narasi suara (TTS)
+
+`web/js/tts.js` memisahkan tiga hal:
+
+1. **Pemecahan teks** (`chunkText`) — endpoint hanya merender ~200 karakter per
+   permintaan, jadi teks dipecah per kalimat, lalu per klausa, lalu per kata.
+   Fungsi ini murni dan diuji unit.
+2. **Skrip per halaman** (`narrationFor`) — memilih kalimat yang tepat untuk
+   Now / Hari Ini / Malam Ini / Besok / 7 Hari / Radar / alert. Bila bahasa
+   suara berbeda dari bahasa antarmuka, `app.js` membangun view model kedua
+   lewat `buildViewModel(raw, { lang })` supaya teks yang diucapkan tetap benar.
+3. **Antrean pemutaran** (`Speech`) — membuat `<audio>` dari endpoint TTS publik
+   Google Translate (`tl=id`, `en-US`, `en-GB`), memutar potongan berurutan, dan
+   membatalkannya saat halaman berganti. Tidak memakai `speechSynthesis`
+   sehingga suara tidak bergantung pada TTS perangkat. Musik dikecilkan
+   (`Music.duck`) selama narasi berbicara.
+
+Endpoint ini tidak resmi; bila gagal, aplikasi memberi tahu dan lanjut tanpa
+suara. Dokumen HTML memuat `<meta name="referrer" content="no-referrer">`
+karena endpoint menolak permintaan yang mengirim referer.
+
+## 1d. Halaman harus selalu berada di dalam bingkai
+
+Panel tayangan hanya menggambar di dalam `#content-frame` (1235×590,
+`overflow: hidden`). Halaman di dalamnya **wajib** berhenti di `left: 0;
+top: 0`; pergeseran masuk/keluar dilakukan dengan `transform`
+(`translate3d`), bukan `left/top`, agar tidak memicu layout dan tetap
+ter-composite.
+
+Dua hal yang pernah membuat panel tampak gelap kosong:
+
+1. `#current-page` masih menyimpan `left: 100%; top: 100%` dari animasi
+   `left/top` lama. Setelah animasi pindah ke transform, offset itu tidak
+   pernah ditimpa sehingga halaman "Now" duduk di luar bingkai.
+2. Halaman alert memakai `top: 101%` sebagai posisi istirahat.
+
+Karena itu `preparePage()` selalu memaku `left: 0px; top: 0px` sebelum
+menayangkan halaman, dan `resetStage()` membersihkannya lagi. `page.css`
+menjaga posisi istirahat `#current-page` di titik nol. Uji regresi
+`web/tests/layout.test.mjs` menolak setiap stylesheet halaman yang memakai
+`left/top: 100%`, serta memastikan `#content-container` (z 2) tetap di bawah
+`#content-frame` (z 3).
 
 ## 1b. Batas radar
 
@@ -46,6 +93,10 @@ RainViewer (API gratis) hanya menyediakan ubin radar sampai **zoom 7**; di atas
 itu servernya mengembalikan ubin placeholder "Zoom Level Not Supported". Karena
 itu `RADAR_NATIVE_MAX_ZOOM = 7` dan Leaflet diatur `maxNativeZoom: 7` sehingga
 zoom lebih dalam memakai ubin yang diperbesar, bukan ubin rusak.
+
+Peta dasarnya memakai **Esri World Dark Gray Canvas** yang bebas kunci. Ubin
+raster CARTO sejak 2026 mewajibkan kunci API dan menampilkan tanda air
+"API KEY REQUIRED"; karena itu `basemaps.cartocdn.com` tidak dipakai lagi.
 
 ## 2. Alur data
 
@@ -157,8 +208,17 @@ Flavor:
 - `buildForecastUrl` meminta 8 hari, `timezone=auto`, satuan metrik.
 - `fetchForecastRaw`: Open-Meteo → `/api/forecast` → `null` (pemanggil memakai
   demo).
-- `searchPlaces`: koordinat `lat,lon`, Open-Meteo Geocoding, Photon (kode pos dan
-  alamat), proxy lokal, lalu daftar kota offline.
+- `searchPlaces`: koordinat `lat,lon`, nama wilayah (`matchRegion`), Open-Meteo
+  Geocoding, Photon (kode pos dan alamat), proxy lokal, lalu daftar kota
+  offline. Semua hasil digabung lewat `rankPlaces` (kecocokan nama persis >
+  awalan > kata utuh, bobot jenis tempat `ADM1`/`PPLC`/`PPLA`, lalu populasi
+  `log10`), bukan diurutkan populasinya saja.
+- `js/places.js` menyimpan tabel wilayah: 50 negara bagian AS + DC dan 34
+  provinsi Indonesia beserta koordinat ibu kota wilayah. Mengetik "Arizona",
+  "AZ" (huruf besar), atau "Arizona, US" langsung menghasilkan Arizona, United
+  States — bukan desa bernama sama di El Salvador; "Jawa Barat"/"Jabar"
+  langsung menghasilkan Indonesia. Kode dua huruf hanya berlaku bila diketik
+  huruf besar agar kata biasa seperti "in" tidak dibajak.
 - `reversePlace`: BigDataCloud, dengan fallback koordinat.
 - `fetchAlerts`: `/api/alerts` (US saja).
 - `fetchRadarFrames`: RainViewer, di-cache 5 menit.

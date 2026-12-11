@@ -86,6 +86,18 @@ export class Music {
     this.timer = setInterval(() => this.schedule(), 200);
   }
 
+  /** Lower the music while the narrator speaks (broadcast-style ducking). */
+  duck(on) {
+    if (!this.ctx || !this.master || !this.playing) return;
+    const level = on ? 0.05 : 0.2;
+    try {
+      this.master.gain.cancelScheduledValues(this.ctx.currentTime);
+      this.master.gain.setTargetAtTime(level, this.ctx.currentTime, 0.2);
+    } catch {
+      /* audio graph may be closing */
+    }
+  }
+
   stop() {
     this.playing = false;
     if (this.timer) clearInterval(this.timer);

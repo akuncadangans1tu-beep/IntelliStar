@@ -95,3 +95,203 @@ export function searchLocalPlaces(query, limit = 8) {
   scored.sort((a, b) => b.score - a.score);
   return scored.slice(0, limit).map(({ score, ...place }) => place);
 }
+
+/* ------------------------------------------------------------------ *
+ * Region names (US states, Indonesian provinces)
+ *
+ * People type region names as if they were cities: "Arizona". Geocoders
+ * happily answer with a village of the same name in another country (Open-Meteo
+ * returns "Arizona, El Salvador" before the US state), which looks like a bug to
+ * anyone typing a US state. These entries are matched exactly and shown first.
+ * Coordinates point at the regional capital so the forecast is representative.
+ * ------------------------------------------------------------------ */
+
+export const REGIONS = [
+  // United States
+  { name: 'Alabama', code: 'AL', country: 'United States', countryCode: 'US', lat: 32.3668, lon: -86.3, population: 5024279 },
+  { name: 'Alaska', code: 'AK', country: 'United States', countryCode: 'US', lat: 58.3019, lon: -134.4197, population: 733391 },
+  { name: 'Arizona', code: 'AZ', country: 'United States', countryCode: 'US', lat: 33.4484, lon: -112.074, population: 7151502 },
+  { name: 'Arkansas', code: 'AR', country: 'United States', countryCode: 'US', lat: 34.7465, lon: -92.2896, population: 3011524 },
+  { name: 'California', code: 'CA', country: 'United States', countryCode: 'US', lat: 38.5816, lon: -121.4944, population: 39538223 },
+  { name: 'Colorado', code: 'CO', country: 'United States', countryCode: 'US', lat: 39.7392, lon: -104.9903, population: 5773714 },
+  { name: 'Connecticut', code: 'CT', country: 'United States', countryCode: 'US', lat: 41.7658, lon: -72.6734, population: 3605944 },
+  { name: 'Delaware', code: 'DE', country: 'United States', countryCode: 'US', lat: 39.1582, lon: -75.5244, population: 989948 },
+  { name: 'Florida', code: 'FL', country: 'United States', countryCode: 'US', lat: 30.4383, lon: -84.2807, population: 21538187 },
+  { name: 'Georgia', code: 'GA', country: 'United States', countryCode: 'US', lat: 33.749, lon: -84.388, population: 10711908 },
+  { name: 'Hawaii', code: 'HI', country: 'United States', countryCode: 'US', lat: 21.3069, lon: -157.8583, population: 1455271 },
+  { name: 'Idaho', code: 'ID', country: 'United States', countryCode: 'US', lat: 43.615, lon: -116.2023, population: 1839106 },
+  { name: 'Illinois', code: 'IL', country: 'United States', countryCode: 'US', lat: 39.7817, lon: -89.6501, population: 12812508 },
+  { name: 'Indiana', code: 'IN', country: 'United States', countryCode: 'US', lat: 39.7684, lon: -86.1581, population: 6785528 },
+  { name: 'Iowa', code: 'IA', country: 'United States', countryCode: 'US', lat: 41.5868, lon: -93.625, population: 3190369 },
+  { name: 'Kansas', code: 'KS', country: 'United States', countryCode: 'US', lat: 39.0473, lon: -95.6752, population: 2937880 },
+  { name: 'Kentucky', code: 'KY', country: 'United States', countryCode: 'US', lat: 38.2009, lon: -84.8733, population: 4505836 },
+  { name: 'Louisiana', code: 'LA', country: 'United States', countryCode: 'US', lat: 30.4515, lon: -91.1871, population: 4657757 },
+  { name: 'Maine', code: 'ME', country: 'United States', countryCode: 'US', lat: 44.3106, lon: -69.7795, population: 1362359 },
+  { name: 'Maryland', code: 'MD', country: 'United States', countryCode: 'US', lat: 38.9784, lon: -76.4922, population: 6177224 },
+  { name: 'Massachusetts', code: 'MA', country: 'United States', countryCode: 'US', lat: 42.3601, lon: -71.0589, population: 7029917 },
+  { name: 'Michigan', code: 'MI', country: 'United States', countryCode: 'US', lat: 42.7325, lon: -84.5555, population: 10077331 },
+  { name: 'Minnesota', code: 'MN', country: 'United States', countryCode: 'US', lat: 44.9537, lon: -93.09, population: 5706494 },
+  { name: 'Mississippi', code: 'MS', country: 'United States', countryCode: 'US', lat: 32.2988, lon: -90.1848, population: 2961279 },
+  { name: 'Missouri', code: 'MO', country: 'United States', countryCode: 'US', lat: 38.5767, lon: -92.1735, population: 6154914 },
+  { name: 'Montana', code: 'MT', country: 'United States', countryCode: 'US', lat: 46.5891, lon: -112.0391, population: 1084225 },
+  { name: 'Nebraska', code: 'NE', country: 'United States', countryCode: 'US', lat: 40.8136, lon: -96.7026, population: 1961504 },
+  { name: 'Nevada', code: 'NV', country: 'United States', countryCode: 'US', lat: 39.1638, lon: -119.7674, population: 3104614 },
+  { name: 'New Hampshire', code: 'NH', country: 'United States', countryCode: 'US', lat: 43.2081, lon: -71.5376, population: 1377529 },
+  { name: 'New Jersey', code: 'NJ', country: 'United States', countryCode: 'US', lat: 40.2171, lon: -74.7429, population: 9288994 },
+  { name: 'New Mexico', code: 'NM', country: 'United States', countryCode: 'US', lat: 35.687, lon: -105.9378, population: 2117522 },
+  { name: 'New York', code: 'NY', country: 'United States', countryCode: 'US', lat: 42.6526, lon: -73.7562, population: 20201249 },
+  { name: 'North Carolina', code: 'NC', country: 'United States', countryCode: 'US', lat: 35.7796, lon: -78.6382, population: 10439388 },
+  { name: 'North Dakota', code: 'ND', country: 'United States', countryCode: 'US', lat: 46.8083, lon: -100.7837, population: 779094 },
+  { name: 'Ohio', code: 'OH', country: 'United States', countryCode: 'US', lat: 39.9612, lon: -82.9988, population: 11799448 },
+  { name: 'Oklahoma', code: 'OK', country: 'United States', countryCode: 'US', lat: 35.4676, lon: -97.5164, population: 3959353 },
+  { name: 'Oregon', code: 'OR', country: 'United States', countryCode: 'US', lat: 44.9429, lon: -123.0351, population: 4237256 },
+  { name: 'Pennsylvania', code: 'PA', country: 'United States', countryCode: 'US', lat: 40.2732, lon: -76.8867, population: 13002700 },
+  { name: 'Rhode Island', code: 'RI', country: 'United States', countryCode: 'US', lat: 41.824, lon: -71.4128, population: 1097379 },
+  { name: 'South Carolina', code: 'SC', country: 'United States', countryCode: 'US', lat: 34.0007, lon: -81.0348, population: 5118425 },
+  { name: 'South Dakota', code: 'SD', country: 'United States', countryCode: 'US', lat: 44.3683, lon: -100.351, population: 886667 },
+  { name: 'Tennessee', code: 'TN', country: 'United States', countryCode: 'US', lat: 36.1627, lon: -86.7816, population: 6910840 },
+  { name: 'Texas', code: 'TX', country: 'United States', countryCode: 'US', lat: 30.2672, lon: -97.7431, population: 29145505 },
+  { name: 'Utah', code: 'UT', country: 'United States', countryCode: 'US', lat: 40.7608, lon: -111.891, population: 3271616 },
+  { name: 'Vermont', code: 'VT', country: 'United States', countryCode: 'US', lat: 44.2601, lon: -72.5754, population: 643077 },
+  { name: 'Virginia', code: 'VA', country: 'United States', countryCode: 'US', lat: 37.5407, lon: -77.436, population: 8631393 },
+  { name: 'Washington', code: 'WA', country: 'United States', countryCode: 'US', lat: 47.0379, lon: -122.9007, population: 7705281, alt: ['Washington State'] },
+  { name: 'West Virginia', code: 'WV', country: 'United States', countryCode: 'US', lat: 38.3498, lon: -81.6326, population: 1793716 },
+  { name: 'Wisconsin', code: 'WI', country: 'United States', countryCode: 'US', lat: 43.0731, lon: -89.4012, population: 5893718 },
+  { name: 'Wyoming', code: 'WY', country: 'United States', countryCode: 'US', lat: 41.14, lon: -104.8202, population: 576851 },
+  { name: 'District of Columbia', code: 'DC', country: 'United States', countryCode: 'US', lat: 38.9072, lon: -77.0369, population: 689545, alt: ['Washington DC', 'Washington D.C.'] },
+
+  // Indonesia
+  { name: 'Aceh', code: '', country: 'Indonesia', countryCode: 'ID', lat: 5.5483, lon: 95.3238, population: 5274871, alt: ['Nanggroe Aceh Darussalam'] },
+  { name: 'Sumatera Utara', code: '', country: 'Indonesia', countryCode: 'ID', lat: 3.5952, lon: 98.6722, population: 14799461, alt: ['Sumatra Utara', 'North Sumatra'] },
+  { name: 'Sumatera Barat', code: '', country: 'Indonesia', countryCode: 'ID', lat: -0.9471, lon: 100.4172, population: 5534752, alt: ['Sumatra Barat', 'West Sumatra'] },
+  { name: 'Riau', code: '', country: 'Indonesia', countryCode: 'ID', lat: 0.5071, lon: 101.4478, population: 6394363 },
+  { name: 'Kepulauan Riau', code: '', country: 'Indonesia', countryCode: 'ID', lat: 0.9186, lon: 104.4666, population: 2064306, alt: ['Kepri', 'Riau Islands'] },
+  { name: 'Jambi', code: '', country: 'Indonesia', countryCode: 'ID', lat: -1.6101, lon: 103.6131, population: 3546909 },
+  { name: 'Bengkulu', code: '', country: 'Indonesia', countryCode: 'ID', lat: -3.8004, lon: 102.2655, population: 2010670 },
+  { name: 'Sumatera Selatan', code: '', country: 'Indonesia', countryCode: 'ID', lat: -2.9909, lon: 104.7565, population: 8467432, alt: ['Sumatra Selatan', 'Sumsel', 'South Sumatra'] },
+  { name: 'Kepulauan Bangka Belitung', code: '', country: 'Indonesia', countryCode: 'ID', lat: -2.1316, lon: 106.1169, population: 1455178, alt: ['Bangka Belitung'] },
+  { name: 'Lampung', code: '', country: 'Indonesia', countryCode: 'ID', lat: -5.4292, lon: 105.261, population: 9007848 },
+  { name: 'Banten', code: '', country: 'Indonesia', countryCode: 'ID', lat: -6.1104, lon: 106.15, population: 11904998 },
+  { name: 'DKI Jakarta', code: '', country: 'Indonesia', countryCode: 'ID', lat: -6.2088, lon: 106.8456, population: 10562088, alt: ['Jakarta'] },
+  { name: 'Jawa Barat', code: '', country: 'Indonesia', countryCode: 'ID', lat: -6.9175, lon: 107.6191, population: 48274162, alt: ['Jabar', 'West Java'] },
+  { name: 'Jawa Tengah', code: '', country: 'Indonesia', countryCode: 'ID', lat: -6.9667, lon: 110.4167, population: 36516035, alt: ['Jateng', 'Central Java'] },
+  { name: 'DI Yogyakarta', code: '', country: 'Indonesia', countryCode: 'ID', lat: -7.7956, lon: 110.3695, population: 3668719, alt: ['Yogyakarta', 'Jogja', 'DIY'] },
+  { name: 'Jawa Timur', code: '', country: 'Indonesia', countryCode: 'ID', lat: -7.2575, lon: 112.7521, population: 40665696, alt: ['Jatim', 'East Java'] },
+  { name: 'Bali', code: '', country: 'Indonesia', countryCode: 'ID', lat: -8.6705, lon: 115.2126, population: 4317404 },
+  { name: 'Nusa Tenggara Barat', code: '', country: 'Indonesia', countryCode: 'ID', lat: -8.5833, lon: 116.1167, population: 5320092, alt: ['NTB'] },
+  { name: 'Nusa Tenggara Timur', code: '', country: 'Indonesia', countryCode: 'ID', lat: -10.1772, lon: 123.607, population: 5325665, alt: ['NTT'] },
+  { name: 'Kalimantan Barat', code: '', country: 'Indonesia', countryCode: 'ID', lat: -0.0263, lon: 109.3425, population: 5414390, alt: ['Kalbar', 'West Kalimantan'] },
+  { name: 'Kalimantan Tengah', code: '', country: 'Indonesia', countryCode: 'ID', lat: -2.208, lon: 113.9165, population: 2669971, alt: ['Kalteng', 'Central Kalimantan'] },
+  { name: 'Kalimantan Selatan', code: '', country: 'Indonesia', countryCode: 'ID', lat: -3.3186, lon: 114.5944, population: 4073575, alt: ['Kalsel', 'South Kalimantan'] },
+  { name: 'Kalimantan Timur', code: '', country: 'Indonesia', countryCode: 'ID', lat: -0.5022, lon: 117.1536, population: 3766039, alt: ['Kaltim', 'East Kalimantan'] },
+  { name: 'Kalimantan Utara', code: '', country: 'Indonesia', countryCode: 'ID', lat: 2.8375, lon: 117.3667, population: 701784, alt: ['Kaltara', 'North Kalimantan'] },
+  { name: 'Sulawesi Utara', code: '', country: 'Indonesia', countryCode: 'ID', lat: 1.4748, lon: 124.8421, population: 2621923, alt: ['Sulut', 'North Sulawesi'] },
+  { name: 'Gorontalo', code: '', country: 'Indonesia', countryCode: 'ID', lat: 0.5435, lon: 123.0568, population: 1171681 },
+  { name: 'Sulawesi Tengah', code: '', country: 'Indonesia', countryCode: 'ID', lat: -0.8917, lon: 119.8707, population: 2985191, alt: ['Sulteng', 'Central Sulawesi'] },
+  { name: 'Sulawesi Barat', code: '', country: 'Indonesia', countryCode: 'ID', lat: -2.6748, lon: 118.8885, population: 1419424, alt: ['Sulbar', 'West Sulawesi'] },
+  { name: 'Sulawesi Selatan', code: '', country: 'Indonesia', countryCode: 'ID', lat: -5.1477, lon: 119.4327, population: 9073509, alt: ['Sulsel', 'South Sulawesi'] },
+  { name: 'Sulawesi Tenggara', code: '', country: 'Indonesia', countryCode: 'ID', lat: -3.945, lon: 122.4989, population: 2624625, alt: ['Sultra', 'Southeast Sulawesi'] },
+  { name: 'Maluku', code: '', country: 'Indonesia', countryCode: 'ID', lat: -3.6954, lon: 128.1814, population: 1848923 },
+  { name: 'Maluku Utara', code: '', country: 'Indonesia', countryCode: 'ID', lat: 0.7333, lon: 127.5833, population: 1282937, alt: ['Malut', 'North Maluku'] },
+  { name: 'Papua', code: '', country: 'Indonesia', countryCode: 'ID', lat: -2.5916, lon: 140.669, population: 4303319 },
+  { name: 'Papua Barat', code: '', country: 'Indonesia', countryCode: 'ID', lat: -0.8615, lon: 134.062, population: 1134114, alt: ['West Papua'] },
+];
+
+/** Keywords that only make sense as a country/region, never as a city. */
+const REGION_HINTS = new Map([
+  ['usa', 'US'], ['us', 'US'], ['u.s.', 'US'], ['u.s.a.', 'US'], ['united states', 'US'],
+  ['amerika', 'US'], ['amerika serikat', 'US'],
+  ['indonesia', 'ID'], ['indonesian', 'ID'],
+]);
+
+function matchRegionExact(query) {
+  const raw = String(query || '').trim();
+  const needle = normalize(raw);
+  if (!needle) return null;
+  // Two-letter codes ("AZ", "CA") only count when typed in capitals, so that
+  // ordinary words ("in", "id", "me") are not hijacked by a state code.
+  const wantsCode = /^[A-Z]{2}$/.test(raw);
+  for (const region of REGIONS) {
+    const names = [region.name, ...(region.alt || [])].filter(Boolean);
+    if (names.some((value) => normalize(value) === needle)) return region;
+    if (wantsCode && region.code === raw) return region;
+    // "arizona, us" / "arizona usa" → the region plus a country hint.
+    const base = normalize(region.name);
+    if (needle.startsWith(`${base},`) || needle.startsWith(`${base} `)) {
+      const rest = needle.slice(base.length).replace(/[,\s]+/g, ' ').trim();
+      const hint = REGION_HINTS.get(rest);
+      if (hint === region.countryCode) return region;
+    }
+  }
+  return null;
+}
+
+/**
+ * Turn a typed region name ("Arizona", "Jawa Barat", "Arizona, US") into a
+ * ready-to-use place, or null when the query is not a region name.
+ * @param {string} query
+ */
+export function matchRegion(query) {
+  const region = matchRegionExact(query);
+  if (!region) return null;
+  return {
+    id: `region-${normalize(region.name).replace(/[^a-z0-9]+/g, '-')}`,
+    name: region.name,
+    // The country is shown separately; repeating it here printed
+    // "United States · United States" in the search list.
+    region: '',
+    country: region.country,
+    countryCode: region.countryCode,
+    lat: region.lat,
+    lon: region.lon,
+    timezone: '',
+    population: region.population || 0,
+    kind: 'region',
+  };
+}
+
+const FEATURE_WEIGHT = {
+  PPLC: 70, // national capital
+  PPLA: 60, // regional capital
+  ADM1: 90, // state / province
+  PPLA2: 40,
+  ADM2: 30,
+  PPL: 10,
+  PPLX: 0,
+};
+
+/**
+ * Relevance score for one geocoder result. Exact names beat prefixes, big
+ * places beat hamlets, and an entry that only matched by accident (no name,
+ * region or country match at all) is pushed down.
+ * @param {object} place
+ * @param {string} query
+ */
+export function scorePlace(place, query) {
+  if (!place) return -Infinity;
+  const needle = normalize(query).trim();
+  const name = normalize(place.name);
+  const region = normalize(place.region);
+  const country = normalize(place.country);
+
+  let score = 0;
+  if (name === needle) score += 500;
+  else if (name.startsWith(needle)) score += 260;
+  else if (name.split(/[^a-z0-9]+/).includes(needle)) score += 200;
+  else if (name.includes(needle)) score += 120;
+  else score -= 200;
+
+  if (region && (region === needle || region.startsWith(needle))) score += 60;
+  if (country && country === needle) score += 150;
+
+  score += FEATURE_WEIGHT[place.featureCode] || 0;
+  score += Math.min(160, Math.log10((place.population || 0) + 10) * 32);
+  // A region entry flagged by kind wins over look-alike hamlets.
+  if (place.kind === 'region') score += 120;
+  return score;
+}
+
+/** Sort places by relevance for the typed query (stable for ties). */
+export function rankPlaces(list, query) {
+  return [...list].sort((a, b) => scorePlace(b, query) - scorePlace(a, query));
+}

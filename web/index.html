@@ -6,6 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0b1524">
   <meta name="color-scheme" content="dark">
+  <!-- The key-less narration endpoint only plays when no referrer is sent. -->
+  <meta name="referrer" content="no-referrer">
   <link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
   <link rel="preconnect" href="https://geocoding-api.open-meteo.com" crossorigin>
   <link rel="preconnect" href="https://basemaps.cartocdn.com" crossorigin>
@@ -435,6 +437,8 @@
             Ketik nama kota, kecamatan, kode pos, atau koordinat lat,lon — berlaku untuk seluruh dunia.
           </p>
           <p id="selected-place" class="selected-place" hidden></p>
+          <a id="geo-newtab" class="link-btn" target="_blank" rel="noopener" hidden
+             data-i18n="setup.openNewTab">Buka di tab baru</a>
         </div>
 
         <div class="option-grid">
@@ -471,6 +475,16 @@
               <span class="toggle"></span>
               <span data-i18n="setup.music">Musik latar</span>
             </label>
+          </fieldset>
+
+          <fieldset class="option option-wide">
+            <legend data-i18n="setup.tts">Narasi suara</legend>
+            <select id="tts-select" class="select-input">
+              <option value="off" data-i18n="tts.off">Mati</option>
+              <option value="id" data-i18n="tts.id">Indonesia</option>
+              <option value="en-US" data-i18n="tts.enUS">English (US)</option>
+              <option value="en-GB" data-i18n="tts.enGB">English (UK)</option>
+            </select>
           </fieldset>
         </div>
 
