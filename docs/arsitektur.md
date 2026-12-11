@@ -62,10 +62,12 @@ Tayangan digambar pada kanvas tetap 1920×1080 yang diskalakan dengan
    (`Music.duck`) selama narasi berbicara; `cancel()` selalu melepas duck
    supaya musik tidak ikut senyap setelahnya.
 4. **Durasi tayang mengikuti narasi** — `speak()` mengembalikan promise yang
-   selesai saat potongan terakhir habis diputar. `app.js` menghitung
-   `estimateSpeechMs` (≈14 karakter/detik + satu round trip per potongan),
-   memperpanjang durasi halaman bila perlu (maks +12 detik), lalu tetap menunggu
-   promise itu (maks +4 detik) sebelum berganti halaman. Sebelumnya
+   selesai saat potongan terakhir habis diputar. Halaman **ditunggu sampai suara
+   benar-benar selesai**; satu-satunya batas adalah pengaman 30 detik untuk
+   potongan yang macet (`chunkTimeoutMs` 20 detik per potongan). Perkiraan
+   durasi memakai `Speech.estimate()`: angka bawaan 12 karakter/detik + 0,9
+   detik latensi, lalu **diukur dari pemutaran nyata** (`learn()`, EWMA) sehingga
+   suara lambat otomatis memperpanjang tayang halaman berikutnya. Sebelumnya
    `speech.cancel()` dipanggil tepat di batas halaman sehingga kalimat terakhir
    selalu terpotong.
 5. **Tahan gangguan** — potongan berikutnya di-*prefetch* saat potongan sekarang

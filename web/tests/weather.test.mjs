@@ -706,3 +706,53 @@ test('an unreachable service stops after the first chunk', async () => {
   assert.equal(await done, false);
   assert.equal(audio.count, 1, 'no point in hammering a dead service');
 });
+
+test('the voice pace is learned from real playback', () => {
+  const speech = new Speech();
+  const script = 'a'.repeat(110);
+  const before = speech.estimate(script);
+  assert.ok(Math.abs(before - estimateSpeechMs(script)) < 1, 'defaults are used until something played');
+
+  // The real chunk took 11 s for 110 characters (~10 chars/s, 0.8 s latency).
+  speech.learn(110, { playedMs: 11000, latencyMs: 800 });
+  const rate = speech.rateCharsPerSecond;
+  assert.ok(rate > 8 && rate < 13, `learned rate ${rate} chars/s`);
+  const after = speech.estimate(script);
+  assert.ok(after > before, 'a slow voice must extend the page hold');
+  assert.ok(after >= 11000, `estimate ${after} must cover the measured 11 s`);
+
+  // Noise (an instantly finished element) is ignored.
+  const stable = speech.rateCharsPerSecond;
+  speech.learn(50, { playedMs: 90, latencyMs: 10 });
+  assert.equal(speech.rateCharsPerSecond, stable);
+  speech.learn(50, null);
+  assert.equal(speech.rateCharsPerSecond, stable);
+});
+
+test('a hung chunk cannot freeze the narration queue', async () => {
+  class HungAudio {
+    constructor() { this._onended = null; this._onerror = null; }
+    set onended(fn) { this._onended = fn; }
+    get onended() { return this._onended; }
+    set onerror(fn) { this._onerror = fn; }
+    get onerror() { return this._onerror; }
+    set src(value) { this._src = value; }   // never ends, never errors
+    get src() { return this._src || ''; }
+    load() {}
+    play() { return Promise.resolve(); }
+    pause() {}
+    removeAttribute() {}
+  }
+
+  const errors = [];
+  const speech = new Speech({ onError: (error) => errors.push(error) });
+  speech.setVoice('en-GB');
+  speech.chunkTimeoutMs = 120;
+  speech.audio = new HungAudio();
+
+  const done = speech.speak('This chunk never finishes playing.');
+  const result = await done;
+  assert.equal(result, false, 'a timeout is reported as a failure');
+  assert.equal(errors.length, 1);
+  assert.equal(speech.speaking, false);
+});

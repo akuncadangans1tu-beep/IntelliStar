@@ -71,8 +71,10 @@ let runToken = 0;
    stalled request can never freeze the show. */
 const GREETING_HOLD_MS = 2700;
 const GREETING_GRACE_MS = 4500;
-const NARRATION_GRACE_MS = 4000;
-const NARRATION_EXTEND_MAX_MS = 12000;
+/* Hard cap only for a chunk that hangs; normal narration is waited for, so a
+   slow voice is heard to the end instead of being cut at the page boundary. */
+const NARRATION_HARD_CAP_MS = 30000;
+const NARRATION_EXTEND_MAX_MS = 16000;
 const timers = new Map();
 let clockTimer = null;
 let musicTimer = null;
@@ -1236,10 +1238,14 @@ function narrate(page, script = scriptFor(page)) {
   return speech.speak(script);
 }
 
-/** Page hold time that also fits the narration, capped. */
+/**
+ * Page hold time that also fits the narration. Uses the rate the voice actually
+ * spoke at last time (`speech.estimate`) instead of a fixed guess, so the bar
+ * and the voice stay together even on a slow link.
+ */
 function narrationHold(baseMs, script) {
   if (!script) return baseMs;
-  const needed = estimateSpeechMs(script) + 400;
+  const needed = (speech.estimate ? speech.estimate(script) : estimateSpeechMs(script)) + 500;
   return Math.min(baseMs + NARRATION_EXTEND_MAX_MS, Math.max(baseMs, needed));
 }
 
@@ -1317,15 +1323,16 @@ async function playSegments(segments, startIndex, token) {
     if (!(await sleep(holdMs, token))) return;
 
     if (narration) {
-      // The estimate is only an estimate: hold the page until the audio really
-      // stops, capped so a stuck request cannot freeze the loop.
+      // Wait for the voice to actually finish. The only escape hatch is a hard
+      // cap for a chunk that hangs (Speech also times such a chunk out), so a
+      // sentence is never cut off just because the page's clock ran out.
       const result = await Promise.race([
         narration,
-        sleep(NARRATION_GRACE_MS, token).then(() => 'timeout'),
+        sleep(NARRATION_HARD_CAP_MS, token).then(() => 'timeout'),
       ]);
       if (token !== runToken) return;
       if (result === 'timeout') {
-        console.warn('[IntelliStar] narration did not finish before the page changed');
+        console.warn('[IntelliStar] narration stalled for 30 s; skipping the rest');
         speech.cancel();
       }
     }
