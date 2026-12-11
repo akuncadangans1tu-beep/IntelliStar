@@ -44,6 +44,14 @@ const state = {
   logoOrder: [],
 };
 
+/* Where the show is, so a hidden tab can pause and resume it. */
+const stage = {
+  active: false,
+  segments: [],
+  index: 0,
+  pausedIndex: null,
+};
+
 const music = new Music();
 
 const speech = new Speech({
@@ -63,7 +71,7 @@ let runToken = 0;
    stalled request can never freeze the show. */
 const GREETING_HOLD_MS = 2700;
 const GREETING_GRACE_MS = 4500;
-const NARRATION_GRACE_MS = 2500;
+const NARRATION_GRACE_MS = 4000;
 const NARRATION_EXTEND_MAX_MS = 12000;
 const timers = new Map();
 let clockTimer = null;
@@ -867,6 +875,14 @@ const PAGE_EXIT_LEFT = 'translate3d(-101%, 0, 0)';
 
 function preparePage(el, first) {
   if (!el) return;
+  // Only one page may be on stage. A throttled background tab can otherwise
+  // leave two pages at the origin at once, which is the garbled "two forecasts
+  // on top of each other" screen seen after switching tabs.
+  document.querySelectorAll('.page-container').forEach((page) => {
+    if (page === el) return;
+    page.style.transition = 'none';
+    page.style.transform = PAGE_ENTER_RIGHT;
+  });
   // Belt and braces: the entrance is transform-only, so the resting position
   // must be the panel origin. Any leftover left/top (from a stylesheet or an
   // older cached bundle) would park the page outside #content-frame's
@@ -1075,19 +1091,26 @@ function revealChrome() {
   revealTimeline();
 }
 
-function resetStage() {
-  stopClock();
-  hideCrawl();
-  clearTimeout(hintTimer);
-  $('run-hint').classList.remove('is-visible');
-  $('source-badge').classList.remove('is-visible');
-
+/** Clear every page offset and transform, back to the off-frame resting state. */
+function resetPages() {
   document.querySelectorAll('.page-container').forEach((page) => {
     page.style.transition = '';
     page.style.transform = '';
     page.style.left = '';
     page.style.top = '';
   });
+}
+
+function resetStage() {
+  stage.active = false;
+  stage.pausedIndex = null;
+  stopClock();
+  hideCrawl();
+  clearTimeout(hintTimer);
+  $('run-hint').classList.remove('is-visible');
+  $('source-badge').classList.remove('is-visible');
+
+  resetPages();
   document.querySelectorAll('.cc-vertical-group').forEach((group) => {
     group.style.transform = '';
   });
@@ -1230,6 +1253,11 @@ async function runShow() {
   const segments = buildSegments(state.flavor, { alerts: state.alerts.length, isDay: vm.isDay });
   state.segments = segments;
   buildTimeline(segments);
+  // From here on the stage is live: a hidden tab pauses and resumes it, even
+  // if the pause lands in the middle of the greeting.
+  stage.active = true;
+  stage.index = 0;
+  stage.pausedIndex = null;
 
   revealGreeting();
   let greetingSpeech = null;
@@ -1258,8 +1286,21 @@ async function runShow() {
 
   startPerfWatch(token);
 
-  for (let i = 0; i < segments.length; i += 1) {
+  await playSegments(segments, 0, token);
+  if (token !== runToken) return;
+  await endShow(token);
+}
+
+/**
+ * Play the pages from `startIndex` to the end. Split out of runShow() so a tab
+ * that was hidden can resume on the page it was showing.
+ */
+async function playSegments(segments, startIndex, token) {
+  stage.active = true;
+  stage.segments = segments;
+  for (let i = startIndex; i < segments.length; i += 1) {
     if (token !== runToken) return;
+    stage.index = i;
     const segment = segments[i];
     const page = $(segment.page);
     setTimelinePosition(i, segments);
@@ -1283,7 +1324,10 @@ async function runShow() {
         sleep(NARRATION_GRACE_MS, token).then(() => 'timeout'),
       ]);
       if (token !== runToken) return;
-      if (result === 'timeout') speech.cancel();
+      if (result === 'timeout') {
+        console.warn('[IntelliStar] narration did not finish before the page changed');
+        speech.cancel();
+      }
     }
 
     hidePage(page);
@@ -1291,12 +1335,44 @@ async function runShow() {
     if (!(await sleep(650, token))) return;
     resetProgress();
   }
+}
 
+/**
+ * Rebuild the stage and continue from the page that was interrupted. A hidden
+ * tab stops every timer (browsers throttle them to once a minute), so the show
+ * is paused instead of racing through several pages on return.
+ */
+async function resumeShow(index) {
+  const segments = stage.segments;
+  if (!segments.length) return;
+  cancelRun();
+  const token = runToken;
+  resetPages();
+  revealChrome();
+  revealTimeline();
+  showCrawl();
+  if (!(await sleep(400, token))) return;
+  if (token !== runToken) return;
+  await playSegments(segments, Math.min(Math.max(index, 0), segments.length - 1), token);
   if (token !== runToken) return;
   await endShow(token);
 }
 
+function handleVisibility() {
+  if (document.hidden) {
+    if (!stage.active) return;
+    stage.pausedIndex = stage.index;
+    cancelRun();
+    return;
+  }
+  if (stage.pausedIndex === null) return;
+  const index = stage.pausedIndex;
+  stage.pausedIndex = null;
+  resumeShow(index);
+}
+
 async function endShow(token) {
+  stage.active = false;
   speech.cancel();
   hideCrawl();
   ['infobar-twc-logo', 'infobar-local-logo', 'infobar-location-container', 'infobar-time-container'].forEach((id) => {
@@ -1462,6 +1538,8 @@ function init() {
       }
     });
   }
+
+  document.addEventListener('visibilitychange', handleVisibility);
 
   if (params.get('autostart') === '1') {
     // Still requires a gesture for audio, but starts the search/forecast flow.

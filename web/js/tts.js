@@ -136,6 +136,7 @@ export class Speech {
     this.token = 0;
     this.settle = null;
     this.abortPlay = null;
+    this.preloader = null;
     this.onStart = onStart || (() => {});
     this.onEnd = onEnd || (() => {});
     this.onError = onError || (() => {});
@@ -261,6 +262,24 @@ export class Speech {
     });
   }
 
+  /**
+   * Warm the HTTP cache for the chunk that comes next. Playback latency is the
+   * main reason a sentence ran past the end of its page, so the next request is
+   * started while the current chunk is still playing.
+   */
+  prefetch(text) {
+    if (!text || typeof Audio !== 'function') return;
+    try {
+      if (!this.preloader) this.preloader = new Audio();
+      const code = this.voice.tl || this.voice.fallbackTl;
+      this.preloader.preload = 'auto';
+      this.preloader.src = this.urlFor(text, code);
+      this.preloader.load();
+    } catch {
+      /* prefetching is best effort */
+    }
+  }
+
   async playChunk(text, token = this.token) {
     const codes = [this.voice.tl, this.voice.fallbackTl].filter(Boolean)
       .filter((code, index, list) => list.indexOf(code) === index);
@@ -280,15 +299,23 @@ export class Speech {
     this.running = true;
     this.onStart();
     let failed = false;
+    let index = 0;
     while (this.queue.length && token === this.token) {
-      const chunk = this.queue.shift();
+      const chunk = this.queue[0];
+      this.prefetch(this.queue[1]);
       try {
         await this.playChunk(chunk, token);
       } catch (error) {
         failed = true;
         this.onError(error);
-        break;
+        // The very first chunk failing means the service is unreachable, so
+        // there is no point in going on. A later chunk failing (a 403 or a
+        // dropped connection) should not swallow the rest of the script.
+        if (index === 0) break;
       }
+      if (token !== this.token) return;
+      this.queue.shift();
+      index += 1;
     }
     // Superseded or cancelled: cancel() already cleaned up and settled.
     if (token !== this.token) return;
