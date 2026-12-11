@@ -118,7 +118,7 @@ export function narrationFor(page, vm, lang, extra = {}) {
  * Measured from the endpoint: ~14 characters per second at `ttsspeed=0.92`,
  * plus one network round trip per chunk.
  */
-export function estimateSpeechMs(text, { charsPerSecond = 14, latencyMs = 550 } = {}) {
+export function estimateSpeechMs(text, { charsPerSecond = 12, latencyMs = 900 } = {}) {
   const clean = String(text ?? '').replace(/\s+/g, ' ').trim();
   if (!clean) return 0;
   const chunks = chunkText(clean).length;
@@ -137,6 +137,10 @@ export class Speech {
     this.settle = null;
     this.abortPlay = null;
     this.preloader = null;
+    /* Measured from real playback, so slow voices/links adjust the timing. */
+    this.rateCharsPerSecond = null;
+    this.latencyMs = null;
+    this.chunkTimeoutMs = 20000;
     this.onStart = onStart || (() => {});
     this.onEnd = onEnd || (() => {});
     this.onError = onError || (() => {});
@@ -209,6 +213,30 @@ export class Speech {
     if (wasRunning) this.onEnd(false);
   }
 
+  /**
+   * Speaking time for a script using the measured rate once one chunk has
+   * played, and the documented defaults before that.
+   */
+  estimate(text) {
+    return estimateSpeechMs(text, {
+      charsPerSecond: this.rateCharsPerSecond || undefined,
+      latencyMs: this.latencyMs == null ? undefined : this.latencyMs,
+    });
+  }
+
+  /** Learn from a chunk that really played (voice pace and request latency). */
+  learn(chars, stats) {
+    if (!stats || !Number.isFinite(stats.playedMs) || stats.playedMs < 400) return;
+    const rate = Math.min(22, Math.max(6, (chars / stats.playedMs) * 1000));
+    this.rateCharsPerSecond = this.rateCharsPerSecond
+      ? this.rateCharsPerSecond * 0.6 + rate * 0.4
+      : rate;
+    if (Number.isFinite(stats.latencyMs)) {
+      const latency = Math.min(5000, Math.max(0, stats.latencyMs));
+      this.latencyMs = this.latencyMs == null ? latency : this.latencyMs * 0.6 + latency * 0.4;
+    }
+  }
+
   urlFor(text, tl) {
     const params = new URLSearchParams({
       ie: 'UTF-8',
@@ -224,37 +252,58 @@ export class Speech {
     return new Promise((resolve, reject) => {
       if (!this.audio) this.audio = new Audio();
       const audio = this.audio;
+      const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+      const startedAt = now();
+      let playedAt = null;
       let settled = false;
+      let timer = null;
+      const clearTimer = () => {
+        if (timer) clearTimeout(timer);
+        timer = null;
+      };
       const done = () => {
         if (settled) return;
         settled = true;
+        clearTimer();
         audio.onended = null;
         audio.onerror = null;
-        resolve();
+        const endedAt = now();
+        resolve({
+          latencyMs: playedAt === null ? null : playedAt - startedAt,
+          playedMs: playedAt === null ? null : endedAt - playedAt,
+        });
       };
       const fail = (event) => {
         if (settled) return;
         settled = true;
+        clearTimer();
         audio.onended = null;
         audio.onerror = null;
         // A cancelled chunk is not a failure: do not toast "voice
         // unavailable" when the show simply moved on.
-        if (token !== this.token) resolve();
+        if (token !== this.token) resolve({ latencyMs: null, playedMs: null });
         else reject(new Error(event?.type || 'audio error'));
       };
       this.abortPlay = () => {
         if (settled) return;
         settled = true;
-        resolve();
+        clearTimer();
+        resolve({ latencyMs: null, playedMs: null });
       };
       audio.onended = done;
       audio.onerror = fail;
+      // A chunk that never starts (a hung request) must not freeze the show.
+      timer = setTimeout(() => fail({ type: 'timeout' }), this.chunkTimeoutMs);
       try {
         audio.src = url;
         audio.load();
         const played = audio.play();
         if (played && typeof played.then === 'function') {
-          played.catch(fail);
+          played.then(() => {
+            if (playedAt === null) playedAt = now();
+          }).catch(fail);
+        } else {
+          playedAt = now();
         }
       } catch (error) {
         fail(error);
@@ -286,8 +335,7 @@ export class Speech {
     let lastError = null;
     for (const code of codes) {
       try {
-        await this.playOnce(this.urlFor(text, code), token);
-        return;
+        return await this.playOnce(this.urlFor(text, code), token);
       } catch (error) {
         lastError = error;
       }
@@ -304,7 +352,8 @@ export class Speech {
       const chunk = this.queue[0];
       this.prefetch(this.queue[1]);
       try {
-        await this.playChunk(chunk, token);
+        const stats = await this.playChunk(chunk, token);
+        this.learn(chunk.length, stats);
       } catch (error) {
         failed = true;
         this.onError(error);
