@@ -258,6 +258,7 @@ produk tersebut menjadi definisi segmen:
 | `Local_Tonight` | `tonight` | 10 s |
 | `Local_Tomorrow` | `tomorrow`, `tomorrowNight` | 10 s |
 | `Local_7Day` | `outlook` | 13 s |
+
 | `Local_Alert` | `singleAlert`, `multipleAlerts` | 7 s |
 | `Local_Regional` | `regional` | 9 s |
 | `Local_Almanac` | `almanac` | 8 s |
@@ -286,11 +287,18 @@ flavor asli tidak pernah dimutasi.
 - `buildForecastUrl` meminta 8 hari, `timezone=auto`, satuan metrik.
 - `fetchForecastRaw`: Open-Meteo → `/api/forecast` → `null` (pemanggil memakai
   demo).
-- `searchPlaces`: koordinat `lat,lon`, nama wilayah (`matchRegion`), Open-Meteo
+- `searchPlaces`: koordinat `lat,lon`, nama wilayah (`matchRegion`), **GeoNames**
+  (`name_startsWith`, `featureClass=P`, `orderby=population`), Open-Meteo
   Geocoding, Photon (kode pos dan alamat), proxy lokal, lalu daftar kota
-  offline. Semua hasil digabung lewat `rankPlaces` (kecocokan nama persis >
+  offline. Ketiga layanan dijalankan **paralel** (`Promise.allSettled`) dan
+  digabung; satu layanan yang mati tidak menghapus hasil yang lain. Semua hasil digabung lewat `rankPlaces` (kecocokan nama persis >
   awalan > kata utuh, bobot jenis tempat `ADM1`/`PPLC`/`PPLA`, lalu populasi
   `log10`), bukan diurutkan populasinya saja.
+- **Pemilih hasil pencarian**: `renderSuggestions` menambahkan baris kepala
+  (`N hasil untuk “kata kunci”`), menandai tempat yang sedang dipilih, dan
+  `onStart` **tidak** lagi mengambil `results[0]` bila ada lebih dari satu
+  kecocokan — daftar ditampilkan dan tayangan menunggu pilihan pengguna. Enter
+  pada daftar yang belum disorot hanya menyorot hasil pertama.
 - `js/places.js` menyimpan tabel wilayah: 50 negara bagian AS + DC dan 34
   provinsi Indonesia beserta koordinat ibu kota wilayah. Mengetik "Arizona",
   "AZ" (huruf besar), atau "Arizona, US" langsung menghasilkan Arizona, United
@@ -309,10 +317,26 @@ flavor asli tidak pernah dimutasi.
   PM2.5/PM10/O₃/NO₂/SO₂/CO. Gagal → `null`, dan halaman udara otomatis
   dilewati dari flavor (bukan halaman kosong).
 - `fetchAlerts`: `/api/alerts` (US saja).
+- `/api/geocode`: proxy yang kini juga memanggil GeoNames (username dari
+  `INTELLISTAR_GEONAMES_USER`, bawaan `demo`), menggabungkan hasil dengan
+  Open-Meteo, membuang duplikat (nama + koordinat 2 desimal) lalu
+  memperingkatnya. Galat/quota GeoNames diabaikan agar pencarian tetap hidup.
 - `/api/tts` (POST, `server.py`): proxy + cache 8 jam untuk layanan EAS Tools
   TTS. Menerima JSON `{text, voice}` atau form, membatasi 1200 karakter, dan
   mengembalikan audio biner dengan `Content-Type` aslinya.
 - `fetchRadarFrames`: RainViewer, di-cache 5 menit.
+
+### Halaman 7 Hari
+
+- Satu baris **flex** berisi tujuh kolom sama lebar (`.outlook-strip` →
+  `.outlook-day { flex: 1 1 0 }`). Sebelumnya dua kontainer mengambang dengan
+  lebar tetap (350 px + 880 px); bila kerangka menyempit, dua hari terakhir
+  terdorong keluar bingkai sehingga halaman tampak hanya berisi lima hari.
+- `.day-icon` memakai flex agar ikon tidak pernah melampaui kolom, dan media
+  query menyusutkan angka pada layar sempit.
+- Saat ending, halaman keluar lebih dulu (`hidePage`) sebelum slogan
+  `#ItsAmazingOutThere` muncul, jadi tulisan besar itu tidak lagi menumpuk di
+  atas angka prakiraan.
 
 ### `js/regional.js` — peta regional
 

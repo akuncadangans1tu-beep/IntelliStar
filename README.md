@@ -23,6 +23,7 @@ Proyek ini menggabungkan dua sumber inspirasi:
 | Durasi tayangan | Pilihan panjang tayangan **60 / 90 / 120 detik** (atau bawaan). Seluruh halaman diskalakan proporsional, tiap halaman dikurung 5–18 detik agar tidak ada yang sekilas atau menggantung. |
 | Garis data bawah (LDL) | Strip bawah ala IntelliStar 1: teks berjalan plus blok observasi bergilir (suhu/terasa, lembap/titik embun, angin/hembusan, tekanan/jarak pandang). Mode **crawl + observasi**, **observasi saja**, **crawl saja**, atau **mati**. |
 | Almanak & kualitas udara | Halaman **Almanak** (matahari terbit/terbenam, panjang siang, indeks UV) dan **Kualitas Udara** (AQI skala US EPA dengan warna per pita) — dua produk khas IntelliStar 1. Data AQI dari Open-Meteo Air Quality, tanpa kunci API. |
+| Pencarian tempat | **GeoNames** (tanpa API key, cukup username), digabung dengan Open-Meteo Geocoding + Photon (kode pos/alamat) lalu diperingkat. Daftar hasil bisa dipilih sendiri; nama besar tetap didahulukan. |
 | Cuaca global | Open-Meteo (tanpa API key) untuk kota, kecamatan, atau koordinat `lat,lon`. Kode pos/alamat dicari lewat Photon bila tersedia di OpenStreetMap. Nama wilayah juga dikenali: 50 negara bagian AS + DC dan 34 provinsi Indonesia (mis. "Arizona" → Arizona, United States; "Jawa Barat" → Indonesia) memakai koordinat ibu kota wilayah. Ada pencarian offline bawaan. |
 | Lokasi saya | Geolokasi browser + reverse geocoding. |
 | Radar global | Ubin radar RainViewer di atas peta **Esri** (tanpa kunci API — CARTO kini mewajibkan kunci), animasi 2 jam, marker lokasi. Ubin asli dibatasi zoom 7 (batas gratis RainViewer) lalu diperbesar Leaflet, jadi tidak muncul kotak "Zoom Level Not Supported". Fallback rapi bila offline. |
@@ -57,7 +58,12 @@ Opsi lain:
 python3 server.py --port 8080        # ganti port
 PORT=3000 python3 server.py          # lewat environment variable
 python3 server.py --host 127.0.0.1   # hanya lokal
+INTELLISTAR_GEONAMES_USER=akun_saya python3 server.py   # username GeoNames sendiri
 ```
+
+Pencarian memakai GeoNames. Tanpa konfigurasi, proxy server memakai akun `demo`
+bawaan GeoNames yang kuotanya kecil; untuk pemakaian rutin, buat akun gratis di
+<https://www.geonames.org/login> lalu isi `INTELLISTAR_GEONAMES_USER`.
 
 ### Docker
 
@@ -93,7 +99,7 @@ Front-end berupa modul ES, jadi perlu disajikan lewat HTTP. `file://` tidak didu
 ## Cara pakai
 
 1. Pilih bahasa **Indonesia** atau **English**.
-2. Cari lokasi — ketik nama kota, kecamatan, kode pos, alamat, atau koordinat `-2.99,104.75`. Tidak ada daftar kota bawaan di layar; pencarian berlaku global. Bisa juga klik **Lokasi saya**.
+2. Cari lokasi — ketik nama kota, kecamatan, kode pos, alamat, atau koordinat `-2.99,104.75`. Pencarian memakai **GeoNames** (plus Open-Meteo dan Photon sebagai pelengkap) dan berlaku global. Bila ada beberapa tempat yang cocok, daftar hasil muncul dan Anda **memilih sendiri** — hasil pertama tidak lagi dipilih diam-diam. Bisa juga klik **Lokasi saya**.
 3. Atur satuan, durasi tayangan, dan musik.
 4. Pilih **Narasi suara** bila ingin suara (Mati / Indonesia / English US / English UK).
 5. Klik **Mulai tayangan**.

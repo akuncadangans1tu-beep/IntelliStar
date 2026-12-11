@@ -28,11 +28,14 @@ import {
 } from '../js/weather.js';
 import { generateDemoForecast } from '../js/demo.js';
 import {
+  buildGeoNamesUrl,
   buildForecastUrl,
   fetchAirQuality,
   fetchAlerts,
   fetchMultiPointCurrent,
   fetchNearbyCities,
+  geonamesFeatureCode,
+  normalizeGeoNamesPlace,
   searchPlaces,
 } from '../js/api.js';
 import { applyScene } from '../js/scene.js';
@@ -1227,4 +1230,132 @@ test('the setup screen explains which voice is used', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(html.includes('data-i18n="tts.easHint"'));
   assert.ok(html.includes('value="en-US"'));
+});
+
+/* ------------------------------------------------------------------ *
+ * GeoNames place search
+ * ------------------------------------------------------------------ */
+
+test('GeoNames is queried keylessly with a prefix search', () => {
+  const url = new URL(buildGeoNamesUrl('Palem', 'id', 'tester'));
+  assert.equal(url.origin + url.pathname, 'https://secure.geonames.org/searchJSON');
+  assert.equal(url.searchParams.get('name_startsWith'), 'Palem');
+  assert.equal(url.searchParams.get('username'), 'tester');
+  assert.equal(url.searchParams.get('featureClass'), 'P');
+  assert.equal(url.searchParams.get('orderby'), 'population');
+  assert.equal(url.searchParams.get('lang'), 'id');
+  assert.equal(url.searchParams.get('apikey'), null, 'GeoNames needs no API key');
+  assert.equal(new URL(buildGeoNamesUrl('Miami', 'en')).searchParams.get('lang'), 'en');
+});
+
+test('GeoNames records become the same place shape as the other sources', () => {
+  const place = normalizeGeoNamesPlace({
+    geonameId: 1633,
+    name: 'Palembang',
+    lat: '-2.91667',
+    lng: '104.7458',
+    countryName: 'Indonesia',
+    countryCode: 'id',
+    adminName1: 'Sumatera Selatan',
+    population: 1700000,
+    fcode: 'PPLA2',
+  });
+  assert.equal(place.id, 'gn-1633');
+  assert.equal(place.name, 'Palembang');
+  assert.equal(place.region, 'Sumatera Selatan');
+  assert.equal(place.country, 'Indonesia');
+  assert.equal(place.countryCode, 'ID');
+  assert.equal(place.lat, -2.91667);
+  assert.equal(place.lon, 104.7458);
+  assert.equal(place.population, 1700000);
+  assert.equal(place.featureCode, 'PPLA2');
+  assert.equal(place.source, 'geonames');
+  assert.equal(normalizeGeoNamesPlace({ name: 'Nowhere' }), null, 'records without coordinates are dropped');
+  assert.equal(geonamesFeatureCode('PPLC'), 'PPLC');
+  assert.equal(geonamesFeatureCode('PPLA3'), 'PPLA2');
+  assert.equal(geonamesFeatureCode(undefined), 'PPL');
+});
+
+test('a GeoNames hit is merged into the search results', async () => {
+  const originalFetch = globalThis.fetch;
+  const hosts = [];
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    hosts.push(new URL(url).host);
+    if (url.includes('secure.geonames.org')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          geonames: [
+            { geonameId: 1213, name: 'Palembang', lat: '-2.99', lng: '104.75', countryName: 'Indonesia', countryCode: 'ID', adminName1: 'Sumatera Selatan', population: 1700000, fcode: 'PPLA2' },
+            { geonameId: 1214, name: 'Palembang Dua', lat: '-3.2', lng: '104.2', countryName: 'Indonesia', countryCode: 'ID', adminName1: 'Sumatera Selatan', population: 2000, fcode: 'PPL' },
+          ],
+        }),
+      };
+    }
+    if (url.includes('geocoding-api.open-meteo.com')) {
+      return { ok: true, status: 200, json: async () => ({ results: [] }) };
+    }
+    if (url.includes('photon.komoot.io')) {
+      return { ok: true, status: 200, json: async () => ({ features: [] }) };
+    }
+    throw new Error(`unexpected ${url}`);
+  };
+  try {
+    // "Tekamah" is not in the offline list, so the network chain runs.
+    const results = await searchPlaces('Tekamah', 'en');
+    assert.ok(hosts.some((host) => host === 'secure.geonames.org'), 'GeoNames was asked');
+    const names = results.map((place) => place.name);
+    assert.ok(names.includes('Palembang'));
+    assert.ok(names.includes('Palembang Dua'));
+    assert.equal(results[0].name, 'Palembang', 'the biggest place ranks first');
+    assert.ok(results[0].lat < 0 && results[0].lon > 100);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+/* ------------------------------------------------------------------ *
+ * 7 day outlook layout
+ * ------------------------------------------------------------------ */
+
+test('the seven day strip is one flex row instead of floats', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('id="forecast-container"'), 'a single strip container');
+  assert.equal(html.includes('forecast-left-container'), false, 'no split containers');
+  assert.equal(html.includes('forecast-right-container'), false);
+  assert.equal(html.includes('style="float: right;"'), false, 'no inline floats');
+  for (let day = 0; day < 7; day += 1) {
+    assert.ok(html.includes(`id="day${day}-container"`), `day ${day} exists`);
+  }
+  assert.equal(html.includes('day7-container'), false);
+
+  const css = await readFile(new URL('../css/outlook.css', import.meta.url), 'utf8');
+  assert.ok(/\.outlook-strip\s*\{[^}]*display:\s*flex/.test(css), 'the strip is a flex row');
+  assert.ok(/\.outlook-day\s*\{[^}]*flex:\s*1 1 0/.test(css), 'days share the width equally');
+  assert.equal(/width:\s*172px/.test(css), false, 'no fixed column width that can overflow');
+
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes("hidePage($('7day-page'))"), 'the page leaves before the ending slogan');
+  assert.ok(app.includes("$('forecast-container').classList.add('hidden')"));
+});
+
+test('the suggestion list is an explicit picker', async () => {
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes("'setup.results'"), 'the list announces how many results there are');
+  assert.ok(app.includes("renderSuggestions(results, typed)"), 'an ambiguous query opens the list');
+  assert.ok(app.includes("if (results.length > 1)"), 'the first result is no longer picked silently');
+  assert.ok(app.includes("setActiveSuggestion(0)"), 'Enter highlights instead of blind-submitting');
+
+  const css = await readFile(new URL('../css/setup.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('.suggestion-head'));
+  assert.ok(css.includes('.suggestion-badge'));
+
+  for (const lang of ['id', 'en']) {
+    assert.notEqual(t(lang, 'setup.results', { count: 2, query: 'X' }), 'setup.results');
+    assert.notEqual(t(lang, 'setup.pickLocation'), 'setup.pickLocation');
+    assert.notEqual(t(lang, 'setup.chooseFirst'), 'setup.chooseFirst');
+    assert.notEqual(t(lang, 'setup.selectedBadge'), 'setup.selectedBadge');
+  }
 });

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import threading
 import time
@@ -26,6 +27,7 @@ from typing import Any, Callable
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 ALERTS_URL = "https://api.weather.gov/alerts/active"
+GEONAMES_URL = "https://secure.geonames.org/searchJSON"
 TTS_URL = "https://wagspuzzle.space/tools/eas-tts/index.php?handler=toolkit"
 TTS_ASSET_BASE = "https://wagspuzzle.space/tools/eas-tts/"
 
@@ -241,6 +243,21 @@ def rank_places(places: list[dict[str, Any]], query: str) -> list[dict[str, Any]
     return sorted(places, key=lambda place: score_place(place, query), reverse=True)
 
 
+GEONAMES_FEATURE_CODE = {
+    "PPLC": "PPLC",
+    "PPLA": "PPLA",
+    "PPLA2": "PPLA2",
+    "PPLA3": "PPLA2",
+    "PPLA4": "PPLA2",
+    "ADM1": "ADM1",
+    "PCLI": "PCLI",
+}
+
+
+def geonames_feature_code(code: Any) -> str:
+    return GEONAMES_FEATURE_CODE.get(str(code or "").upper(), "PPL")
+
+
 class UpstreamError(RuntimeError):
     """Raised when an upstream service cannot be reached or returns junk."""
 
@@ -315,10 +332,16 @@ class OpenMeteoClient:
         timeout: float = 6.0,
         opener: Callable[..., Any] | None = None,
         clock: Callable[[], float] = time.monotonic,
+        geonames: bool = False,
+        geonames_user: str | None = None,
     ) -> None:
         self.timeout = timeout
         self._opener = opener or urllib.request.urlopen
         self.cache = TTLCache(clock=clock)
+        self.geonames_enabled = geonames
+        self.geonames_user = geonames_user or os.environ.get(
+            "INTELLISTAR_GEONAMES_USER", "demo"
+        )
 
     # ------------------------------------------------------------------
 
@@ -384,6 +407,59 @@ class OpenMeteoClient:
         )
         return f"{GEOCODING_URL}?{params}"
 
+    def geonames_url(self, query: str, lang: str = "id") -> str:
+        params = urllib.parse.urlencode(
+            {
+                "name_startsWith": query,
+                "maxRows": 10,
+                "featureClass": "P",
+                "orderby": "population",
+                "lang": "id" if lang == "id" else "en",
+                "username": self.geonames_user,
+            }
+        )
+        return f"{GEONAMES_URL}?{params}"
+
+    def geonames(self, query: str, lang: str = "id") -> list[dict[str, Any]]:
+        """Place search via GeoNames. Raises UpstreamError when unusable."""
+        data = self._get_json(self.geonames_url(query, lang))
+        status = data.get("status") if isinstance(data, dict) else None
+        if isinstance(status, dict):
+            # GeoNames answers 200 with an error object (bad username, quota).
+            raise UpstreamError(str(status.get("message") or "geonames error"))
+
+        results: list[dict[str, Any]] = []
+        for item in (data.get("geonames") or []) if isinstance(data, dict) else []:
+            if not isinstance(item, dict):
+                continue
+            name = item.get("name") or item.get("toponymName")
+            try:
+                latitude = float(item.get("lat"))
+                longitude = float(item.get("lng"))
+            except (TypeError, ValueError):
+                continue
+            if not name:
+                continue
+            results.append(
+                {
+                    "id": f"gn-{item.get('geonameId', len(results))}",
+                    "name": name,
+                    "region": ", ".join(
+                        part
+                        for part in (item.get("adminName1"), item.get("adminName2"))
+                        if isinstance(part, str) and part
+                    ),
+                    "country": item.get("countryName") or "",
+                    "countryCode": (item.get("countryCode") or "").upper(),
+                    "lat": latitude,
+                    "lon": longitude,
+                    "timezone": "",
+                    "population": int(item.get("population") or 0),
+                    "featureCode": geonames_feature_code(item.get("fcode")),
+                }
+            )
+        return results
+
     def geocode(self, query: str, lang: str = "id") -> list[dict[str, Any]]:
         text = (query or "").strip()
         if len(text) < 2:
@@ -430,7 +506,25 @@ class OpenMeteoClient:
                     "featureCode": item.get("feature_code") or "",
                 }
             )
-        results = rank_places(results, text)
+        if self.geonames_enabled:
+            try:
+                results.extend(self.geonames(text, lang))
+            except UpstreamError:
+                # GeoNames is an enhancement, never a hard requirement: a bad
+                # username or the daily quota must not break place search.
+                pass
+
+        # The same city can come back from both services; keep the first copy.
+        seen: set[str] = set()
+        unique: list[dict[str, Any]] = []
+        for place in results:
+            dedupe_key = f"{place['name'].lower()}|{round(place['lat'], 2)}|{round(place['lon'], 2)}"
+            if dedupe_key in seen:
+                continue
+            seen.add(dedupe_key)
+            unique.append(place)
+
+        results = rank_places(unique, text)
         self.cache.set(key, results, ttl=86400)
         return results
 

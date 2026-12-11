@@ -8,6 +8,7 @@ import urllib.error
 
 from intellistar.upstream import (
     EasTtsClient,
+    geonames_feature_code,
     FetchResult,
     OpenMeteoClient,
     find_region,
@@ -384,3 +385,83 @@ class EasTtsTests(unittest.TestCase):
             client.synthesize("x" * 1201, "james")
         with self.assertRaises(ValidationError):
             client.synthesize("Sunny.", "not-a-voice")
+
+
+GEONAMES_PAYLOAD = {
+    "totalResultsCount": 2,
+    "geonames": [
+        {
+            "geonameId": 1633,
+            "name": "Palembang",
+            "lat": "-2.91667",
+            "lng": "104.7458",
+            "countryName": "Indonesia",
+            "countryCode": "ID",
+            "adminName1": "Sumatera Selatan",
+            "population": 1700000,
+            "fcode": "PPLA2",
+        },
+        {
+            "geonameId": 99,
+            "name": "Palembang Lama",
+            "lat": "-3.0",
+            "lng": "104.0",
+            "countryName": "Indonesia",
+            "countryCode": "ID",
+            "adminName1": "Sumatera Selatan",
+            "population": 100,
+            "fcode": "PPL",
+        },
+    ],
+}
+
+
+class GeoNamesTests(unittest.TestCase):
+    def test_results_are_merged_with_open_meteo(self):
+        opener = FakeOpener([json_response(GEOCODE_PAYLOAD), json_response(GEONAMES_PAYLOAD)])
+        client = OpenMeteoClient(opener=opener, geonames=True, geonames_user="tester")
+        results = client.geocode("Palembang", "id")
+
+        self.assertEqual(len(opener.calls), 2)
+        call = opener.calls[1]
+        self.assertIn("secure.geonames.org/searchJSON", call)
+        self.assertIn("name_startsWith=Palembang", call)
+        self.assertIn("username=tester", call)
+        self.assertIn("featureClass=P", call)
+        self.assertNotIn("apikey", call)
+
+        names = [place["name"] for place in results]
+        self.assertIn("Palembang", names)
+        self.assertIn("Palembang Lama", names)
+        # Open-Meteo returns two Palembang entries, GeoNames one identical copy:
+        # the exact duplicate is dropped, the village with other coordinates stays.
+        self.assertEqual(len(results), 3)
+        keys = {(place["name"], round(place["lat"], 2), round(place["lon"], 2)) for place in results}
+        self.assertEqual(len(keys), 3, "no duplicates after the merge")
+        self.assertTrue(any(str(place["id"]).startswith("gn-") for place in results))
+
+    def test_a_geonames_error_never_breaks_search(self):
+        opener = FakeOpener([
+            json_response(GEOCODE_PAYLOAD),
+            json_response({"status": {"message": "invalid user", "value": 10}}),
+        ])
+        client = OpenMeteoClient(opener=opener, geonames=True)
+        results = client.geocode("Palembang", "id")
+        self.assertEqual(results[0]["name"], "Palembang")
+
+        opener = FakeOpener([json_response(GEOCODE_PAYLOAD), urllib.error.URLError("down")])
+        client = OpenMeteoClient(opener=opener, geonames=True)
+        self.assertTrue(client.geocode("Palembang", "id"))
+
+    def test_feature_codes_are_normalised_for_ranking(self):
+        self.assertEqual(geonames_feature_code("PPLC"), "PPLC")
+        self.assertEqual(geonames_feature_code("PPLA4"), "PPLA2")
+        self.assertEqual(geonames_feature_code("ADM1"), "ADM1")
+        self.assertEqual(geonames_feature_code(None), "PPL")
+        self.assertEqual(geonames_feature_code("XYZ"), "PPL")
+
+    def test_geonames_is_off_by_default(self):
+        opener = FakeOpener([json_response(GEOCODE_PAYLOAD)])
+        client = OpenMeteoClient(opener=opener)
+        client.geocode("Palembang", "id")
+        self.assertEqual(len(opener.calls), 1, "no second request unless enabled")

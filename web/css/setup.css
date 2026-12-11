@@ -393,6 +393,43 @@ textarea.text-input {
   font-size: 12.5px;
 }
 
+/* Header of the "pick a location" list. */
+.suggestion-head {
+  cursor: default;
+  padding: 6px 10px 4px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dimmer);
+  border-top: 0 !important;
+}
+
+.suggestion-name {
+  display: block;
+}
+
+.suggestion-detail {
+  display: block;
+}
+
+/* The place that is already selected stays visible and marked. */
+.suggestions li.is-selected {
+  border-left-color: var(--green);
+  background: rgba(110, 222, 156, 0.08);
+}
+
+.suggestion-badge {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 2px;
+  background: rgba(110, 222, 156, 0.16);
+  color: var(--green);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
 /* ---------- Selected place readout ---------- */
 
 .selected-place {
