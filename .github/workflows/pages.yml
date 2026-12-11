@@ -9,6 +9,9 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -17,7 +20,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -42,16 +45,18 @@ jobs:
           mkdir -p _site
           # Ship only what the browser needs: html, css, js, fonts, assets, vendor.
           # Tests and fixtures stay in the repository.
-          rsync -a \
-            --exclude 'tests/' \
-            web/ _site/
+          rsync -a --exclude 'tests/' web/ _site/
           # Serve files as-is (no Jekyll processing).
           touch _site/.nojekyll
-          ls -la _site
           du -sh _site
+          ls _site
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
+        with:
+          # First run on a fork/repo without Pages enabled: turn it on with
+          # "GitHub Actions" as the source instead of asking for a manual setup.
+          enablement: true
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
@@ -61,6 +66,8 @@ jobs:
   deploy:
     name: Deploy
     needs: build
+    # Pull requests only build; deployment happens from main (or manually).
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
