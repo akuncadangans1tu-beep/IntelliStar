@@ -330,6 +330,16 @@ flavor asli tidak pernah dimutasi.
   mengembalikan audio biner dengan `Content-Type` aslinya.
 - `fetchRadarFrames`: RainViewer, di-cache 5 menit.
 
+### Satu kanvas, banyak lapisan
+
+`#render-frame` adalah kanvas tetap 1920×1080 yang diskalakan `resizeCanvas()` dengan satu
+`transform: scale()` seragam, dan `overflow: hidden`. Artinya **semua** yang ikut mengudara —
+`#content-frame`, LDL (`#crawler-container`), `#timeline-container`, `#alert-message`, badge, dan
+hint — harus berada di dalam `#render-frame`. Satu `</div>` yang salah tempat pernah menutup frame
+lebih awal sehingga LDL dan timeline keluar dari kanvas: keduanya tidak ikut diskalakan, tampil
+melenceng dan terpotong di **semua** visual. `tests/test_markup.py` sekarang mengunci susunan itu
+dengan `html.parser`.
+
 ### Tiga visual (Hitam, Putih, Generasi 1)
 
 Ketiga visual memakai DOM, animasi, dan data yang sama; yang berbeda hanya lapisan CSS. Tiap skin
