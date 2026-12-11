@@ -44,6 +44,7 @@ The project draws on two sources of inspiration:
 | LDL | The reading bar along the bottom: a small label above a large number. It is never truncated — if the text is too long, the type scales down instead. |
 | Broadcast flavors | Automatic (day/night), Full, Compact, and Storm Focus — a port of renderE's flavor concept. |
 | Alerts | Three sources: NWS (US), GDACS (global hazards within 750 km), and **international CAP from the [Filtered Alert Hub](https://www.alert-hub.org/fah)** for other countries. Sorted by severity, complete with SAME event codes and `ZCZC` headers. |
+| Recording | The **Record** button (or `R`) saves the broadcast to a file: pick **quality** (1080p/720p/480p), **fps** (24/30/60), **video and sound** or **sound only**, **format** (automatic/WebM/MP4 — whatever the browser cannot write is disabled), and a **time limit** (none, 1–10 minutes). It records the tab through screen capture and crops the picture to the 16:9 canvas, so the file holds the broadcast and none of the app's buttons. The file name carries the city and the time, e.g. `IntelliStar-Palembang-20261211-134507.webm`. |
 | Music | Background jazz and jingles synthesised with the Web Audio API — no large audio files. |
 | Units | Metric (default) or imperial. |
 | No dependencies | The server uses only the Python 3 standard library. |
@@ -142,6 +143,7 @@ While the broadcast is running:
 | `F` | Fullscreen |
 | `S` | Back to settings |
 | `M` | Toggle music |
+| `R` | Open the recording panel, or stop a running take |
 | Click the TWC logo | Toggle the loop |
 
 Direct URLs work too:
@@ -225,6 +227,7 @@ When no service has an active alert, the page is skipped.
 │   │   ├── scene.js           # CSS weather background
 │   │   ├── radar.js           # Leaflet + RainViewer map
 │   │   ├── regional.js        # regional map page
+│   │   ├── record.js          # screen capture + canvas compositing + MediaRecorder
 │   │   ├── perf.js            # light mode / device detection
 │   │   ├── music.js           # generative Web Audio music
 │   │   ├── places.js          # offline city list
@@ -279,6 +282,9 @@ What the tests cover:
 - Radar needs internet; on failure the radar page shows a "radar unavailable" panel and the
   broadcast continues. Native radar tiles stop at zoom 7 (RainViewer's free API limit), so deeper
   zooms show upscaled tiles.
+- Recording uses the browser's screen capture: current Chrome/Edge/Firefox support it, and audio
+  only comes through when "Share tab audio" is ticked in the picker. Safari's MediaRecorder is
+  limited to MP4. When a browser supports none of it, the record button is hidden.
 - The music is simple Web Audio synthesis, not the real TWC cues.
 - Voice narration uses three public keyless services. The main one, Microsoft Edge's neural
   voices, is an internal Microsoft service (not an official API) and can change at any time, so

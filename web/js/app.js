@@ -31,6 +31,17 @@ import { QUICK_PLACES, haversineKm, nearbyPlaces, searchLocalPlaces, repairStore
 import { buildSegments, fitDuration } from './flavors.js';
 import { prefersLiteMode, applyLiteClass } from './perf.js';
 import { Speech, estimateSpeechMs, loadVoices, narrationFor, ttsVoiceList, voiceById } from './tts.js';
+import {
+  BroadcastRecorder,
+  RECORD_FPS_OPTIONS,
+  RECORD_LIMITS,
+  RECORD_QUALITIES,
+  downloadBlob,
+  formatBytes,
+  formatDuration,
+  recordingSupported,
+  supportedFormats,
+} from './record.js';
 import { Regional } from './regional.js';
 import {
   eventCode,
@@ -57,6 +68,7 @@ const state = {
   loop: false,
   lite: false,
   tts: 'id',
+  record: { quality: '1080', fps: 30, audio: true, mode: 'video', format: 'auto', limit: 'off' },
   raw: null,
   vmAlt: {},
   greeting: '',
@@ -157,6 +169,16 @@ function loadSettings() {
     state.tts = typeof saved.tts === 'string' && saved.tts
       ? saved.tts
       : (state.lang === 'en' ? 'en-US' : 'id');
+    if (saved.record && typeof saved.record === 'object') {
+      state.record = {
+        quality: RECORD_QUALITIES.some((q) => q.id === saved.record.quality) ? saved.record.quality : '1080',
+        fps: RECORD_FPS_OPTIONS.includes(Number(saved.record.fps)) ? Number(saved.record.fps) : 30,
+        audio: saved.record.audio !== false,
+        mode: saved.record.mode === 'audio' ? 'audio' : 'video',
+        format: ['auto', 'webm', 'mp4'].includes(saved.record.format) ? saved.record.format : 'auto',
+        limit: RECORD_LIMITS.some((l) => l.id === saved.record.limit) ? saved.record.limit : 'off',
+      };
+    }
     if ((saved.v || 1) < 3) state.tts = VOICE_MIGRATION[state.tts] || state.tts;
     if (saved.place && Number.isFinite(saved.place.lat) && Number.isFinite(saved.place.lon)) {
       // Older builds could store the wrong country for a region name.
@@ -181,6 +203,7 @@ function saveSettings() {
       loop: state.loop,
       lite: state.lite,
       tts: state.tts,
+      record: state.record,
       greeting: state.greeting,
       crawl: state.crawl,
       place: state.place,
@@ -351,6 +374,7 @@ function setPlace(place) {
     timezone: place.timezone || '',
   };
   updateSelectedPlaceLabel();
+  syncRecorderPlace();
   saveSettings();
 }
 
@@ -579,6 +603,210 @@ async function runSearch(query) {
   }
 }
 
+/* ================================================================== *
+ * Recording
+ * ================================================================== */
+
+let recorder = null;
+let recordClockTimer = null;
+
+/** Fill the option lists once, then reflect the stored choice. */
+function buildRecordOptions() {
+  const quality = $('record-quality');
+  const fps = $('record-fps');
+  const format = $('record-format');
+  const limit = $('record-limit');
+  if (!quality || !fps || !format || !limit) return;
+
+  quality.textContent = '';
+  RECORD_QUALITIES.forEach((item) => {
+    const option = document.createElement('option');
+    option.value = item.id;
+    option.textContent = item.label;
+    quality.appendChild(option);
+  });
+
+  fps.textContent = '';
+  RECORD_FPS_OPTIONS.forEach((value) => {
+    const option = document.createElement('option');
+    option.value = String(value);
+    option.textContent = `${value} fps`;
+    fps.appendChild(option);
+  });
+
+  const usable = new Set(
+    supportedFormats({
+      mode: state.record.mode,
+      isSupported: (type) => window.MediaRecorder?.isTypeSupported?.(type) === true,
+    }),
+  );
+  format.textContent = '';
+  for (const value of ['auto', 'webm', 'mp4']) {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = value === 'auto' ? t(state.lang, 'record.fmtAuto') : value.toUpperCase();
+    option.disabled = !usable.has(value);
+    format.appendChild(option);
+  }
+  if (!usable.has(state.record.format)) state.record.format = 'auto';
+
+  limit.textContent = '';
+  RECORD_LIMITS.forEach((item) => {
+    const option = document.createElement('option');
+    option.value = item.id;
+    option.textContent = item.seconds
+      ? t(state.lang, 'record.limitMinutes', { n: Math.round(item.seconds / 60) })
+      : t(state.lang, 'record.limitOff');
+    limit.appendChild(option);
+  });
+}
+
+/** Push the stored options into the form and back again. */
+function syncRecordForm() {
+  const map = {
+    'record-quality': state.record.quality,
+    'record-fps': String(state.record.fps),
+    'record-mode': state.record.mode,
+    'record-format': state.record.format,
+    'record-limit': state.record.limit,
+  };
+  for (const [id, value] of Object.entries(map)) {
+    const element = $(id);
+    if (element) element.value = value;
+  }
+  const audio = $('record-audio');
+  if (audio) audio.checked = state.record.audio;
+}
+
+function recordErrorText(code) {
+  const raw = String(code || '');
+  if (raw === 'unsupported') return t(state.lang, 'record.errUnsupported');
+  if (raw === 'no-format') return t(state.lang, 'record.errNoFormat');
+  if (raw === 'no-audio') return t(state.lang, 'record.errNoAudio');
+  if (raw === 'no-composite') return t(state.lang, 'record.errNoComposite');
+  if (raw.startsWith('cancelled')) return t(state.lang, 'record.errCancelled');
+  if (raw === 'empty') return t(state.lang, 'record.errEmpty');
+  return t(state.lang, 'record.errGeneric', { reason: raw || '—' });
+}
+
+function updateRecordUi(snapshot = {}) {
+  const recording = Boolean(snapshot.recording);
+  document.body.classList.toggle('is-recording', recording);
+  $('record-status').hidden = !recording;
+  const toggle = $('record-toggle');
+  toggle.textContent = recording ? t(state.lang, 'record.stop') : t(state.lang, 'record.start');
+  $('record-btn-label').textContent = recording
+    ? formatDuration(snapshot.elapsedMs || 0)
+    : t(state.lang, 'record.open');
+  for (const id of ['record-quality', 'record-fps', 'record-mode', 'record-format', 'record-limit', 'record-audio']) {
+    const element = $(id);
+    if (element) element.disabled = recording;
+  }
+  if (recording) {
+    $('record-clock').textContent = formatDuration(snapshot.elapsedMs || 0);
+    $('record-size').textContent = formatBytes(snapshot.bytes || 0);
+  }
+}
+
+function openRecordPanel() {
+  const panel = $('record-panel');
+  panel.hidden = false;
+  $('record-btn').setAttribute('aria-expanded', 'true');
+  buildRecordOptions();
+  syncRecordForm();
+}
+
+function closeRecordPanel() {
+  $('record-panel').hidden = true;
+  $('record-btn').setAttribute('aria-expanded', 'false');
+}
+
+function toggleRecordPanel() {
+  if ($('record-panel').hidden) openRecordPanel();
+  else closeRecordPanel();
+}
+
+async function startRecording() {
+  if (!recorder) return;
+  if (recorder.recording) {
+    recorder.stop('manual');
+    return;
+  }
+  try {
+    await recorder.start({
+      ...state.record,
+      frameRect: () => $('render-frame').getBoundingClientRect(),
+    });
+  } catch (error) {
+    const code = (error && error.message) || 'error';
+    toast(recordErrorText(code));
+    // A cancelled picker is not a failure worth leaving the panel open for.
+    if (!code.startsWith('cancelled')) openRecordPanel();
+  }
+}
+
+function initRecording() {
+  const button = $('record-btn');
+  if (!button) return;
+  recorder = new BroadcastRecorder({
+    place: state.place?.name || '',
+    frameRect: () => $('render-frame').getBoundingClientRect(),
+    onState: (snapshot) => updateRecordUi(snapshot),
+    onTick: (snapshot) => updateRecordUi(snapshot),
+    onSaved: ({ blob, filename }) => {
+      downloadBlob(blob, filename);
+      toast(t(state.lang, 'record.saved', { file: filename }), 5200);
+      closeRecordPanel();
+    },
+    onError: (code) => toast(recordErrorText(code)),
+    env: window,
+    now: () => Date.now(),
+  });
+
+  if (!recordingSupported(window)) {
+    button.hidden = true;
+    return;
+  }
+
+  button.addEventListener('click', () => {
+    if (recorder.recording) {
+      recorder.stop('manual');
+      return;
+    }
+    toggleRecordPanel();
+  });
+  $('record-toggle').addEventListener('click', startRecording);
+  $('record-close').addEventListener('click', () => {
+    if (recorder.recording) recorder.stop('manual');
+    closeRecordPanel();
+  });
+
+  for (const id of ['record-quality', 'record-fps', 'record-mode', 'record-format', 'record-limit', 'record-audio']) {
+    $(id).addEventListener('change', () => {
+      state.record = {
+        quality: $('record-quality').value,
+        fps: Number($('record-fps').value),
+        mode: $('record-mode').value,
+        format: $('record-format').value,
+        limit: $('record-limit').value,
+        audio: $('record-audio').checked,
+      };
+      saveSettings();
+      if (id === 'record-mode') buildRecordOptions();
+      syncRecordForm();
+    });
+  }
+
+  // The clock has to move between 500 ms samples, otherwise the pill looks stuck.
+  updateRecordUi({ recording: false });
+
+  recordClockTimer = setInterval(() => {
+    if (!recorder || !recorder.recording) return;
+    $('record-btn-label').textContent = formatDuration(recorder.elapsedMs);
+  }, 250);
+  if (recordClockTimer && typeof recordClockTimer.unref === 'function') recordClockTimer.unref();
+}
+
 function initSetupEvents() {
   // A form submit would fire whenever Enter is pressed in any field, which used
   // to start the broadcast with the previously selected city. Starting is now
@@ -593,6 +821,7 @@ function initSetupEvents() {
     syncControls();
     refreshI18n();
     populateVoiceSelect();
+    updateRecordUi({ recording: Boolean(recorder && recorder.recording) });
     saveSettings();
     const query = $('place-input').value;
     if (query && !$('suggestions').hidden) runSearch(query);
@@ -1647,6 +1876,10 @@ function hideCrawl() {
   $('crawl-text').classList.remove('animate');
 }
 
+function syncRecorderPlace() {
+  if (recorder) recorder.setPlace(state.place?.name || '');
+}
+
 function showHint() {
   const hint = $('run-hint');
   if (!hint) return;
@@ -2105,6 +2338,10 @@ function onGlobalKey(event) {
   } else if (key === 'm' && $('setup').classList.contains('is-hidden')) {
     event.preventDefault();
     toggleMusic();
+  } else if (key === 'r' && $('setup').classList.contains('is-hidden')) {
+    event.preventDefault();
+    if (recorder && recorder.recording) recorder.stop('manual');
+    else toggleRecordPanel();
   }
 }
 
@@ -2201,6 +2438,7 @@ function init() {
   applyLiteMode();
   refreshI18n();
   initSetupEvents();
+  initRecording();
   // The voice list lives on the server (Edge neural voices come and go), so it
   // arrives after the first paint. A static host answers 404 and the built-in
   // four voices stay, exactly as before.
