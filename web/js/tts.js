@@ -7,10 +7,17 @@
  * cloud endpoint and played through an <audio> element, so every device with
  * an internet connection hears the same voice.
  *
- * The free endpoint behind Google Translate only renders ~200 characters per
- * request, so text is split into small chunks that are queued and played one
- * after another. `tl` selects the accent: `id` (Indonesian), `en-US`
- * (American) and `en-GB` (British).
+ * Two sources are used:
+ *
+ * - Indonesian and English (UK) keep the Google Translate `translate_tts`
+ *   endpoint; it only renders ~200 characters per request, so the text is split
+ *   into small chunks that are queued and played one after another.
+ * - English (US) uses the EAS Tools voice **[VT] James** from the community TTS
+ *   service at wagspuzzle.space (see https://eas.tools/tts-docs.html). It
+ *   accepts long chunks, so one request covers a whole page. The service allows
+ *   50 successful requests per IP per day, therefore every rendered chunk is
+ *   cached for the session and the local server can proxy + cache it too. If it
+ *   is unreachable the narration quietly falls back to Google.
  */
 
 import { t } from './i18n.js';
@@ -18,12 +25,195 @@ import { t } from './i18n.js';
 export const TTS_VOICES = [
   { id: 'off', label: 'tts.off', tl: null, lang: null },
   { id: 'id', label: 'tts.id', tl: 'id', fallbackTl: 'id', lang: 'id' },
-  { id: 'en-US', label: 'tts.enUS', tl: 'en-US', fallbackTl: 'en', lang: 'en' },
+  { id: 'en-US', label: 'tts.enUS', tl: 'en-US', fallbackTl: 'en', lang: 'en', eas: true },
   { id: 'en-GB', label: 'tts.enGB', tl: 'en-GB', fallbackTl: 'en-GB', lang: 'en' },
 ];
 
 export function voiceById(id) {
   return TTS_VOICES.find((voice) => voice.id === id) || TTS_VOICES[0];
+}
+
+/* ------------------------------------------------------------------ *
+ * EAS Tools TTS — [VT] James (English US)
+ * ------------------------------------------------------------------ */
+
+export const EAS_TTS = Object.freeze({
+  voice: 'james',
+  voiceLabel: '[VT] James',
+  endpoint: 'https://wagspuzzle.space/tools/eas-tts/index.php?handler=toolkit',
+  assetBase: 'https://wagspuzzle.space/tools/eas-tts/',
+  /** Same-origin proxy from server.py; on a static host it simply 404s. */
+  proxyPath: 'api/tts',
+  /** The service takes long text; one request per page saves the daily quota. */
+  chunkLimit: 560,
+  timeoutMs: 85000,
+});
+
+/**
+ * VoiceText treats angle brackets and ampersands as markup, so plain narration
+ * is stripped of them before it is posted. Pure function, unit tested.
+ */
+export function easText(text) {
+  return String(text ?? '')
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/[<>]/g, ' ')
+    .replace(/&/g, ' and ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Form body for the EAS Tools TTS endpoint (`useOverrideTZ` is required). */
+export function easFormBody(text, voice = EAS_TTS.voice) {
+  return new URLSearchParams({
+    text: easText(text),
+    voice,
+    useOverrideTZ: 'UTC',
+  }).toString();
+}
+
+/**
+ * The service sometimes answers with an HTML wrapper instead of the audio
+ * itself; the download link is the only way to the file then.
+ */
+export function extractEasDownloadLink(html) {
+  const match = String(html ?? '').match(/id=["']downloadlink["'][^>]*>\s*<a[^>]+href=["']([^"']+)["']/i);
+  return match ? match[1] : null;
+}
+
+/** Error text the service embeds in its HTML answer, if any. */
+export function extractEasError(html) {
+  const source = String(html ?? '');
+  const match = source.match(/<span id=["']jsonErrorMsg["']>([\s\S]*?)<\/span>/i);
+  if (!match) return null;
+  const cleaned = match[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  return cleaned || null;
+}
+
+/** Rendered chunks are cached for the session: the service caps requests. */
+const easCache = new Map();
+const EAS_CACHE_LIMIT = 24;
+/** 'unknown' until the first proxy attempt, then 'on' or 'off'. */
+let easProxyState = 'unknown';
+
+function pruneEasCache() {
+  while (easCache.size > EAS_CACHE_LIMIT) {
+    const [oldestKey, oldestUrl] = easCache.entries().next().value;
+    easCache.delete(oldestKey);
+    if (typeof oldestUrl === 'string' && typeof URL !== 'undefined' && URL.revokeObjectURL) {
+      try {
+        URL.revokeObjectURL(oldestUrl);
+      } catch {
+        /* already gone */
+      }
+    }
+  }
+}
+
+/** Forget the probe result, e.g. after the network came back. */
+export function resetEasProxyProbe() {
+  easProxyState = 'unknown';
+}
+
+export function ttsProxyUrl() {
+  if (typeof location === 'undefined' || !location.href) return EAS_TTS.proxyPath;
+  try {
+    return new URL(EAS_TTS.proxyPath, location.href).toString();
+  } catch {
+    return EAS_TTS.proxyPath;
+  }
+}
+
+function audioBlobFrom(blob) {
+  if (!blob || !blob.size) throw new Error('empty audio');
+  if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+    throw new Error('blob urls unavailable');
+  }
+  return URL.createObjectURL(blob);
+}
+
+async function easViaProxy(text) {
+  const response = await fetch(ttsProxyUrl(), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'audio/*, application/json' },
+    body: JSON.stringify({ text: easText(text), voice: EAS_TTS.voice }),
+  });
+  const type = response.headers?.get?.('Content-Type') || '';
+  if (!response.ok || !type.includes('audio')) {
+    throw new Error(`tts proxy ${response.status}`);
+  }
+  return audioBlobFrom(await response.blob());
+}
+
+async function easDirect(text) {
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), EAS_TTS.timeoutMs) : null;
+  try {
+    const response = await fetch(EAS_TTS.endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: '*/*' },
+      body: easFormBody(text),
+      signal: controller?.signal,
+    });
+    if (!response.ok) throw new Error(`eas tts ${response.status}`);
+    const type = response.headers?.get?.('Content-Type') || '';
+    if (type.includes('audio')) return audioBlobFrom(await response.blob());
+
+    const html = await response.text();
+    const error = extractEasError(html);
+    if (error) throw new Error(error);
+    const link = extractEasDownloadLink(html);
+    if (!link) throw new Error('no audio in the tts answer');
+    const audio = await fetch(`${EAS_TTS.assetBase}${link.replace(/^\.?\//, '')}`);
+    if (!audio.ok) throw new Error(`eas audio ${audio.status}`);
+    return audioBlobFrom(await audio.blob());
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/**
+ * Playable object URL for a chunk of English (US) narration.
+ * @returns {Promise<string>}
+ */
+export function easAudioUrl(text) {
+  const key = easText(text);
+  if (!key) return Promise.reject(new Error('empty text'));
+  const cached = easCache.get(key);
+  if (cached) return cached;
+
+  const pending = (async () => {
+    const attempts = [];
+    // The proxy is tried first when this server provides one: it keeps the
+    // audio (and the daily quota) out of the browser and survives a missing
+    // CORS header. On a static host the 404 switches it off for the session.
+    if (easProxyState !== 'off') attempts.push(() => easViaProxy(key));
+    attempts.push(() => easDirect(key));
+
+    let lastError = null;
+    for (let index = 0; index < attempts.length; index += 1) {
+      try {
+        const url = await attempts[index]();
+        if (index === 0 && attempts.length > 1) easProxyState = 'on';
+        return url;
+      } catch (error) {
+        lastError = error;
+        // The first attempt is the local proxy; a failure means this host has
+        // no /api/tts, so stop asking for the rest of the session.
+        if (index === 0 && attempts.length > 1) easProxyState = 'off';
+      }
+    }
+    throw lastError || new Error('eas tts failed');
+  })();
+
+  easCache.set(key, pending);
+  pending.then((url) => {
+    easCache.set(key, url);
+    pruneEasCache();
+  }).catch(() => {
+    easCache.delete(key);
+  });
+  return pending;
 }
 
 /**
@@ -187,7 +377,7 @@ export class Speech {
    */
   speak(text) {
     if (!this.enabled) return Promise.resolve(false);
-    const chunks = chunkText(text);
+    const chunks = chunkText(text, this.voice.eas ? EAS_TTS.chunkLimit : 170);
     if (!chunks.length) return Promise.resolve(false);
     this.cancel();
     const token = this.token;
@@ -336,12 +526,22 @@ export class Speech {
    * started while the current chunk is still playing.
    */
   prefetch(text) {
-    if (!text || typeof Audio !== 'function') return;
+    if (!text) return;
+    const chunks = chunkText(text, this.voice.eas ? EAS_TTS.chunkLimit : 170);
+    if (!chunks.length) return;
+    if (this.voice.eas) {
+      // A POST cannot be warmed through an <audio> element; start the request
+      // itself so the audio is ready when its turn comes. Rendered audio is
+      // cached, so this also spends the daily quota only once per sentence.
+      chunks.forEach((chunk) => easAudioUrl(chunk).catch(() => {}));
+      return;
+    }
+    if (typeof Audio !== 'function') return;
     try {
       if (!this.preloader) this.preloader = new Audio();
       const code = this.voice.tl || this.voice.fallbackTl;
       this.preloader.preload = 'auto';
-      this.preloader.src = this.urlFor(text, code);
+      this.preloader.src = this.urlFor(chunks[0], code);
       this.preloader.load();
     } catch {
       /* prefetching is best effort */
@@ -349,6 +549,16 @@ export class Speech {
   }
 
   async playChunk(text, token = this.token) {
+    if (this.voice.eas) {
+      try {
+        const url = await easAudioUrl(text);
+        // The show may have moved on while the audio was rendering.
+        if (token !== this.token) return { latencyMs: null, playedMs: null };
+        return await this.playOnce(url, token);
+      } catch (error) {
+        console.warn('[IntelliStar] EAS Tools TTS unavailable, using the fallback voice', error);
+      }
+    }
     const codes = [this.voice.tl, this.voice.fallbackTl].filter(Boolean)
       .filter((code, index, list) => list.indexOf(code) === index);
     let lastError = null;

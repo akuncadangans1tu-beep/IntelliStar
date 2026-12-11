@@ -1503,6 +1503,13 @@ async function runShow() {
   await endShow(token);
 }
 
+/** Ask the voice engine to prepare the next page's script. */
+function prefetchNarration(segment) {
+  if (!segment || !speech.enabled) return;
+  const script = scriptFor(segment.page);
+  if (script) speech.prefetch(script);
+}
+
 /**
  * Play the pages from `startIndex` to the end. Split out of runShow() so a tab
  * that was hidden can resume on the page it was showing.
@@ -1525,6 +1532,9 @@ async function playSegments(segments, startIndex, token) {
     if (segment.page === 'radar-page') Radar.show('main');
     if (segment.page === 'zoomed-radar-page') Radar.show('zoom');
     if (segment.page === 'regional-page') Regional.show();
+    // Warm the next page's narration while this one is on screen, so the voice
+    // starts on time instead of waiting for the request.
+    prefetchNarration(segments[i + 1]);
     const narration = narrate(segment.page, script);
 
     if (!(await sleep(holdMs, token))) return;

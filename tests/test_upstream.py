@@ -7,6 +7,7 @@ import unittest
 import urllib.error
 
 from intellistar.upstream import (
+    EasTtsClient,
     FetchResult,
     OpenMeteoClient,
     find_region,
@@ -15,6 +16,9 @@ from intellistar.upstream import (
     TTLCache,
     UpstreamError,
     ValidationError,
+    clean_tts_text,
+    extract_tts_download_link,
+    extract_tts_error,
     is_us_coordinate,
     validate_coordinates,
 )
@@ -303,3 +307,80 @@ class AlertTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FakeTtsResponse:
+    def __init__(self, payload: bytes, content_type: str = "audio/wav") -> None:
+        self.payload = payload
+        self.headers = {"Content-Type": content_type}
+
+    def read(self) -> bytes:
+        return self.payload
+
+    def __enter__(self) -> "FakeTtsResponse":
+        return self
+
+    def __exit__(self, *args) -> bool:
+        return False
+
+
+class EasTtsTests(unittest.TestCase):
+    def test_text_is_cleaned_before_it_is_spoken(self):
+        self.assertEqual(clean_tts_text("  Hi <b>there</b> & welcome  "), "Hi there and welcome")
+        self.assertEqual(clean_tts_text("5 < 6"), "5 6")
+        self.assertEqual(clean_tts_text(""), "")
+
+    def test_download_link_and_error_are_read_from_the_html_answer(self):
+        html = '<span id="downloadlink"><a href="audio/abc.wav" download>Download</a></span>'
+        self.assertEqual(extract_tts_download_link(html), "audio/abc.wav")
+        self.assertIsNone(extract_tts_download_link("<p>nothing</p>"))
+        error_html = '<span id="jsonErrorMsg">Exact error: text too long</span>'
+        self.assertEqual(extract_tts_error(error_html), "Exact error: text too long")
+        self.assertIsNone(extract_tts_error("<p>ok</p>"))
+
+    def test_audio_is_fetched_and_cached(self):
+        opener = FakeOpener([FakeTtsResponse(b"RIFF-wave")])
+        client = EasTtsClient(opener=opener)
+
+        audio, content_type = client.synthesize("Partly cloudy today.", "james")
+        self.assertEqual(audio, b"RIFF-wave")
+        self.assertEqual(content_type, "audio/wav")
+        self.assertEqual(len(opener.calls), 1)
+
+        again, _ = client.synthesize("Partly cloudy today.", "james")
+        self.assertEqual(again, b"RIFF-wave")
+        self.assertEqual(len(opener.calls), 1, "the second request is served from cache")
+
+    def test_html_wrapper_is_unwrapped(self):
+        html = b'<span id="downloadlink"><a href="audio/xyz.wav" download>x</a></span>'
+        opener = FakeOpener([
+            FakeTtsResponse(html, "text/html; charset=utf-8"),
+            FakeTtsResponse(b"RIFF-next", "audio/wav"),
+        ])
+        client = EasTtsClient(opener=opener)
+        audio, _ = client.synthesize("Windy tonight.", "james")
+        self.assertEqual(audio, b"RIFF-next")
+        self.assertTrue(opener.calls[0].startswith("https://wagspuzzle.space/tools/eas-tts/index.php"))
+        self.assertEqual(opener.calls[1], "https://wagspuzzle.space/tools/eas-tts/audio/xyz.wav")
+
+    def test_service_errors_become_upstream_errors(self):
+        error_html = b'<span id="jsonErrorMsg">Exact error: daily limit reached</span>'
+        opener = FakeOpener([FakeTtsResponse(error_html, "text/html")])
+        client = EasTtsClient(opener=opener)
+        with self.assertRaises(UpstreamError) as ctx:
+            client.synthesize("Sunny.", "james")
+        self.assertIn("daily limit", str(ctx.exception))
+
+        opener = FakeOpener([urllib.error.URLError("offline")])
+        client = EasTtsClient(opener=opener)
+        with self.assertRaises(UpstreamError):
+            client.synthesize("Sunny.", "james")
+
+    def test_request_is_validated(self):
+        client = EasTtsClient(opener=FakeOpener([]))
+        with self.assertRaises(ValidationError):
+            client.synthesize("   ", "james")
+        with self.assertRaises(ValidationError):
+            client.synthesize("x" * 1201, "james")
+        with self.assertRaises(ValidationError):
+            client.synthesize("Sunny.", "not-a-voice")

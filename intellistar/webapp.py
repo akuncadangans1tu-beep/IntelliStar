@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
-from .upstream import OpenMeteoClient, UpstreamError, ValidationError
+from .upstream import EasTtsClient, OpenMeteoClient, UpstreamError, ValidationError
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 WEB_ROOT = REPO_ROOT / "web"
@@ -47,6 +47,7 @@ class Handler(BaseHTTPRequestHandler):
 
     base_dir: Path = WEB_ROOT
     upstream: OpenMeteoClient
+    tts: EasTtsClient
     quiet: bool = False
 
     # ------------------------------------------------------------------
@@ -59,10 +60,18 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         self._handle(head_only=False)
 
+    def do_POST(self) -> None:  # noqa: N802
+        parsed = urllib.parse.urlsplit(self.path)
+        path = urllib.parse.unquote(parsed.path)
+        if path == "/api/tts":
+            self._handle_tts()
+            return
+        self._json({"error": "not_found"}, status=HTTPStatus.NOT_FOUND)
+
     def do_OPTIONS(self) -> None:  # noqa: N802
         self.send_response(HTTPStatus.NO_CONTENT)
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, HEAD, POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Accept, Content-Type")
         self.send_header("Content-Length", "0")
         self.end_headers()
@@ -151,6 +160,61 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         self._json({"error": "not_found"}, status=HTTPStatus.NOT_FOUND, head_only=head_only)
+
+    # ------------------------------------------------------------------
+    # Text-to-speech proxy
+    # ------------------------------------------------------------------
+
+    def _read_body(self, limit: int = 16384) -> bytes:
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except (TypeError, ValueError):
+            length = 0
+        if length <= 0:
+            return b""
+        return self.rfile.read(min(length, limit))
+
+    def _handle_tts(self) -> None:
+        raw = self._read_body()
+        content_type = (self.headers.get("Content-Type") or "").lower()
+        text = ""
+        voice = "james"
+        try:
+            if "application/json" in content_type:
+                payload = json.loads(raw.decode("utf-8") or "{}")
+                if isinstance(payload, dict):
+                    text = str(payload.get("text") or "")
+                    voice = str(payload.get("voice") or "james")
+            else:
+                fields = urllib.parse.parse_qs(raw.decode("utf-8"), keep_blank_values=True)
+                text = (fields.get("text") or [""])[-1]
+                voice = (fields.get("voice") or ["james"])[-1]
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            self._json({"error": "bad_request", "reason": "unreadable body"}, status=HTTPStatus.BAD_REQUEST)
+            return
+
+        try:
+            audio, audio_type = self.tts.synthesize(text, voice)
+        except ValidationError as exc:
+            self._json({"error": "bad_request", "reason": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+            return
+        except UpstreamError as exc:
+            self._json(
+                {"error": "tts_unavailable", "reason": str(exc)},
+                status=HTTPStatus.BAD_GATEWAY,
+            )
+            return
+
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", (audio_type or "audio/wav").split(";")[0].strip() or "audio/wav")
+        self.send_header("Content-Length", str(len(audio)))
+        for key, value in API_HEADERS.items():
+            self.send_header(key, value)
+        self.end_headers()
+        try:
+            self.wfile.write(audio)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     # ------------------------------------------------------------------
     # Static files
@@ -293,6 +357,7 @@ def build_server(
     port: int = 8000,
     base_dir: Path | str | None = None,
     upstream: OpenMeteoClient | None = None,
+    tts: EasTtsClient | None = None,
     quiet: bool = False,
 ) -> ThreadingHTTPServer:
     """Create (but do not start) a configured HTTP server."""
@@ -302,6 +367,7 @@ def build_server(
         {
             "base_dir": Path(base_dir).resolve() if base_dir else WEB_ROOT,
             "upstream": upstream or OpenMeteoClient(timeout=float(os.environ.get("INTELLISTAR_UPSTREAM_TIMEOUT", "6"))),
+            "tts": tts or EasTtsClient(timeout=float(os.environ.get("INTELLISTAR_TTS_TIMEOUT", "60"))),
             "quiet": quiet,
         },
     )

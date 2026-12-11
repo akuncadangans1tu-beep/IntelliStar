@@ -12,6 +12,23 @@ from intellistar.upstream import FetchResult, UpstreamError, ValidationError
 from intellistar.webapp import build_server
 
 
+class FakeTts:
+    """Stand-in for EasTtsClient."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple] = []
+
+    def synthesize(self, text, voice="james"):
+        self.calls.append((text, voice))
+        if not str(text).strip():
+            raise ValidationError("text is required")
+        if voice not in {"james", "paul", "julie", "kate"}:
+            raise ValidationError("unsupported voice")
+        if str(text) == "offline":
+            raise UpstreamError("tts unreachable")
+        return b"RIFF-fake-tts", "audio/wav"
+
+
 class FakeUpstream:
     """Minimal stand-in for OpenMeteoClient."""
 
@@ -63,7 +80,10 @@ class ServerTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.fake = FakeUpstream()
-        cls.server = build_server(host="127.0.0.1", port=0, upstream=cls.fake, quiet=True)
+        cls.tts = FakeTts()
+        cls.server = build_server(
+            host="127.0.0.1", port=0, upstream=cls.fake, tts=cls.tts, quiet=True
+        )
         cls.port = cls.server.server_address[1]
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
@@ -158,6 +178,46 @@ class ServerTestCase(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError) as context:
             urllib.request.urlopen(self.url("/api/nope"), timeout=5)
         self.assertEqual(context.exception.code, 404)
+
+
+    def post_tts(self, payload: dict):
+        body = json.dumps(payload).encode("utf-8")
+        request = urllib.request.Request(
+            self.url("/api/tts"),
+            data=body,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=5) as response:
+                return response.status, response.headers.get("Content-Type"), response.read()
+        except urllib.error.HTTPError as exc:
+            return exc.code, exc.headers.get("Content-Type"), exc.read()
+
+    def test_tts_endpoint_returns_audio(self):
+        status, content_type, body = self.post_tts({"text": "Partly cloudy today.", "voice": "james"})
+        self.assertEqual(status, 200)
+        self.assertTrue(content_type.startswith("audio/"))
+        self.assertEqual(body, b"RIFF-fake-tts")
+        self.assertEqual(self.tts.calls[-1], ("Partly cloudy today.", "james"))
+
+    def test_tts_endpoint_validates_and_reports_failures(self):
+        status, _, body = self.post_tts({"text": "   ", "voice": "james"})
+        self.assertEqual(status, 400)
+        self.assertEqual(json.loads(body)["error"], "bad_request")
+
+        status, _, body = self.post_tts({"text": "Sunny.", "voice": "unknown"})
+        self.assertEqual(status, 400)
+
+        status, _, body = self.post_tts({"text": "offline", "voice": "james"})
+        self.assertEqual(status, 502)
+        self.assertEqual(json.loads(body)["error"], "tts_unavailable")
+
+    def test_options_allows_post(self):
+        request = urllib.request.Request(self.url("/api/tts"), method="OPTIONS")
+        with urllib.request.urlopen(request, timeout=5) as response:
+            self.assertEqual(response.status, 204)
+            self.assertIn("POST", response.headers.get("Access-Control-Allow-Methods", ""))
 
 
 if __name__ == "__main__":
