@@ -8,6 +8,8 @@ import urllib.error
 
 from intellistar.upstream import (
     EasTtsClient,
+    haversine_km,
+    parse_gdacs_rss,
     geonames_feature_code,
     FetchResult,
     OpenMeteoClient,
@@ -465,3 +467,92 @@ class GeoNamesTests(unittest.TestCase):
         client = OpenMeteoClient(opener=opener)
         client.geocode("Palembang", "id")
         self.assertEqual(len(opener.calls), 1, "no second request unless enabled")
+
+
+class GdacsAlertTests(unittest.TestCase):
+    """The worldwide source next to the US-only NWS feed."""
+
+    RSS = """<?xml version="1.0" encoding="UTF-8"?>
+    <rss xmlns:gdacs="http://www.gdacs.org" xmlns:georss="http://www.georss.org/georss">
+      <channel>
+        <item>
+          <title>Orange alert for Tropical Cyclone SENDU in Indonesia</title>
+          <description>Cyclone SENDU is moving west.</description>
+          <georss:point>-2.5 105.0</georss:point>
+          <gdacs:eventtype>TC</gdacs:eventtype>
+          <gdacs:alertlevel>Orange</gdacs:alertlevel>
+          <gdacs:country>Indonesia</gdacs:country>
+          <pubDate>Thu, 11 Dec 2026 08:00:00 GMT</pubDate>
+          <link>https://www.gdacs.org/x</link>
+          <guid>gdacs-1</guid>
+        </item>
+        <item>
+          <title>Green alert for Flood in Chile</title>
+          <georss:point>-33.0 -70.0</georss:point>
+          <gdacs:eventtype>FL</gdacs:eventtype>
+          <gdacs:alertlevel>Green</gdacs:alertlevel>
+          <guid>gdacs-2</guid>
+        </item>
+        <item>
+          <title>Red alert without a position</title>
+          <gdacs:eventtype>WF</gdacs:eventtype>
+          <gdacs:alertlevel>Red</gdacs:alertlevel>
+          <guid>gdacs-3</guid>
+        </item>
+      </channel>
+    </rss>
+    """
+
+    def test_only_nearby_items_are_kept(self):
+        alerts = parse_gdacs_rss(self.RSS, -2.99, 104.75)
+        self.assertEqual([alert["id"] for alert in alerts], ["gdacs-1"])
+        self.assertEqual(alerts[0]["source"], "GDACS")
+        self.assertEqual(alerts[0]["severity"], "Severe")
+        self.assertEqual(alerts[0]["eventType"], "TC")
+        self.assertLess(alerts[0]["distanceKm"], 100)
+
+    def test_radius_is_configurable(self):
+        alerts = parse_gdacs_rss(self.RSS, -2.99, 104.75, radius_km=20000)
+        self.assertEqual(len(alerts), 2)
+
+    def test_haversine_distance(self):
+        self.assertAlmostEqual(haversine_km(0, 0, 0, 1), 111.19, delta=0.5)
+        self.assertAlmostEqual(haversine_km(-2.99, 104.75, -2.99, 104.75), 0.0, delta=0.001)
+
+    def test_global_alerts_survive_a_broken_feed(self):
+        client = OpenMeteoClient(opener=_raising_opener(UpstreamError("down")))
+        self.assertEqual(client.global_alerts(-2.99, 104.75), [])
+
+    def test_global_alerts_are_cached(self):
+        calls = []
+
+        def opener(request, timeout=None):
+            calls.append(request.full_url)
+            return _FakeResponse(self.RSS.encode("utf-8"))
+
+        client = OpenMeteoClient(opener=opener)
+        first = client.global_alerts(-2.99, 104.75)
+        second = client.global_alerts(-2.99, 104.75)
+        self.assertEqual(len(calls), 1, "the feed is fetched once")
+        self.assertEqual([a["id"] for a in first], [a["id"] for a in second])
+
+
+def _raising_opener(exc):
+    def opener(request, timeout=None):
+        raise exc
+
+    return opener
+
+
+class _FakeResponse:
+    def __init__(self, payload: bytes) -> None:
+        self._payload = payload
+
+    def read(self) -> bytes:
+        return self._payload
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc_info):
+        return False

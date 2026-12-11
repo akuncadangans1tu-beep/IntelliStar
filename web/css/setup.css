@@ -412,6 +412,78 @@ textarea.text-input {
   display: block;
 }
 
+/* Explicit picker shown when a query matches several places. It lives in the
+   form flow (not floating like the dropdown) so it stays visible while the
+   start button has focus. */
+.place-choices {
+  margin-top: 10px;
+  padding: 12px 14px 10px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: #0a1c2c;
+}
+
+.place-choices[hidden] {
+  display: none;
+}
+
+.place-choices-title {
+  margin: 0 0 8px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--amber-soft);
+}
+
+.place-choices-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.place-choices-list li + li {
+  margin-top: 6px;
+}
+
+.place-choice {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line);
+  border-radius: 2px;
+  background: #0d2539;
+  color: var(--ink);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.place-choice:hover,
+.place-choice:focus-visible {
+  border-left-color: var(--amber);
+  background: #12304a;
+  outline: none;
+}
+
+.place-choice-name {
+  display: block;
+  font-size: 14px;
+  color: #eef6ff;
+}
+
+.place-choice-detail {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--dimmer);
+}
+
+#place-choices-close {
+  margin-top: 10px;
+}
+
 /* The place that is already selected stays visible and marked. */
 .suggestions li.is-selected {
   border-left-color: var(--green);

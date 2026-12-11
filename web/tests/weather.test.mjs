@@ -1344,7 +1344,7 @@ test('the seven day strip is one flex row instead of floats', async () => {
 test('the suggestion list is an explicit picker', async () => {
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.ok(app.includes("'setup.results'"), 'the list announces how many results there are');
-  assert.ok(app.includes("renderSuggestions(results, typed)"), 'an ambiguous query opens the list');
+  assert.ok(app.includes('renderPlaceChoices(results, typed)'), 'an ambiguous query opens the list');
   assert.ok(app.includes("if (results.length > 1)"), 'the first result is no longer picked silently');
   assert.ok(app.includes("setActiveSuggestion(0)"), 'Enter highlights instead of blind-submitting');
 
@@ -1358,4 +1358,84 @@ test('the suggestion list is an explicit picker', async () => {
     assert.notEqual(t(lang, 'setup.chooseFirst'), 'setup.chooseFirst');
     assert.notEqual(t(lang, 'setup.selectedBadge'), 'setup.selectedBadge');
   }
+});
+
+test('alerts carry real EAS attributes (SAME code, header, ordering)', async () => {
+  const eas = await import('../js/alerts.js');
+
+  assert.equal(eas.eventCode('Tornado Warning'), 'TOR');
+  assert.equal(eas.eventCode('Severe Thunderstorm Watch'), 'SVA');
+  assert.equal(eas.eventCode('Not A Real Event'), null);
+
+  const header = eas.sameHeader(
+    {
+      event: 'Tornado Warning',
+      onset: '2026-12-11T22:15:00Z',
+      ends: '2026-12-11T22:45:00Z',
+      senderName: 'NWS Topeka KS',
+      sameCodes: ['201770', '201131', '123'],
+    },
+    new Date('2026-12-11T22:15:00Z'),
+  );
+  assert.match(header, /^ZCZC-WXR-TOR-201770-201131\+0030-3452215-[A-Z0-9/]{8}-$/, header);
+
+  assert.equal(eas.samePurgeTime(30), '0030');
+  assert.equal(eas.samePurgeTime(90), '0130');
+  assert.equal(eas.samePurgeTime(99999), '6000');
+  assert.equal(eas.samePurgeTime(1), '0015');
+
+  assert.equal(eas.senderCode({ senderName: 'NWS Topeka KS' }), 'NWST/NWS');
+  assert.equal(eas.senderCode({ sender: 'GDACS' }), 'GDAC/NWS');
+
+  const sorted = eas.sortAlerts([
+    { event: 'Flood Advisory', severity: 'Minor' },
+    { event: 'Tornado Warning', severity: 'Extreme' },
+    { event: 'Tropical Cyclone', severity: 'orange' },
+  ]);
+  assert.deepEqual(sorted.map((a) => a.event), ['Tornado Warning', 'Tropical Cyclone', 'Flood Advisory']);
+
+  assert.equal(eas.gdacsEventName('TC', 'id'), 'Siklon Tropis');
+  assert.equal(eas.gdacsEventName('TC', 'en'), 'Tropical Cyclone');
+  assert.equal(eas.gdacsEventName('XX', 'en'), 'Natural hazard');
+});
+
+test('the alert page shows the EAS strip and localised labels', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('id="alert-eas"'));
+  assert.ok(html.includes('id="alert-eas-header"'));
+
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes('sameHeader(top)'), 'the SAME header is rendered');
+  assert.ok(app.includes('sortAlerts(alerts)'), 'alerts are ordered by severity');
+  assert.ok(app.includes("'alert.instruction'"), 'instructions are shown');
+
+  const tts = await readFile(new URL('../js/tts.js', import.meta.url), 'utf8');
+  assert.ok(tts.includes("'tts.alertUntil'"), 'the narration names the expiry time');
+
+  const css = await readFile(new URL('../css/alert.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('.alert-eas-header'));
+
+  for (const lang of ['id', 'en']) {
+    assert.notEqual(t(lang, 'alert.forArea', { area: 'X' }), 'alert.forArea');
+    assert.notEqual(t(lang, 'alert.source', { source: 'NWS' }), 'alert.source');
+    assert.notEqual(t(lang, 'alert.instruction', { text: 'x' }), 'alert.instruction');
+    assert.notEqual(t(lang, 'tts.alertUntil', { time: '10:00' }), 'tts.alertUntil');
+  }
+});
+
+test('the place picker is a real list, not only the focus-bound dropdown', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('id="place-choices"'));
+  assert.ok(html.includes('id="place-choices-list"'));
+
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes('function renderPlaceChoices'), 'the picker renders items');
+  assert.ok(app.includes('panel.hidden = false'), 'the picker is explicitly shown');
+  assert.ok(app.includes('renderPlaceChoices(results, typed)'), 'an ambiguous query opens the picker');
+  assert.ok(app.includes('function hidePlaceChoices'), 'the picker can be closed');
+  assert.ok(app.includes('choosePlace(place)'), 'clicking an item applies it');
+
+  const css = await readFile(new URL('../css/setup.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('.place-choices'));
+  assert.ok(css.includes('.place-choice-name'));
 });

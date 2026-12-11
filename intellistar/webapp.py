@@ -153,8 +153,18 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/alerts":
             try:
                 alerts = self.upstream.alerts(params.get("lat"), params.get("lon"))
+                # Second, worldwide source: GDACS hazards within 750 km. It is
+                # best effort, so an outage there never hides NWS alerts.
+                global_alerts = getattr(self.upstream, "global_alerts", None)
+                if callable(global_alerts):
+                    alerts = alerts + global_alerts(
+                        float(params.get("lat")), float(params.get("lon"))
+                    )
             except ValidationError as exc:
                 self._json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST, head_only=head_only)
+                return
+            except (TypeError, ValueError) as exc:
+                self._json({"error": f"invalid coordinates: {exc}"}, status=HTTPStatus.BAD_REQUEST, head_only=head_only)
                 return
             self._json({"alerts": alerts}, head_only=head_only)
             return

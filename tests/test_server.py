@@ -53,6 +53,19 @@ class FakeUpstream:
             }
         )
 
+    def global_alerts(self, lat, lon, radius_km=750.0):
+        self.calls.append(("global_alerts", lat, lon))
+        return [
+            {
+                "id": "gdacs-1",
+                "event": "Orange alert for Tropical Cyclone SENDU",
+                "eventType": "TC",
+                "severity": "Severe",
+                "source": "GDACS",
+                "sameCodes": [],
+            }
+        ]
+
     def geocode(self, query, lang="id"):
         self.calls.append(("geocode", query, lang))
         if query == "":
@@ -172,6 +185,23 @@ class ServerTestCase(unittest.TestCase):
     def test_alerts(self):
         status, payload = self.get_json("/api/alerts?lat=-2.99&lon=104.75")
         self.assertEqual(status, 200)
+        # NWS is empty here; the worldwide GDACS source still contributes.
+        self.assertEqual([(a["source"], a["severity"]) for a in payload["alerts"]], [("GDACS", "Severe")])
+
+    def test_alerts_without_gdacs_support(self):
+        """An upstream that only knows NWS must still answer."""
+        upstream = FakeUpstream()
+        upstream.global_alerts = None
+        server = build_server(host="127.0.0.1", port=0, upstream=upstream, tts=FakeTts(), quiet=True)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            url = f"http://127.0.0.1:{server.server_address[1]}/api/alerts?lat=-2.99&lon=104.75"
+            with urllib.request.urlopen(url, timeout=5) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        finally:
+            server.shutdown()
+            server.server_close()
         self.assertEqual(payload, {"alerts": []})
 
     def test_unknown_api(self):

@@ -17,3 +17,54 @@
   font-size: 40px;
   padding: 20px;
 }
+
+/* EAS style header strip on the single alert page. */
+.alert-eas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.alert-eas[hidden] {
+  display: none;
+}
+
+.alert-eas-source {
+  padding: 2px 7px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  font-size: 0.62em;
+  letter-spacing: 0.08em;
+  color: var(--amber);
+}
+
+.alert-eas-code {
+  font-size: 0.72em;
+  letter-spacing: 0.06em;
+  color: #eef6ff;
+}
+
+.alert-eas-header {
+  font-family: "Courier New", monospace;
+  font-size: 0.58em;
+  letter-spacing: 0.02em;
+  color: var(--dimmer);
+  word-break: break-all;
+}
+
+.alert-meta {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.66em;
+  color: var(--amber-soft);
+}
+
+.alert-instruction {
+  display: block;
+  margin-top: 6px;
+  color: #eef6ff;
+}
