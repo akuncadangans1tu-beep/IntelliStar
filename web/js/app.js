@@ -857,6 +857,12 @@ const PAGE_EXIT_LEFT = 'translate3d(-101%, 0, 0)';
 
 function preparePage(el, first) {
   if (!el) return;
+  // Belt and braces: the entrance is transform-only, so the resting position
+  // must be the panel origin. Any leftover left/top (from a stylesheet or an
+  // older cached bundle) would park the page outside #content-frame's
+  // overflow and leave the panel visually empty.
+  el.style.left = '0px';
+  el.style.top = '0px';
   // No transition while the page is teleported off-screen, otherwise the
   // browser animates the jump as well as the entrance.
   el.style.transition = 'none';
@@ -1069,6 +1075,8 @@ function resetStage() {
   document.querySelectorAll('.page-container').forEach((page) => {
     page.style.transition = '';
     page.style.transform = '';
+    page.style.left = '';
+    page.style.top = '';
   });
   document.querySelectorAll('.cc-vertical-group').forEach((group) => {
     group.style.transform = '';

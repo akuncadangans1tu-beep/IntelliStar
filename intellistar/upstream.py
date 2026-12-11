@@ -12,11 +12,13 @@ Everything here is standard library only and easily testable with a fake
 from __future__ import annotations
 
 import json
+import math
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import unicodedata
 from dataclasses import dataclass
 from typing import Any, Callable
 
@@ -45,6 +47,195 @@ FORECAST_FIELDS = {
 }
 
 USER_AGENT = "IntelliStar-Emulator/1.0 (+https://github.com/akuncadangans1tu-beep/IntelliStar)"
+
+
+# ---------------------------------------------------------------------------
+# Region name resolution
+#
+# Typing a region name such as "Arizona" used to return a same-named village in
+# another country, because Open-Meteo's geocoder only sorts by its own relevance
+# and we re-sorted by population. These entries resolve state/province names
+# exactly and are put in front of the geocoder output. Coordinates point at the
+# regional capital so the forecast is representative. Keep in sync with
+# web/js/places.js (REGIONS).
+# ---------------------------------------------------------------------------
+
+REGIONS: tuple[dict[str, Any], ...] = (
+    {"name": "Alabama", "code": "AL", "country": "United States", "countryCode": "US", "lat": 32.3668, "lon": -86.3, "population": 5024279},
+    {"name": "Alaska", "code": "AK", "country": "United States", "countryCode": "US", "lat": 58.3019, "lon": -134.4197, "population": 733391},
+    {"name": "Arizona", "code": "AZ", "country": "United States", "countryCode": "US", "lat": 33.4484, "lon": -112.074, "population": 7151502},
+    {"name": "Arkansas", "code": "AR", "country": "United States", "countryCode": "US", "lat": 34.7465, "lon": -92.2896, "population": 3011524},
+    {"name": "California", "code": "CA", "country": "United States", "countryCode": "US", "lat": 38.5816, "lon": -121.4944, "population": 39538223},
+    {"name": "Colorado", "code": "CO", "country": "United States", "countryCode": "US", "lat": 39.7392, "lon": -104.9903, "population": 5773714},
+    {"name": "Connecticut", "code": "CT", "country": "United States", "countryCode": "US", "lat": 41.7658, "lon": -72.6734, "population": 3605944},
+    {"name": "Delaware", "code": "DE", "country": "United States", "countryCode": "US", "lat": 39.1582, "lon": -75.5244, "population": 989948},
+    {"name": "Florida", "code": "FL", "country": "United States", "countryCode": "US", "lat": 30.4383, "lon": -84.2807, "population": 21538187},
+    {"name": "Georgia", "code": "GA", "country": "United States", "countryCode": "US", "lat": 33.749, "lon": -84.388, "population": 10711908},
+    {"name": "Hawaii", "code": "HI", "country": "United States", "countryCode": "US", "lat": 21.3069, "lon": -157.8583, "population": 1455271},
+    {"name": "Idaho", "code": "ID", "country": "United States", "countryCode": "US", "lat": 43.615, "lon": -116.2023, "population": 1839106},
+    {"name": "Illinois", "code": "IL", "country": "United States", "countryCode": "US", "lat": 39.7817, "lon": -89.6501, "population": 12812508},
+    {"name": "Indiana", "code": "IN", "country": "United States", "countryCode": "US", "lat": 39.7684, "lon": -86.1581, "population": 6785528},
+    {"name": "Iowa", "code": "IA", "country": "United States", "countryCode": "US", "lat": 41.5868, "lon": -93.625, "population": 3190369},
+    {"name": "Kansas", "code": "KS", "country": "United States", "countryCode": "US", "lat": 39.0473, "lon": -95.6752, "population": 2937880},
+    {"name": "Kentucky", "code": "KY", "country": "United States", "countryCode": "US", "lat": 38.2009, "lon": -84.8733, "population": 4505836},
+    {"name": "Louisiana", "code": "LA", "country": "United States", "countryCode": "US", "lat": 30.4515, "lon": -91.1871, "population": 4657757},
+    {"name": "Maine", "code": "ME", "country": "United States", "countryCode": "US", "lat": 44.3106, "lon": -69.7795, "population": 1362359},
+    {"name": "Maryland", "code": "MD", "country": "United States", "countryCode": "US", "lat": 38.9784, "lon": -76.4922, "population": 6177224},
+    {"name": "Massachusetts", "code": "MA", "country": "United States", "countryCode": "US", "lat": 42.3601, "lon": -71.0589, "population": 7029917},
+    {"name": "Michigan", "code": "MI", "country": "United States", "countryCode": "US", "lat": 42.7325, "lon": -84.5555, "population": 10077331},
+    {"name": "Minnesota", "code": "MN", "country": "United States", "countryCode": "US", "lat": 44.9537, "lon": -93.09, "population": 5706494},
+    {"name": "Mississippi", "code": "MS", "country": "United States", "countryCode": "US", "lat": 32.2988, "lon": -90.1848, "population": 2961279},
+    {"name": "Missouri", "code": "MO", "country": "United States", "countryCode": "US", "lat": 38.5767, "lon": -92.1735, "population": 6154914},
+    {"name": "Montana", "code": "MT", "country": "United States", "countryCode": "US", "lat": 46.5891, "lon": -112.0391, "population": 1084225},
+    {"name": "Nebraska", "code": "NE", "country": "United States", "countryCode": "US", "lat": 40.8136, "lon": -96.7026, "population": 1961504},
+    {"name": "Nevada", "code": "NV", "country": "United States", "countryCode": "US", "lat": 39.1638, "lon": -119.7674, "population": 3104614},
+    {"name": "New Hampshire", "code": "NH", "country": "United States", "countryCode": "US", "lat": 43.2081, "lon": -71.5376, "population": 1377529},
+    {"name": "New Jersey", "code": "NJ", "country": "United States", "countryCode": "US", "lat": 40.2171, "lon": -74.7429, "population": 9288994},
+    {"name": "New Mexico", "code": "NM", "country": "United States", "countryCode": "US", "lat": 35.687, "lon": -105.9378, "population": 2117522},
+    {"name": "New York", "code": "NY", "country": "United States", "countryCode": "US", "lat": 42.6526, "lon": -73.7562, "population": 20201249},
+    {"name": "North Carolina", "code": "NC", "country": "United States", "countryCode": "US", "lat": 35.7796, "lon": -78.6382, "population": 10439388},
+    {"name": "North Dakota", "code": "ND", "country": "United States", "countryCode": "US", "lat": 46.8083, "lon": -100.7837, "population": 779094},
+    {"name": "Ohio", "code": "OH", "country": "United States", "countryCode": "US", "lat": 39.9612, "lon": -82.9988, "population": 11799448},
+    {"name": "Oklahoma", "code": "OK", "country": "United States", "countryCode": "US", "lat": 35.4676, "lon": -97.5164, "population": 3959353},
+    {"name": "Oregon", "code": "OR", "country": "United States", "countryCode": "US", "lat": 44.9429, "lon": -123.0351, "population": 4237256},
+    {"name": "Pennsylvania", "code": "PA", "country": "United States", "countryCode": "US", "lat": 40.2732, "lon": -76.8867, "population": 13002700},
+    {"name": "Rhode Island", "code": "RI", "country": "United States", "countryCode": "US", "lat": 41.824, "lon": -71.4128, "population": 1097379},
+    {"name": "South Carolina", "code": "SC", "country": "United States", "countryCode": "US", "lat": 34.0007, "lon": -81.0348, "population": 5118425},
+    {"name": "South Dakota", "code": "SD", "country": "United States", "countryCode": "US", "lat": 44.3683, "lon": -100.351, "population": 886667},
+    {"name": "Tennessee", "code": "TN", "country": "United States", "countryCode": "US", "lat": 36.1627, "lon": -86.7816, "population": 6910840},
+    {"name": "Texas", "code": "TX", "country": "United States", "countryCode": "US", "lat": 30.2672, "lon": -97.7431, "population": 29145505},
+    {"name": "Utah", "code": "UT", "country": "United States", "countryCode": "US", "lat": 40.7608, "lon": -111.891, "population": 3271616},
+    {"name": "Vermont", "code": "VT", "country": "United States", "countryCode": "US", "lat": 44.2601, "lon": -72.5754, "population": 643077},
+    {"name": "Virginia", "code": "VA", "country": "United States", "countryCode": "US", "lat": 37.5407, "lon": -77.436, "population": 8631393},
+    {"name": "Washington", "code": "WA", "country": "United States", "countryCode": "US", "lat": 47.0379, "lon": -122.9007, "population": 7705281, "alt": ["Washington State"]},
+    {"name": "West Virginia", "code": "WV", "country": "United States", "countryCode": "US", "lat": 38.3498, "lon": -81.6326, "population": 1793716},
+    {"name": "Wisconsin", "code": "WI", "country": "United States", "countryCode": "US", "lat": 43.0731, "lon": -89.4012, "population": 5893718},
+    {"name": "Wyoming", "code": "WY", "country": "United States", "countryCode": "US", "lat": 41.14, "lon": -104.8202, "population": 576851},
+    {"name": "District of Columbia", "code": "DC", "country": "United States", "countryCode": "US", "lat": 38.9072, "lon": -77.0369, "population": 689545, "alt": ["Washington DC", "Washington D.C."]},
+    {"name": "Aceh", "country": "Indonesia", "countryCode": "ID", "lat": 5.5483, "lon": 95.3238, "population": 5274871, "alt": ["Nanggroe Aceh Darussalam"]},
+    {"name": "Sumatera Utara", "country": "Indonesia", "countryCode": "ID", "lat": 3.5952, "lon": 98.6722, "population": 14799461, "alt": ["Sumatra Utara", "North Sumatra"]},
+    {"name": "Sumatera Barat", "country": "Indonesia", "countryCode": "ID", "lat": -0.9471, "lon": 100.4172, "population": 5534752, "alt": ["Sumatra Barat", "West Sumatra"]},
+    {"name": "Riau", "country": "Indonesia", "countryCode": "ID", "lat": 0.5071, "lon": 101.4478, "population": 6394363},
+    {"name": "Kepulauan Riau", "country": "Indonesia", "countryCode": "ID", "lat": 0.9186, "lon": 104.4666, "population": 2064306, "alt": ["Kepri", "Riau Islands"]},
+    {"name": "Jambi", "country": "Indonesia", "countryCode": "ID", "lat": -1.6101, "lon": 103.6131, "population": 3546909},
+    {"name": "Bengkulu", "country": "Indonesia", "countryCode": "ID", "lat": -3.8004, "lon": 102.2655, "population": 2010670},
+    {"name": "Sumatera Selatan", "country": "Indonesia", "countryCode": "ID", "lat": -2.9909, "lon": 104.7565, "population": 8467432, "alt": ["Sumatra Selatan", "Sumsel", "South Sumatra"]},
+    {"name": "Kepulauan Bangka Belitung", "country": "Indonesia", "countryCode": "ID", "lat": -2.1316, "lon": 106.1169, "population": 1455178, "alt": ["Bangka Belitung"]},
+    {"name": "Lampung", "country": "Indonesia", "countryCode": "ID", "lat": -5.4292, "lon": 105.261, "population": 9007848},
+    {"name": "Banten", "country": "Indonesia", "countryCode": "ID", "lat": -6.1104, "lon": 106.15, "population": 11904998},
+    {"name": "DKI Jakarta", "country": "Indonesia", "countryCode": "ID", "lat": -6.2088, "lon": 106.8456, "population": 10562088, "alt": ["Jakarta"]},
+    {"name": "Jawa Barat", "country": "Indonesia", "countryCode": "ID", "lat": -6.9175, "lon": 107.6191, "population": 48274162, "alt": ["Jabar", "West Java"]},
+    {"name": "Jawa Tengah", "country": "Indonesia", "countryCode": "ID", "lat": -6.9667, "lon": 110.4167, "population": 36516035, "alt": ["Jateng", "Central Java"]},
+    {"name": "DI Yogyakarta", "country": "Indonesia", "countryCode": "ID", "lat": -7.7956, "lon": 110.3695, "population": 3668719, "alt": ["Yogyakarta", "Jogja", "DIY"]},
+    {"name": "Jawa Timur", "country": "Indonesia", "countryCode": "ID", "lat": -7.2575, "lon": 112.7521, "population": 40665696, "alt": ["Jatim", "East Java"]},
+    {"name": "Bali", "country": "Indonesia", "countryCode": "ID", "lat": -8.6705, "lon": 115.2126, "population": 4317404},
+    {"name": "Nusa Tenggara Barat", "country": "Indonesia", "countryCode": "ID", "lat": -8.5833, "lon": 116.1167, "population": 5320092, "alt": ["NTB"]},
+    {"name": "Nusa Tenggara Timur", "country": "Indonesia", "countryCode": "ID", "lat": -10.1772, "lon": 123.607, "population": 5325665, "alt": ["NTT"]},
+    {"name": "Kalimantan Barat", "country": "Indonesia", "countryCode": "ID", "lat": -0.0263, "lon": 109.3425, "population": 5414390, "alt": ["Kalbar", "West Kalimantan"]},
+    {"name": "Kalimantan Tengah", "country": "Indonesia", "countryCode": "ID", "lat": -2.208, "lon": 113.9165, "population": 2669971, "alt": ["Kalteng", "Central Kalimantan"]},
+    {"name": "Kalimantan Selatan", "country": "Indonesia", "countryCode": "ID", "lat": -3.3186, "lon": 114.5944, "population": 4073575, "alt": ["Kalsel", "South Kalimantan"]},
+    {"name": "Kalimantan Timur", "country": "Indonesia", "countryCode": "ID", "lat": -0.5022, "lon": 117.1536, "population": 3766039, "alt": ["Kaltim", "East Kalimantan"]},
+    {"name": "Kalimantan Utara", "country": "Indonesia", "countryCode": "ID", "lat": 2.8375, "lon": 117.3667, "population": 701784, "alt": ["Kaltara", "North Kalimantan"]},
+    {"name": "Sulawesi Utara", "country": "Indonesia", "countryCode": "ID", "lat": 1.4748, "lon": 124.8421, "population": 2621923, "alt": ["Sulut", "North Sulawesi"]},
+    {"name": "Gorontalo", "country": "Indonesia", "countryCode": "ID", "lat": 0.5435, "lon": 123.0568, "population": 1171681},
+    {"name": "Sulawesi Tengah", "country": "Indonesia", "countryCode": "ID", "lat": -0.8917, "lon": 119.8707, "population": 2985191, "alt": ["Sulteng", "Central Sulawesi"]},
+    {"name": "Sulawesi Barat", "country": "Indonesia", "countryCode": "ID", "lat": -2.6748, "lon": 118.8885, "population": 1419424, "alt": ["Sulbar", "West Sulawesi"]},
+    {"name": "Sulawesi Selatan", "country": "Indonesia", "countryCode": "ID", "lat": -5.1477, "lon": 119.4327, "population": 9073509, "alt": ["Sulsel", "South Sulawesi"]},
+    {"name": "Sulawesi Tenggara", "country": "Indonesia", "countryCode": "ID", "lat": -3.945, "lon": 122.4989, "population": 2624625, "alt": ["Sultra", "Southeast Sulawesi"]},
+    {"name": "Maluku", "country": "Indonesia", "countryCode": "ID", "lat": -3.6954, "lon": 128.1814, "population": 1848923},
+    {"name": "Maluku Utara", "country": "Indonesia", "countryCode": "ID", "lat": 0.7333, "lon": 127.5833, "population": 1282937, "alt": ["Malut", "North Maluku"]},
+    {"name": "Papua", "country": "Indonesia", "countryCode": "ID", "lat": -2.5916, "lon": 140.669, "population": 4303319},
+    {"name": "Papua Barat", "country": "Indonesia", "countryCode": "ID", "lat": -0.8615, "lon": 134.062, "population": 1134114, "alt": ["West Papua"]},
+)
+
+REGION_HINTS = {
+    "usa": "US", "us": "US", "u.s.": "US", "u.s.a.": "US",
+    "united states": "US", "amerika": "US", "amerika serikat": "US",
+    "indonesia": "ID",
+}
+
+FEATURE_WEIGHT = {
+    "PPLC": 70, "PPLA": 60, "ADM1": 90, "PPLA2": 40, "ADM2": 30, "PPL": 10, "PPLX": 0,
+}
+
+
+def _fold(value: Any) -> str:
+    text = str(value or "").strip().lower()
+    return "".join(
+        char for char in unicodedata.normalize("NFD", text) if unicodedata.category(char) != "Mn"
+    )
+
+
+def find_region(query: str) -> dict[str, Any] | None:
+    """Return the built-in region entry for an exact name/code, else None."""
+    raw = (query or "").strip()
+    needle = _fold(raw)
+    if not needle:
+        return None
+    wants_code = len(raw) == 2 and raw.isupper()
+    for region in REGIONS:
+        names = [region["name"], *region.get("alt", [])]
+        if any(_fold(name) == needle for name in names):
+            return region
+        if wants_code and region.get("code") == raw:
+            return region
+        base = _fold(region["name"])
+        if needle.startswith(base + ",") or needle.startswith(base + " "):
+            rest = " ".join(needle[len(base):].replace(",", " ").split())
+            if REGION_HINTS.get(rest) == region["countryCode"]:
+                return region
+    return None
+
+
+def region_place(region: dict[str, Any]) -> dict[str, Any]:
+    slug = "".join(char if char.isalnum() else "-" for char in _fold(region["name"]))
+    return {
+        "id": f"region-{slug.strip('-')}",
+        "name": region["name"],
+        # The country is shown separately; repeating it here prints
+        # "United States · United States" in the search list.
+        "region": "",
+        "country": region["country"],
+        "countryCode": region["countryCode"],
+        "lat": float(region["lat"]),
+        "lon": float(region["lon"]),
+        "timezone": "",
+        "population": int(region.get("population") or 0),
+        "kind": "region",
+    }
+
+
+def score_place(place: dict[str, Any], query: str) -> float:
+    """Relevance score: exact names first, big places next, accidents last."""
+    needle = _fold(query)
+    name = _fold(place.get("name"))
+    region = _fold(place.get("region"))
+    country = _fold(place.get("country"))
+
+    score = 0.0
+    if name == needle:
+        score += 500
+    elif name.startswith(needle):
+        score += 260
+    elif needle in name:
+        score += 120
+    else:
+        score -= 200
+
+    if region and (region == needle or region.startswith(needle)):
+        score += 60
+    if country and country == needle:
+        score += 150
+    score += FEATURE_WEIGHT.get(str(place.get("featureCode") or ""), 0)
+    population = float(place.get("population") or 0)
+    score += min(160.0, math.log10(population + 10) * 32)
+    if place.get("kind") == "region":
+        score += 120
+    return score
+
+
+def rank_places(places: list[dict[str, Any]], query: str) -> list[dict[str, Any]]:
+    return sorted(places, key=lambda place: score_place(place, query), reverse=True)
 
 
 class UpstreamError(RuntimeError):
@@ -203,6 +394,12 @@ class OpenMeteoClient:
         if cached is not None:
             return cached
 
+        region = find_region(text)
+        if region is not None:
+            results = [region_place(region)]
+            self.cache.set(key, results, ttl=86400)
+            return results
+
         data = self._get_json(self.geocode_url(text, lang))
         results = []
         for item in data.get("results") or []:
@@ -227,9 +424,10 @@ class OpenMeteoClient:
                     "lon": float(longitude),
                     "timezone": item.get("timezone") or "",
                     "population": int(item.get("population") or 0),
+                    "featureCode": item.get("feature_code") or "",
                 }
             )
-        results.sort(key=lambda place: place["population"], reverse=True)
+        results = rank_places(results, text)
         self.cache.set(key, results, ttl=86400)
         return results
 

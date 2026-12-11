@@ -65,6 +65,28 @@ Endpoint ini tidak resmi; bila gagal, aplikasi memberi tahu dan lanjut tanpa
 suara. Dokumen HTML memuat `<meta name="referrer" content="no-referrer">`
 karena endpoint menolak permintaan yang mengirim referer.
 
+## 1d. Halaman harus selalu berada di dalam bingkai
+
+Panel tayangan hanya menggambar di dalam `#content-frame` (1235×590,
+`overflow: hidden`). Halaman di dalamnya **wajib** berhenti di `left: 0;
+top: 0`; pergeseran masuk/keluar dilakukan dengan `transform`
+(`translate3d`), bukan `left/top`, agar tidak memicu layout dan tetap
+ter-composite.
+
+Dua hal yang pernah membuat panel tampak gelap kosong:
+
+1. `#current-page` masih menyimpan `left: 100%; top: 100%` dari animasi
+   `left/top` lama. Setelah animasi pindah ke transform, offset itu tidak
+   pernah ditimpa sehingga halaman "Now" duduk di luar bingkai.
+2. Halaman alert memakai `top: 101%` sebagai posisi istirahat.
+
+Karena itu `preparePage()` selalu memaku `left: 0px; top: 0px` sebelum
+menayangkan halaman, dan `resetStage()` membersihkannya lagi. `page.css`
+menjaga posisi istirahat `#current-page` di titik nol. Uji regresi
+`web/tests/layout.test.mjs` menolak setiap stylesheet halaman yang memakai
+`left/top: 100%`, serta memastikan `#content-container` (z 2) tetap di bawah
+`#content-frame` (z 3).
+
 ## 1b. Batas radar
 
 RainViewer (API gratis) hanya menyediakan ubin radar sampai **zoom 7**; di atas
@@ -186,8 +208,17 @@ Flavor:
 - `buildForecastUrl` meminta 8 hari, `timezone=auto`, satuan metrik.
 - `fetchForecastRaw`: Open-Meteo → `/api/forecast` → `null` (pemanggil memakai
   demo).
-- `searchPlaces`: koordinat `lat,lon`, Open-Meteo Geocoding, Photon (kode pos dan
-  alamat), proxy lokal, lalu daftar kota offline.
+- `searchPlaces`: koordinat `lat,lon`, nama wilayah (`matchRegion`), Open-Meteo
+  Geocoding, Photon (kode pos dan alamat), proxy lokal, lalu daftar kota
+  offline. Semua hasil digabung lewat `rankPlaces` (kecocokan nama persis >
+  awalan > kata utuh, bobot jenis tempat `ADM1`/`PPLC`/`PPLA`, lalu populasi
+  `log10`), bukan diurutkan populasinya saja.
+- `js/places.js` menyimpan tabel wilayah: 50 negara bagian AS + DC dan 34
+  provinsi Indonesia beserta koordinat ibu kota wilayah. Mengetik "Arizona",
+  "AZ" (huruf besar), atau "Arizona, US" langsung menghasilkan Arizona, United
+  States — bukan desa bernama sama di El Salvador; "Jawa Barat"/"Jabar"
+  langsung menghasilkan Indonesia. Kode dua huruf hanya berlaku bila diketik
+  huruf besar agar kata biasa seperti "in" tidak dibajak.
 - `reversePlace`: BigDataCloud, dengan fallback koordinat.
 - `fetchAlerts`: `/api/alerts` (US saja).
 - `fetchRadarFrames`: RainViewer, di-cache 5 menit.
