@@ -2048,6 +2048,31 @@ function onGlobalKey(event) {
  * ================================================================== */
 
 const BASE_CANVAS = { width: 1920, height: 1080 };
+
+/** Everything that takes part in a broadcast belongs to the scaled canvas. */
+const FRAME_CHILDREN = [
+  'gen1-logo',
+  'crawler-container',
+  'timeline-container',
+  'alert-message',
+  'source-badge',
+  'run-hint',
+];
+
+/**
+ * A single misplaced closing tag used to leave the lower third and the
+ * timeline outside `#render-frame`. They are not scaled there, so they drifted
+ * out of the picture on every visual. The markup is fixed, but a browser can
+ * still hold an older cached copy, so put the pieces back where they belong.
+ */
+function adoptFrameChildren() {
+  const frame = $('render-frame');
+  if (!frame) return;
+  for (const id of FRAME_CHILDREN) {
+    const el = $(id);
+    if (el && el.parentElement !== frame) frame.appendChild(el);
+  }
+}
 let setupHideTimer = 0;
 
 /** Scale the fixed 1920×1080 broadcast canvas to the viewport. */
@@ -2092,6 +2117,7 @@ function applyVisual() {
 }
 
 function init() {
+  adoptFrameChildren();
   loadSettings();
   applyVisual();
   resizeCanvas();

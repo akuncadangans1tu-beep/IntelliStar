@@ -305,8 +305,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Last-Modified", email.utils.formatdate(stat.st_mtime, usegmt=True))
             self.send_header("ETag", etag)
 
-            if target.suffix.lower() in {".html", ".json"}:
-                self.send_header("Cache-Control", "no-cache")
+            # The preview is edited live, and a stale stylesheet next to fresh
+            # markup is exactly how a layout bug looks like it never went away.
+            # Assets carry a ?v= build tag in index.html, so no-store costs
+            # almost nothing and guarantees the browser sees what is on disk.
+            if target.suffix.lower() in {".html", ".json", ".css", ".js", ".mjs"}:
+                self.send_header("Cache-Control", "no-store")
             else:
                 self.send_header("Cache-Control", "public, max-age=3600")
             if target.suffix.lower() == ".html":

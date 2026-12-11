@@ -18,7 +18,7 @@
 
 #cc-container{
   float: right;
-  width: 680px;
+  width: 700px;
   height: 320px;
   top: 100px;
   position: relative;
@@ -44,17 +44,28 @@
   transition: transform .6s linear;
 }
 
+/* Label left, value hard against the right edge: the values then line up as a
+   column no matter how long the label or the number is, and the two can never
+   collide. Nothing may wrap - a row is only 80px tall with overflow hidden, so
+   "FEELS LIKE" used to fold onto a second line and be clipped to "LIKE". */
 .cc-horizontal-group{
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 30px;
+  align-items: baseline;
 }
 
 .cc-text{
   line-height: 80px;
   font-size: 60px;
+  white-space: nowrap;
 }
 
 .cc-left{
-  width: 300px;
+  width: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: clip;
 }
 
 .cc-line2{
