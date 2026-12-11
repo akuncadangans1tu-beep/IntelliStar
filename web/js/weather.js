@@ -276,6 +276,107 @@ function narrativeFor(kind, day, lang, placeName) {
  * @param {object} raw   Raw Open-Meteo forecast JSON
  * @param {object} opts  { lang, units, place, now }
  */
+/* ------------------------------------------------------------------ *
+ * Almanac & air quality — products borrowed from IntelliStar 1
+ * ------------------------------------------------------------------ */
+
+/** "2026-12-11T05:58" → "05:58" (id) / "5:58 AM" (en). */
+function clockFromIso(iso, lang) {
+  const match = String(iso || '').match(/T(\d{2}):(\d{2})/);
+  if (!match) return '—';
+  let hours = Number(match[1]);
+  const minutes = match[2];
+  if (lang === 'en') {
+    const suffix = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12 || 12;
+    return `${hours}:${minutes} ${suffix}`;
+  }
+  return `${String(hours).padStart(2, '0')}:${minutes}`;
+}
+
+/** Daylight duration in seconds → "12 j 24 mnt" / "12 h 24 min". */
+export function formatDaylight(seconds, lang = 'id') {
+  if (!Number.isFinite(seconds)) return '—';
+  const totalMinutes = Math.round(seconds / 60);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return lang === 'en' ? `${hours} h ${minutes} min` : `${hours} j ${minutes} mnt`;
+}
+
+/** UV index band (WHO scale). */
+export function uvBand(value, lang = 'id') {
+  if (!Number.isFinite(value)) return { key: 'unknown', value: null, label: t(lang, 'uv.unknown') };
+  const key = value < 3 ? 'low' : value < 6 ? 'moderate' : value < 8 ? 'high' : value < 11 ? 'veryHigh' : 'extreme';
+  return { key, value: Math.round(value), label: t(lang, `uv.${key}`) };
+}
+
+/**
+ * Almanac for today: sunrise, sunset, day length, the day's high/low and the
+ * UV peak. IntelliStar 1 shows the same block (records need a climate database
+ * we do not have for every place on Earth, so they are left out).
+ */
+export function buildAlmanac(raw, { lang = 'id', units = 'metric' } = {}) {
+  const daily = raw?.daily || {};
+  return {
+    date: daily.time?.[0] || '',
+    sunrise: clockFromIso(daily.sunrise?.[0], lang),
+    sunset: clockFromIso(daily.sunset?.[0], lang),
+    daylight: formatDaylight(daily.daylight_duration?.[0], lang),
+    high: formatTemp(daily.temperature_2m_max?.[0], units),
+    low: formatTemp(daily.temperature_2m_min?.[0], units),
+    uv: uvBand(daily.uv_index_max?.[0], lang),
+  };
+}
+
+/** US EPA AQI bands, exactly the six colours the IntelliStar 1 air page uses. */
+export const AQI_SCALE = [
+  { max: 50, key: 'good', color: '#00e400' },
+  { max: 100, key: 'moderate', color: '#ffff00' },
+  { max: 150, key: 'usg', color: '#ff7e00' },
+  { max: 200, key: 'unhealthy', color: '#ff0000' },
+  { max: 300, key: 'veryUnhealthy', color: '#8f3f97' },
+  { max: Infinity, key: 'hazardous', color: '#7e0023' },
+];
+
+export function aqiCategory(aqi, lang = 'id') {
+  if (!Number.isFinite(aqi)) {
+    return { key: 'unknown', label: t(lang, 'aqi.unknown'), color: '#8ba5c3' };
+  }
+  const band = AQI_SCALE.find((entry) => aqi <= entry.max) || AQI_SCALE[AQI_SCALE.length - 1];
+  return { key: band.key, label: t(lang, `aqi.${band.key}`), color: band.color };
+}
+
+/* Concentration that sits at the top of the "good" band, used to guess which
+   pollutant is driving the index when only concentrations are available. */
+const POLLUTANTS = [
+  { key: 'pm2_5', label: 'PM2.5', limit: 12 },
+  { key: 'pm10', label: 'PM10', limit: 54 },
+  { key: 'ozone', label: 'O₃', limit: 70 },
+  { key: 'nitrogen_dioxide', label: 'NO₂', limit: 53 },
+  { key: 'sulphur_dioxide', label: 'SO₂', limit: 35 },
+  { key: 'carbon_monoxide', label: 'CO', limit: 4400 },
+];
+
+/** Turn an Open-Meteo air-quality payload into what the page needs. */
+export function buildAirQuality(payload, { lang = 'id' } = {}) {
+  const current = payload?.current || {};
+  const rawAqi = Number(current.us_aqi ?? current.european_aqi);
+  const aqi = Number.isFinite(rawAqi) ? Math.round(rawAqi) : null;
+  const pollutants = POLLUTANTS
+    .map((entry) => ({ ...entry, value: Number(current[entry.key]) }))
+    .filter((entry) => Number.isFinite(entry.value));
+  const driver = pollutants
+    .slice()
+    .sort((a, b) => b.value / b.limit - a.value / a.limit)[0] || null;
+  return {
+    aqi,
+    category: aqiCategory(aqi, lang),
+    pollutants: pollutants.map(({ key, label, value }) => ({ key, label, value: Math.round(value) })),
+    primary: driver ? { label: driver.label, value: Math.round(driver.value) } : null,
+    time: current.time || '',
+  };
+}
+
 export function buildViewModel(raw, opts = {}) {
   const lang = opts.lang === 'en' ? 'en' : 'id';
   const units = opts.units === 'imperial' ? 'imperial' : 'metric';
@@ -462,6 +563,7 @@ export function buildViewModel(raw, opts = {}) {
     tonight: tonightModel,
     tomorrow: tomorrowModel,
     tomorrowNight: tomorrowNightModel,
+    almanac: buildAlmanac(raw, { lang, units }),
     updated: new Date(),
     timezone: place.timezone,
     offsetSeconds: place.offsetSeconds,

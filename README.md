@@ -19,6 +19,7 @@ Proyek ini menggabungkan dua sumber inspirasi:
 | Fitur | Keterangan |
 | --- | --- |
 | Bahasa Indonesia | Seluruh teks tayangan, nama kondisi WMO, narasi prakiraan, arah angin, nama hari, jam 24 jam, dan pesan kesalahan. Tersedia juga English. |
+| Almanak & kualitas udara | Halaman **Almanak** (matahari terbit/terbenam, panjang siang, indeks UV) dan **Kualitas Udara** (AQI skala US EPA dengan warna per pita) — dua produk khas IntelliStar 1. Data AQI dari Open-Meteo Air Quality, tanpa kunci API. |
 | Cuaca global | Open-Meteo (tanpa API key) untuk kota, kecamatan, atau koordinat `lat,lon`. Kode pos/alamat dicari lewat Photon bila tersedia di OpenStreetMap. Nama wilayah juga dikenali: 50 negara bagian AS + DC dan 34 provinsi Indonesia (mis. "Arizona" → Arizona, United States; "Jawa Barat" → Indonesia) memakai koordinat ibu kota wilayah. Ada pencarian offline bawaan. |
 | Lokasi saya | Geolokasi browser + reverse geocoding. |
 | Radar global | Ubin radar RainViewer di atas peta **Esri** (tanpa kunci API — CARTO kini mewajibkan kunci), animasi 2 jam, marker lokasi. Ubin asli dibatasi zoom 7 (batas gratis RainViewer) lalu diperbesar Leaflet, jadi tidak muncul kotak "Zoom Level Not Supported". Fallback rapi bila offline. |

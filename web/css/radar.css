@@ -52,3 +52,35 @@
   margin-top: 10px;
   margin-left: 2px;
 }
+
+/* Radar intensity legend, bottom-left of the map (IntelliStar 1 style). */
+.radar-legend {
+  position: absolute;
+  left: 26px;
+  bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 26px;
+  opacity: 0.85;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.radar-legend-bar {
+  display: block;
+  width: 220px;
+  height: 14px;
+  border-radius: 7px;
+  background: linear-gradient(
+    to right,
+    rgba(26, 163, 255, 0.25),
+    #1aa3ff,
+    #00e400,
+    #ffff00,
+    #ff7a00,
+    #ff0000,
+    #b40068
+  );
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.4);
+}

@@ -48,6 +48,12 @@ export const SEGMENTS = {
   outlook: {
     page: '7day-page', label: 'timeline.outlook', product: 'Local_7Day', dur: 13000, logo: 'week.svg',
   },
+  almanac: {
+    page: 'almanac-page', label: 'timeline.almanac', product: 'Local_Almanac', dur: 8000, logo: 'week.svg',
+  },
+  airQuality: {
+    page: 'air-page', label: 'timeline.air', product: 'Local_AirQuality', dur: 8000, logo: 'thermometer.svg',
+  },
 };
 
 export const FLAVOR_IDS = ['auto', 'full', 'compact', 'storm'];
@@ -71,14 +77,14 @@ export function buildSegments(flavor, { alerts = 0, isDay = true } = {}) {
   } else if (flavor === 'full') {
     ids = [
       ...alertSegments,
-      'current', 'radar', 'today', 'tonight', 'tomorrow', 'tomorrowNight', 'outlook',
+      'current', 'radar', 'today', 'tonight', 'tomorrow', 'tomorrowNight', 'almanac', 'airQuality', 'outlook',
     ];
   } else if (alerts > 0) {
-    ids = [...alertSegments, 'current', 'radar', 'zoomedRadar', 'today', 'tonight', 'outlook'];
+    ids = [...alertSegments, 'current', 'radar', 'zoomedRadar', 'today', 'tonight', 'almanac', 'airQuality', 'outlook'];
   } else if (isDay) {
-    ids = ['current', 'radar', 'today', 'tonight', 'tomorrow', 'outlook'];
+    ids = ['current', 'radar', 'today', 'tonight', 'tomorrow', 'almanac', 'airQuality', 'outlook'];
   } else {
-    ids = ['current', 'radar', 'tonight', 'tomorrow', 'tomorrowNight', 'outlook'];
+    ids = ['current', 'radar', 'tonight', 'tomorrow', 'tomorrowNight', 'almanac', 'airQuality', 'outlook'];
   }
 
   return ids.map((id) => {

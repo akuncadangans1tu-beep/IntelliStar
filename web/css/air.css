@@ -1,0 +1,110 @@
+/* Air quality page (IntelliStar 1 style): big AQI number, EPA colour band and
+   the pollutant readout. */
+
+.air-content {
+  display: flex;
+  gap: 40px;
+  padding: 26px 40px 0;
+  box-sizing: border-box;
+  height: 525px;
+}
+
+.air-gauge {
+  flex: 0 0 520px;
+  background-color: rgba(0, 0, 0, 0.28);
+  padding: 24px 30px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.air-aqi-value {
+  font-size: 170px;
+  line-height: 1;
+}
+
+.air-category {
+  font-size: 40px;
+  line-height: 1.2;
+  margin-top: 8px;
+  max-width: 460px;
+}
+
+/* Six EPA bands, drawn once and read by the marker dot. */
+.air-scale {
+  position: relative;
+  width: 100%;
+  height: 18px;
+  margin: 26px 0 10px;
+  border-radius: 9px;
+  background: linear-gradient(
+    to right,
+    #00e400 0%,
+    #ffff00 20%,
+    #ff7e00 40%,
+    #ff0000 60%,
+    #8f3f97 80%,
+    #7e0023 100%
+  );
+  opacity: 0.85;
+}
+
+.air-scale-dot {
+  position: absolute;
+  top: -7px;
+  left: 0;
+  width: 12px;
+  height: 32px;
+  margin-left: -6px;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.55);
+  transition: left 400ms linear;
+}
+
+.air-primary {
+  font-size: 34px;
+  min-height: 44px;
+  opacity: 0.9;
+}
+
+.air-details {
+  flex: 1 1 0;
+  background-color: rgba(0, 0, 0, 0.22);
+  padding: 24px 30px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.air-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1 1 auto;
+  font-size: 38px;
+}
+
+.air-list li {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.14);
+}
+
+.air-list li:last-child {
+  border-bottom: 0;
+}
+
+.air-list .air-pollutant-value {
+  white-space: nowrap;
+  opacity: 0.92;
+}
+
+.air-source {
+  font-size: 24px;
+  opacity: 0.65;
+}

@@ -26,6 +26,8 @@
 
 .page-content-container{
   height: 525px;
+  /* Anchors overlays such as the radar intensity legend. */
+  position: relative;
 }
 
 .shaded-page-content{
