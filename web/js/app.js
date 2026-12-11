@@ -1,0 +1,1278 @@
+/**
+ * app.js — IntelliStar sequence engine and UI controller.
+ *
+ * The broadcast is a chain of full-screen "pages" (Now, Radar, Today, Tonight,
+ * Tomorrow, 7 Day) driven by presentation flavors inspired by renderE's
+ * Local_* product model. The visual layer is the 2013 IntelliStar recreation
+ * from qconrad/intellistar-emulator (MIT).
+ */
+
+import { t, applyTranslations, normalizeLang } from './i18n.js';
+import { buildViewModel, localTimeParts } from './weather.js';
+import { searchPlaces, reversePlace, fetchForecastRaw, fetchAlerts } from './api.js';
+import { generateDemoForecast } from './demo.js';
+import { applyScene } from './scene.js';
+import { Music } from './music.js';
+import { Radar } from './radar.js';
+import { QUICK_PLACES, searchLocalPlaces } from './places.js';
+import { buildSegments } from './flavors.js';
+
+const $ = (id) => document.getElementById(id);
+const SETTINGS_KEY = 'intellistar.settings.v1';
+
+
+const state = {
+  lang: 'id',
+  units: 'metric',
+  flavor: 'auto',
+  music: true,
+  loop: false,
+  greeting: '',
+  crawl: '',
+  place: { ...QUICK_PLACES[0] },
+  vm: null,
+  alerts: [],
+  demo: false,
+  starting: false,
+  segments: [],
+  logoOrder: [],
+};
+
+const music = new Music();
+
+let runToken = 0;
+const timers = new Map();
+let clockTimer = null;
+let musicTimer = null;
+let toastTimer = null;
+let hintTimer = null;
+let searchTimer = null;
+let searchToken = 0;
+let activeSuggestion = -1;
+let suggestionsData = [];
+
+/* ================================================================== *
+ * Settings
+ * ================================================================== */
+
+function loadSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
+    if (!saved) {
+      // Bahasa Indonesia is the default for this emulator.
+      state.lang = 'id';
+      return;
+    }
+    state.lang = normalizeLang(saved.lang);
+    state.units = saved.units === 'imperial' ? 'imperial' : 'metric';
+    state.flavor = ['auto', 'full', 'compact', 'storm'].includes(saved.flavor) ? saved.flavor : 'auto';
+    state.music = saved.music !== false;
+    state.loop = saved.loop === true;
+    state.greeting = typeof saved.greeting === 'string' ? saved.greeting : '';
+    state.crawl = typeof saved.crawl === 'string' ? saved.crawl : '';
+    if (saved.place && Number.isFinite(saved.place.lat) && Number.isFinite(saved.place.lon)) {
+      state.place = saved.place;
+    }
+  } catch {
+    /* ignore corrupted storage */
+  }
+}
+
+function saveSettings() {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+      lang: state.lang,
+      units: state.units,
+      flavor: state.flavor,
+      music: state.music,
+      loop: state.loop,
+      greeting: state.greeting,
+      crawl: state.crawl,
+      place: state.place,
+    }));
+  } catch {
+    /* storage may be unavailable */
+  }
+}
+
+/* ================================================================== *
+ * Small UI helpers
+ * ================================================================== */
+
+function setStatus(message, type = 'info') {
+  const el = $('setup-status');
+  if (!el) return;
+  el.textContent = message || '';
+  el.style.color = type === 'error' ? '#ff9d8a' : type === 'ok' ? '#8fe0b5' : '#f0c674';
+}
+
+function toast(message, ms = 2600) {
+  const el = $('toast');
+  if (!el) return;
+  el.textContent = message;
+  el.classList.add('is-visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('is-visible'), ms);
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
+function refreshI18n() {
+  applyTranslations(document, state.lang);
+  const greetingInput = $('greeting-input');
+  const crawlInput = $('crawl-input');
+  if (greetingInput) greetingInput.placeholder = t(state.lang, 'greeting.default');
+  if (crawlInput) {
+    crawlInput.placeholder = t(state.lang, 'crawl.default').slice(0, 140);
+  }
+  updateSelectedPlaceLabel();
+}
+
+function updateSelectedPlaceLabel() {
+  const el = $('selected-place');
+  if (!el || !state.place) return;
+  const detail = [state.place.region, state.place.country].filter(Boolean).join(' · ');
+  el.textContent = `${t(state.lang, 'setup.selected')}: ${state.place.name}${detail ? ` — ${detail}` : ''}`;
+  el.hidden = false;
+}
+
+/* ================================================================== *
+ * Setup screen
+ * ================================================================== */
+
+function syncControls() {
+  document.querySelectorAll('#lang-control button').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.value === state.lang);
+  });
+  document.querySelectorAll('#unit-control button').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.value === state.units);
+  });
+  $('flavor-select').value = state.flavor;
+  $('music-toggle').checked = state.music;
+  $('loop-toggle').checked = state.loop;
+  $('greeting-input').value = state.greeting;
+  $('crawl-input').value = state.crawl;
+  if (state.place) {
+    $('place-input').value = state.place.name;
+    updateSelectedPlaceLabel();
+  }
+}
+
+function buildQuickPlaces() {
+  const wrap = $('quick-places');
+  if (!wrap) return;
+  wrap.innerHTML = '';
+  for (const place of QUICK_PLACES) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'chip';
+    button.textContent = place.name;
+    button.addEventListener('click', () => {
+      setPlace(place);
+      $('place-input').value = place.name;
+      hideSuggestions();
+    });
+    wrap.appendChild(button);
+  }
+}
+
+function setPlace(place) {
+  if (!place) return;
+  state.place = {
+    id: place.id || `place-${Date.now()}`,
+    name: place.name || '—',
+    region: place.region || '',
+    country: place.country || '',
+    countryCode: place.countryCode || '',
+    lat: Number(place.lat),
+    lon: Number(place.lon),
+    timezone: place.timezone || '',
+  };
+  updateSelectedPlaceLabel();
+  saveSettings();
+}
+
+function renderSuggestions(places) {
+  const list = $('suggestions');
+  if (!list) return;
+  suggestionsData = places;
+  activeSuggestion = -1;
+  list.innerHTML = '';
+  if (!places.length) {
+    const li = document.createElement('li');
+    li.className = 'suggestion-empty';
+    li.textContent = t(state.lang, 'setup.noResults');
+    list.appendChild(li);
+    list.hidden = false;
+    return;
+  }
+  places.forEach((place, index) => {
+    const li = document.createElement('li');
+    li.setAttribute('role', 'option');
+    li.dataset.index = String(index);
+
+    const name = document.createElement('span');
+    name.className = 'suggestion-name';
+    name.textContent = place.name;
+
+    const detail = document.createElement('span');
+    detail.className = 'suggestion-detail';
+    const parts = [place.region, place.country].filter(Boolean);
+    if (place.lat !== undefined) parts.push(`${Number(place.lat).toFixed(2)}, ${Number(place.lon).toFixed(2)}`);
+    detail.textContent = parts.join(' · ');
+
+    li.append(name, detail);
+    li.addEventListener('mouseenter', () => setActiveSuggestion(index));
+    li.addEventListener('mousedown', (event) => {
+      event.preventDefault();
+      chooseSuggestion(index);
+    });
+    list.appendChild(li);
+  });
+  list.hidden = false;
+}
+
+function hideSuggestions() {
+  const list = $('suggestions');
+  if (list) list.hidden = true;
+  activeSuggestion = -1;
+  suggestionsData = [];
+}
+
+function setActiveSuggestion(index) {
+  const list = $('suggestions');
+  if (!list) return;
+  const items = [...list.querySelectorAll('li[data-index]')];
+  items.forEach((item) => item.classList.remove('is-focused'));
+  if (index < 0 || index >= items.length) {
+    activeSuggestion = -1;
+    return;
+  }
+  activeSuggestion = index;
+  items[index].classList.add('is-focused');
+  items[index].scrollIntoView({ block: 'nearest' });
+}
+
+function chooseSuggestion(index) {
+  const place = suggestionsData[index];
+  if (!place) return;
+  setPlace(place);
+  $('place-input').value = place.name;
+  hideSuggestions();
+}
+
+async function runSearch(query) {
+  const text = String(query || '').trim();
+  if (text.length < 2) {
+    hideSuggestions();
+    return;
+  }
+  const token = ++searchToken;
+  const local = searchLocalPlaces(text);
+  if (local.length) renderSuggestions(local);
+
+  try {
+    const places = await searchPlaces(text, state.lang);
+    if (token !== searchToken) return;
+    setStatus('');
+    if (places.length || !local.length) renderSuggestions(places);
+  } catch {
+    if (token !== searchToken) return;
+    if (!local.length) setStatus(t(state.lang, 'setup.searchError'), 'error');
+  }
+}
+
+function initSetupEvents() {
+  $('setup-form').addEventListener('submit', onStart);
+
+  $('lang-control').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-value]');
+    if (!button) return;
+    state.lang = normalizeLang(button.dataset.value);
+    syncControls();
+    refreshI18n();
+    saveSettings();
+    const query = $('place-input').value;
+    if (query && !$('suggestions').hidden) runSearch(query);
+  });
+
+  $('unit-control').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-value]');
+    if (!button) return;
+    state.units = button.dataset.value === 'imperial' ? 'imperial' : 'metric';
+    syncControls();
+    saveSettings();
+  });
+
+  $('flavor-select').addEventListener('change', (event) => {
+    state.flavor = event.target.value;
+    saveSettings();
+  });
+
+  $('music-toggle').addEventListener('change', (event) => {
+    state.music = event.target.checked;
+    saveSettings();
+  });
+
+  $('loop-toggle').addEventListener('change', (event) => {
+    state.loop = event.target.checked;
+    saveSettings();
+  });
+
+  $('greeting-input').addEventListener('input', (event) => {
+    state.greeting = event.target.value;
+    saveSettings();
+  });
+
+  $('crawl-input').addEventListener('input', (event) => {
+    state.crawl = event.target.value;
+    saveSettings();
+  });
+
+  const input = $('place-input');
+
+  input.addEventListener('input', () => {
+    $('clear-place').hidden = !input.value;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => runSearch(input.value), 380);
+  });
+
+  input.addEventListener('focus', () => {
+    if (suggestionsData.length) $('suggestions').hidden = false;
+  });
+
+  input.addEventListener('blur', () => {
+    setTimeout(hideSuggestions, 160);
+  });
+
+  input.addEventListener('keydown', (event) => {
+    const items = suggestionsData.length;
+    if (event.key === 'ArrowDown' && items) {
+      event.preventDefault();
+      setActiveSuggestion((activeSuggestion + 1) % items);
+    } else if (event.key === 'ArrowUp' && items) {
+      event.preventDefault();
+      setActiveSuggestion(activeSuggestion <= 0 ? items - 1 : activeSuggestion - 1);
+    } else if (event.key === 'Enter') {
+      if (activeSuggestion >= 0) {
+        event.preventDefault();
+        chooseSuggestion(activeSuggestion);
+      } else if (suggestionsData.length) {
+        event.preventDefault();
+        chooseSuggestion(0);
+      }
+    } else if (event.key === 'Escape') {
+      hideSuggestions();
+    }
+  });
+
+  $('clear-place').addEventListener('click', () => {
+    input.value = '';
+    $('clear-place').hidden = true;
+    hideSuggestions();
+    input.focus();
+  });
+
+  $('geo-btn').addEventListener('click', onGeolocate);
+
+  window.addEventListener('keydown', onGlobalKey);
+}
+
+async function onGeolocate() {
+  const button = $('geo-btn');
+  if (!navigator.geolocation) {
+    setStatus(t(state.lang, 'setup.geoUnsupported'), 'error');
+    return;
+  }
+  button.classList.add('is-busy');
+  setStatus(t(state.lang, 'setup.geoBusy'));
+  navigator.geolocation.getCurrentPosition(
+    async (position) => {
+      const { latitude, longitude } = position.coords;
+      let place;
+      try {
+        place = await reversePlace(latitude, longitude, state.lang);
+      } catch {
+        place = {
+          id: 'geo',
+          name: state.lang === 'en' ? 'My location' : 'Lokasi saya',
+          region: `${latitude.toFixed(2)}, ${longitude.toFixed(2)}`,
+          country: '',
+          countryCode: '',
+          lat: latitude,
+          lon: longitude,
+        };
+      }
+      setPlace(place);
+      $('place-input').value = place.name;
+      button.classList.remove('is-busy');
+      setStatus('', 'ok');
+    },
+    (error) => {
+      button.classList.remove('is-busy');
+      const key = error.code === 1 ? 'setup.geoDenied' : 'setup.geoError';
+      setStatus(t(state.lang, key), 'error');
+    },
+    { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 },
+  );
+}
+
+/* ================================================================== *
+ * Show bootstrap
+ * ================================================================== */
+
+async function onStart(event) {
+  event?.preventDefault();
+  if (state.starting) return;
+  state.starting = true;
+
+  if (!state.place || !Number.isFinite(state.place.lat)) {
+    setPlace({ ...QUICK_PLACES[0] });
+  }
+
+  const startButton = $('start-btn');
+  startButton.disabled = true;
+  setStatus(t(state.lang, 'setup.loading'));
+
+  // If the user typed a location but did not pick a suggestion, resolve it now.
+  const typed = $('place-input').value.trim();
+  if (typed && typed.toLowerCase() !== String(state.place.name).toLowerCase()) {
+    try {
+      const results = await searchPlaces(typed, state.lang);
+      if (!results.length) {
+        setStatus(t(state.lang, 'setup.noResults'), 'error');
+        startButton.disabled = false;
+        state.starting = false;
+        return;
+      }
+      setPlace(results[0]);
+      $('place-input').value = results[0].name;
+    } catch {
+      setStatus(t(state.lang, 'setup.searchError'), 'error');
+      startButton.disabled = false;
+      state.starting = false;
+      return;
+    }
+  }
+
+  // The AudioContext must be created inside the user gesture.
+  if (state.music) {
+    try {
+      await music.arm();
+    } catch {
+      /* audio is optional */
+    }
+  }
+
+  try {
+    await loadWeatherData();
+  } catch (error) {
+    console.error(error);
+    setStatus(t(state.lang, 'setup.loadError'), 'error');
+    startButton.disabled = false;
+    state.starting = false;
+    return;
+  }
+
+  saveSettings();
+  $('setup').classList.add('is-hidden');
+  $('setup').setAttribute('aria-hidden', 'true');
+
+  if (state.music) {
+    music.setEnabled(true);
+    music.jingle();
+    clearTimeout(musicTimer);
+    musicTimer = setTimeout(() => {
+      if (state.music && $('setup').classList.contains('is-hidden')) music.start();
+    }, 4200);
+  } else {
+    music.setEnabled(false);
+  }
+
+  applyViewModel();
+  startClock();
+  runShow();
+
+  startButton.disabled = false;
+  state.starting = false;
+  setStatus('');
+}
+
+async function loadWeatherData() {
+  const place = state.place;
+  let raw = await fetchForecastRaw(place.lat, place.lon);
+  let demo = false;
+  if (!raw || !raw.current || !raw.daily) {
+    raw = generateDemoForecast(place, { now: new Date() });
+    demo = true;
+  } else {
+    demo = raw.demo === true;
+  }
+  if (!raw.place) raw.place = { ...place };
+  state.demo = demo;
+  state.vm = buildViewModel(raw, { lang: state.lang, units: state.units, place });
+  state.alerts = await fetchAlerts(place.lat, place.lon);
+  if (demo) {
+    setStatus(t(state.lang, 'setup.demo'));
+  } else {
+    setStatus('');
+  }
+  return state.vm;
+}
+
+/* ================================================================== *
+ * Rendering the view model into the broadcast DOM
+ * ================================================================== */
+
+function applyViewModel() {
+  const vm = state.vm;
+  if (!vm) return;
+
+  applyTranslations(document, state.lang);
+  applyScene($('background-image'), vm);
+
+  Radar.setLocation({
+    lat: vm.place.lat,
+    lon: vm.place.lon,
+    offsetSeconds: vm.offsetSeconds,
+    lang: state.lang,
+  });
+
+  const placeName = String(vm.place.name || '').toUpperCase();
+  $('infobar-location-text').textContent = placeName;
+  $('hello-location-text').textContent = `${placeName},`;
+  $('greeting-text').textContent = state.greeting || t(state.lang, 'greeting.default');
+  $('crawl-text').textContent = buildCrawlText();
+
+  renderCurrent(vm);
+  renderForecastPages(vm);
+  renderOutlook(vm);
+  renderAlerts();
+  updateClock();
+  document.title = `${vm.place.name} · IntelliStar`;
+  showSourceBadge();
+}
+
+function renderCurrent(vm) {
+  const c = vm.current;
+  $('cc-condition').textContent = c.text;
+  $('ccicon').setAttribute('href', `assets/icons/conditions/${c.icon}.svg`);
+  $('cc-temperature-text').textContent = '--';
+  $('cc-wind').textContent = c.windText;
+  $('cc-gusts').textContent = c.gustsText;
+  $('cc-feelslike').textContent = c.feels;
+  $('cc-dewpoint').textContent = c.dew;
+  $('cc-humidity').textContent = '0';
+  $('cc-visibility').textContent = '0';
+  $('cc-visibility-unit-metric').textContent = t(state.lang, 'unit.km');
+  $('cc-visibility-unit-imperial').textContent = t(state.lang, 'unit.miles');
+  $('cc-visibility-unit-metric').style.display = c.visibilityUnit === t(state.lang, 'unit.km') ? 'inline' : 'none';
+  $('cc-visibility-unit-imperial').style.display = c.visibilityUnit === t(state.lang, 'unit.miles') ? 'inline' : 'none';
+
+  const [whole, fraction] = String(c.pressure.value).split('.');
+  $('cc-pressure1').textContent = whole;
+  $('cc-pressure-decimal').textContent = '.';
+  $('cc-pressure2').textContent = fraction || '';
+  $('cc-pressure-decimal').style.display = fraction ? 'inline' : 'none';
+  $('cc-pressure2').style.display = fraction ? 'inline' : 'none';
+  $('cc-pressure-metric').textContent = c.pressure.unit ? ` ${c.pressure.unit}` : '';
+  $('cc-pressuretrend').textContent = c.pressureTrend || '';
+
+  document.querySelectorAll('.cc-vertical-group').forEach((group) => {
+    group.style.top = '80px';
+  });
+}
+
+function pageIcon(iconName) {
+  const img = document.createElement('img');
+  img.src = `assets/icons/conditions/${iconName}.svg`;
+  img.alt = '';
+  img.style.width = '100%';
+  img.style.height = '100%';
+  return img;
+}
+
+function renderForecastPages(vm) {
+  const config = [
+    ['today', vm.today],
+    ['tonight', vm.tonight],
+    ['tomorrow', vm.tomorrow],
+    ['tomorrow-night', vm.tomorrowNight],
+  ];
+  for (const [key, day] of config) {
+    $(`${key}-narrative-text`).textContent = day.narrative;
+    $(`${key}-forecast-temp`).textContent = day.temp;
+    $(`${key}-forecast-precip`).textContent = day.precipText;
+    const iconWrap = $(`${key}-forecast-icon`);
+    iconWrap.innerHTML = '';
+    iconWrap.appendChild(pageIcon(day.icon));
+  }
+}
+
+function renderOutlook(vm) {
+  vm.days.forEach((day, index) => {
+    const container = $(`day${index}-container`);
+    if (!container) return;
+    $(`day${index}-text`).textContent = day.weekday;
+    $(`day${index}-high`).textContent = day.max;
+    $(`day${index}-low`).textContent = day.min;
+    $(`day${index}-condition`).innerHTML = day.conditionLines;
+    const iconWrap = $(`day${index}-icon`);
+    iconWrap.innerHTML = '';
+    iconWrap.appendChild(pageIcon(day.icon));
+
+    const date = new Date(`${day.date}T12:00:00`);
+    const weekend = !Number.isNaN(date.getTime()) && (date.getDay() === 0 || date.getDay() === 6);
+    container.style.backgroundColor = weekend ? 'transparent' : '';
+  });
+}
+
+function alertText(alert, { compact = false } = {}) {
+  const event = escapeHtml(alert.event || alert.headline || 'Alert');
+  if (compact) return `<strong>${event}</strong>`;
+  const headline = alert.headline ? `<br>${escapeHtml(alert.headline)}` : '';
+  const body = alert.description
+    ? `<br>${escapeHtml(String(alert.description).replace(/\s*\n\s*/g, ' ').slice(0, 700))}`
+    : '';
+  return `<strong>${event}</strong>${headline}${body}`;
+}
+
+function renderAlerts() {
+  const alerts = state.alerts;
+  if (!alerts.length) {
+    $('single-alert0').innerHTML = '';
+    ['alert0', 'alert1', 'alert2'].forEach((id) => { $(id).innerHTML = ''; });
+    return;
+  }
+  $('single-alert0').innerHTML = alertText(alerts[0]);
+  for (let i = 0; i < 3; i += 1) {
+    $(`alert${i}`).innerHTML = alerts[i] ? alertText(alerts[i], { compact: true }) : '';
+  }
+}
+
+function buildCrawlText() {
+  const base = state.crawl || t(state.lang, 'crawl.default');
+  const parts = [];
+  if (state.alerts.length) {
+    parts.push(state.alerts.map((alert) => alert.headline || alert.event).filter(Boolean).join(' · '));
+  }
+  parts.push(base);
+  if (state.demo) {
+    parts.push(state.lang === 'en'
+      ? 'Sample data is being shown.'
+      : 'Data contoh sedang ditampilkan.');
+  }
+  return parts.join('   •   ');
+}
+
+function showSourceBadge() {
+  const badge = $('source-badge');
+  if (!badge) return;
+  badge.textContent = t(state.lang, state.demo ? 'run.demoBadge' : 'run.liveBadge');
+  badge.classList.add('is-visible');
+  if (!state.demo) {
+    setTimeout(() => badge.classList.remove('is-visible'), 8000);
+  }
+}
+
+/* ================================================================== *
+ * Clock
+ * ================================================================== */
+
+function startClock() {
+  if (clockTimer) return;
+  updateClock();
+  clockTimer = setInterval(updateClock, 1000);
+}
+
+function updateClock() {
+  if (!state.vm) return;
+  const { text } = localTimeParts(state.vm.offsetSeconds, state.lang);
+  const el = $('infobar-time-text');
+  if (el) el.textContent = text;
+}
+
+function stopClock() {
+  if (clockTimer) clearInterval(clockTimer);
+  clockTimer = null;
+}
+
+/* ================================================================== *
+ * Sequence helpers
+ * ================================================================== */
+
+function sleep(ms, token) {
+  return new Promise((resolve) => {
+    const id = setTimeout(() => {
+      timers.delete(id);
+      resolve(token === runToken);
+    }, ms);
+    timers.set(id, resolve);
+  });
+}
+
+function cancelRun() {
+  runToken += 1;
+  for (const [id, resolve] of timers) {
+    clearTimeout(id);
+    resolve(false);
+  }
+  timers.clear();
+  Radar.hide();
+}
+
+function forceReflow(el) {
+  void el.offsetWidth;
+}
+
+function buildTimeline(segments) {
+  const events = $('timeline-event-container');
+  const progress = $('progress-stack');
+  const logos = $('logo-stack');
+  events.innerHTML = '';
+  progress.innerHTML = '';
+  logos.innerHTML = '';
+  state.logoOrder = [];
+
+  segments.forEach((segment, index) => {
+    const item = document.createElement('div');
+    item.className = 'regular-text timeline-item';
+    item.textContent = t(state.lang, segment.label);
+    item.style.transitionDelay = `${index * 120}ms`;
+    events.appendChild(item);
+
+    if (index > 0) {
+      const bar = document.createElement('div');
+      bar.className = 'timeline-bar';
+      progress.appendChild(bar);
+    }
+
+    if (!state.logoOrder.includes(segment.logo)) {
+      const img = new Image();
+      img.src = `assets/timeline/${segment.logo}`;
+      img.alt = '';
+      img.style.width = '85px';
+      img.style.height = '85px';
+      img.style.marginRight = '20px';
+      logos.appendChild(img);
+      state.logoOrder.push(segment.logo);
+    }
+  });
+}
+
+function setTimelinePosition(index, segments) {
+  $('timeline-event-container').style.left = `${-280 * index}px`;
+  $('progress-stack').style.left = `${-280 * index}px`;
+  const logoIndex = state.logoOrder.indexOf(segments[index].logo);
+  $('logo-stack').style.left = `${-(85 + 20) * Math.max(logoIndex, 0)}px`;
+}
+
+function revealTimeline() {
+  ['timeline-event-container', 'progressbar-container', 'logo-stack'].forEach((id) => {
+    $(id).classList.add('shown');
+  });
+  document.querySelectorAll('.timeline-item').forEach((item) => {
+    item.style.top = '0px';
+  });
+}
+
+function preparePage(el, first) {
+  if (!el) return;
+  if (first) {
+    el.style.left = '0px';
+    el.style.top = el.id === 'current-page' ? '100%' : '101%';
+    forceReflow(el);
+    requestAnimationFrame(() => {
+      el.style.top = '0px';
+    });
+  } else {
+    el.style.top = '0px';
+    el.style.left = '101%';
+    forceReflow(el);
+    requestAnimationFrame(() => {
+      el.style.left = '0px';
+    });
+  }
+}
+
+function hidePage(el) {
+  if (!el) return;
+  el.style.left = '-101%';
+}
+
+function resetProgress() {
+  const bar = $('progressbar');
+  bar.classList.remove('progress');
+  bar.style.transitionDuration = '0ms';
+  // Let the base stylesheet (#progressbar { width: 0% }) take over again.
+  bar.style.width = '';
+}
+
+function startProgress(duration) {
+  const bar = $('progressbar');
+  resetProgress();
+  forceReflow(bar);
+  bar.style.transitionDuration = `${duration}ms`;
+  bar.classList.add('progress');
+}
+
+/* ================================================================== *
+ * Current conditions animation
+ * ================================================================== */
+
+function temperatureColor(celsius) {
+  const stops = [
+    [-30, [24, 100, 171]],
+    [0, [77, 171, 247]],
+    [15, [255, 212, 59]],
+    [25, [247, 103, 7]],
+    [35, [201, 42, 42]],
+  ];
+  const c = Math.max(-30, Math.min(35, celsius));
+  let from = stops[0];
+  let to = stops[stops.length - 1];
+  for (let i = 0; i < stops.length - 1; i += 1) {
+    if (c >= stops[i][0] && c <= stops[i + 1][0]) {
+      from = stops[i];
+      to = stops[i + 1];
+      break;
+    }
+  }
+  const span = to[0] - from[0] || 1;
+  const factor = (c - from[0]) / span;
+  const rgb = from[1].map((value, i) => Math.round(value + (to[1][i] - value) * factor));
+  return `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+}
+
+function animateNumber(el, from, to, duration, token, formatter = (v) => String(v)) {
+  if (!el) return;
+  const start = performance.now();
+  const tick = (now) => {
+    if (token !== runToken) return;
+    const progress = Math.min(1, (now - start) / duration);
+    const eased = 1 - (1 - progress) ** 2;
+    const value = from + (to - from) * eased;
+    el.textContent = formatter(value);
+    if (progress < 1) requestAnimationFrame(tick);
+    else el.textContent = formatter(to);
+  };
+  requestAnimationFrame(tick);
+}
+
+function animateCurrent(duration, token) {
+  const c = state.vm.current;
+  const target = Number(c.temp);
+  const groups = document.querySelectorAll('.cc-vertical-group');
+  groups.forEach((group) => { group.style.top = '80px'; });
+  forceReflow($('current-page'));
+  requestAnimationFrame(() => {
+    groups.forEach((group) => { group.style.top = '0px'; });
+  });
+
+  const start = Math.min(target - 15, target < 0 ? target : 0);
+  animateNumber($('cc-temperature-text'), start, target, 2400, token, (v) => String(Math.round(v)));
+
+  const dial = $('cc-dial-color');
+  const dialStart = performance.now();
+  const dialTick = (now) => {
+    if (token !== runToken) return;
+    const progress = Math.min(1, (now - dialStart) / 2400);
+    const eased = 1 - (1 - progress) ** 2;
+    const value = start + (target - start) * eased;
+    dial.style.fill = temperatureColor(value);
+    if (progress < 1) requestAnimationFrame(dialTick);
+    else dial.style.fill = temperatureColor(target);
+  };
+  requestAnimationFrame(dialTick);
+
+  animateNumber($('cc-humidity'), 0, Number(c.humidity), 900, token);
+  animateNumber($('cc-dewpoint'), 0, Number(c.dew), 1100, token);
+  const visibilityTarget = parseFloat(c.visibility) || 0;
+  animateNumber($('cc-visibility'), 0, visibilityTarget, 900, token,
+    (v) => (visibilityTarget < 3 ? v.toFixed(1) : String(Math.round(v))));
+
+  // Reveal the second row of values partway through the page.
+  const scrollDelay = Math.min(4600, Math.max(3200, duration * 0.45));
+  sleep(scrollDelay, token).then((alive) => {
+    if (!alive) return;
+    groups.forEach((group) => { group.style.top = '-80px'; });
+  });
+}
+
+/* ================================================================== *
+ * Crawl / chrome
+ * ================================================================== */
+
+function showCrawl() {
+  const text = $('crawl-text');
+  if (!text || !text.textContent.trim()) return;
+  $('crawler-container').classList.remove('hidden');
+  $('crawler-container').classList.add('shown');
+  setTimeout(() => startCrawl(), 450);
+}
+
+function startCrawl() {
+  const el = $('crawl-text');
+  if (!el) return;
+  const length = el.textContent.length;
+  const casual = state.lang === 'en' ? 10 : 11;
+  const fast = state.lang === 'en' ? 20 : 21;
+  const screenTime = 45;
+  const space = 70;
+  let seconds;
+  if (length < screenTime * casual - space) seconds = (length + space) / casual;
+  else if (length > screenTime * fast) seconds = length / fast;
+  else seconds = screenTime;
+
+  el.classList.remove('animate');
+  forceReflow(el);
+  el.style.animationDuration = `${Math.max(seconds, 12)}s`;
+  el.classList.add('animate');
+}
+
+function hideCrawl() {
+  $('crawler-container').classList.add('hidden');
+  $('crawler-container').classList.remove('shown');
+  $('crawl-text').classList.remove('animate');
+}
+
+function showHint() {
+  const hint = $('run-hint');
+  if (!hint) return;
+  hint.textContent = t(state.lang, 'run.hint');
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => hint.classList.add('is-visible'), 9000);
+  setTimeout(() => hint.classList.remove('is-visible'), 19000);
+}
+
+/* ================================================================== *
+ * Boot / reset
+ * ================================================================== */
+
+function revealGreeting() {
+  $('background-image').classList.remove('below-screen');
+  $('content-container').classList.add('shown');
+  $('infobar-twc-logo').classList.add('shown');
+  $('hello-text').classList.add('shown');
+  $('hello-location-text').classList.add('shown');
+  $('greeting-text').classList.add('shown');
+  $('local-logo-container').classList.add('shown');
+}
+
+function clearGreeting() {
+  $('greeting-text').classList.remove('shown');
+  $('local-logo-container').classList.remove('shown');
+  $('greeting-text').classList.add('hidden');
+  $('hello-text-container').classList.add('hidden');
+  $('hello-location-container').classList.add('hidden');
+  $('local-logo-container').classList.add('hidden');
+}
+
+function revealChrome() {
+  $('infobar-local-logo').classList.add('shown');
+  $('infobar-location-container').classList.add('shown');
+  $('infobar-time-container').classList.add('shown');
+  revealTimeline();
+}
+
+function resetStage() {
+  stopClock();
+  hideCrawl();
+  clearTimeout(hintTimer);
+  $('run-hint').classList.remove('is-visible');
+  $('source-badge').classList.remove('is-visible');
+
+  document.querySelectorAll('.page-container').forEach((page) => {
+    page.style.left = '';
+    page.style.top = '';
+  });
+  document.querySelectorAll('.cc-vertical-group').forEach((group) => {
+    group.style.top = '';
+  });
+
+  [
+    'content-container', 'background-image', 'local-logo-container',
+    'hello-text-container', 'hello-location-container', 'greeting-text',
+    'infobar-twc-logo', 'infobar-local-logo', 'infobar-location-container',
+    'infobar-time-container', 'timeline-event-container', 'progressbar-container',
+    'logo-stack', 'crawler-container',
+  ].forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    el.classList.remove('shown', 'hidden', 'expand', 'above-screen', 'below-screen');
+  });
+  $('background-image').classList.add('below-screen');
+  $('hello-text').classList.remove('shown', 'hidden');
+  $('greeting-text').classList.remove('shown', 'hidden');
+  $('timeline-container').style.visibility = '';
+
+  $('timeline-event-container').style.left = '';
+  $('progress-stack').style.left = '';
+  $('progress-stack').innerHTML = '';
+  $('timeline-event-container').innerHTML = '';
+  $('logo-stack').innerHTML = '';
+  $('logo-stack').style.left = '';
+  resetProgress();
+
+  ['outlook-titlebar', 'forecast-left-container', 'forecast-right-container'].forEach((id) => {
+    $(id).classList.remove('hidden');
+  });
+
+  $('amazing-text').classList.remove('extend');
+  $('amazing-logo').classList.remove('shown');
+  $('amazing-container').classList.remove('hide');
+  $('updated-text').classList.remove('extend');
+  $('updated-logo').classList.remove('shown');
+  $('updated-container').classList.remove('hide');
+
+  $('alert-message').classList.remove('shown');
+  Radar.reset();
+}
+
+function showSetup() {
+  cancelRun();
+  clearTimeout(musicTimer);
+  music.stop();
+  resetStage();
+  state.vm = null;
+  $('setup').classList.remove('is-hidden');
+  $('setup').setAttribute('aria-hidden', 'false');
+  $('start-btn').disabled = false;
+  setStatus('');
+  updateSelectedPlaceLabel();
+}
+
+/* ================================================================== *
+ * Broadcast run
+ * ================================================================== */
+
+async function runShow() {
+  cancelRun();
+  const token = runToken;
+  const vm = state.vm;
+  if (!vm) return;
+
+  const segments = buildSegments(state.flavor, { alerts: state.alerts.length, isDay: vm.isDay });
+  state.segments = segments;
+  buildTimeline(segments);
+
+  revealGreeting();
+  if (!(await sleep(2700, token))) return;
+
+  clearGreeting();
+  if (!(await sleep(250, token))) return;
+
+  revealChrome();
+  if (!(await sleep(500, token))) return;
+  showCrawl();
+  showHint();
+
+  if (!(await sleep(1200, token))) return;
+
+  for (let i = 0; i < segments.length; i += 1) {
+    if (token !== runToken) return;
+    const segment = segments[i];
+    const page = $(segment.page);
+    setTimelinePosition(i, segments);
+    preparePage(page, i === 0);
+    startProgress(segment.dur);
+
+    if (segment.id === 'current') animateCurrent(segment.dur, token);
+    if (segment.page === 'radar-page') Radar.show('main');
+    if (segment.page === 'zoomed-radar-page') Radar.show('zoom');
+
+    if (!(await sleep(segment.dur, token))) return;
+
+    hidePage(page);
+    if (segment.page === 'radar-page' || segment.page === 'zoomed-radar-page') Radar.hide();
+    if (!(await sleep(650, token))) return;
+    resetProgress();
+  }
+
+  if (token !== runToken) return;
+  await endShow(token);
+}
+
+async function endShow(token) {
+  hideCrawl();
+  ['infobar-twc-logo', 'infobar-local-logo', 'infobar-location-container', 'infobar-time-container'].forEach((id) => {
+    $(id).classList.add('hidden');
+    $(id).classList.remove('shown');
+  });
+
+  if (!(await sleep(350, token))) return;
+
+  $('outlook-titlebar').classList.add('hidden');
+  $('forecast-left-container').classList.add('hidden');
+  $('forecast-right-container').classList.add('hidden');
+  $('content-container').classList.add('expand');
+  $('timeline-container').style.visibility = 'hidden';
+
+  const hasAlerts = state.alerts.length > 0;
+  if (hasAlerts) {
+    $('updated-text').textContent = t(state.lang, 'ending.updated');
+    $('updated-text').classList.add('extend');
+    $('updated-logo').classList.add('shown');
+    $('updated-container').classList.add('hide');
+  } else {
+    $('amazing-text').textContent = t(state.lang, 'ending.amazing');
+    $('amazing-text').classList.add('extend');
+    $('amazing-logo').classList.add('shown');
+    $('amazing-container').classList.add('hide');
+  }
+
+  if (!(await sleep(5200, token))) return;
+
+  $('background-image').classList.add('above-screen');
+  $('content-container').classList.add('above-screen');
+  if (!(await sleep(750, token))) return;
+
+  if (state.loop) {
+    resetStage();
+    try {
+      await loadWeatherData();
+    } catch {
+      showSetup();
+      return;
+    }
+    applyViewModel();
+    startClock();
+    runShow();
+  } else {
+    showSetup();
+  }
+}
+
+/* ================================================================== *
+ * Global controls
+ * ================================================================== */
+
+function toggleLoop() {
+  state.loop = !state.loop;
+  $('loop-toggle').checked = state.loop;
+  saveSettings();
+  toast(t(state.lang, state.loop ? 'run.loopOn' : 'run.loopOff'));
+}
+
+function toggleMusic() {
+  state.music = !state.music;
+  $('music-toggle').checked = state.music;
+  saveSettings();
+  if (state.music) {
+    music.arm().then(() => music.setEnabled(true));
+  } else {
+    music.stop();
+  }
+  toast(state.lang === 'en'
+    ? `Music ${state.music ? 'on' : 'off'}`
+    : `Musik ${state.music ? 'aktif' : 'nonaktif'}`);
+}
+
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  } else {
+    document.exitFullscreen?.().catch(() => {});
+  }
+}
+
+function onGlobalKey(event) {
+  const target = event.target;
+  if (target instanceof HTMLElement && /input|textarea|select/i.test(target.tagName)) return;
+  const key = event.key.toLowerCase();
+  if (key === 'f') {
+    event.preventDefault();
+    toggleFullscreen();
+  } else if (key === 's') {
+    if ($('setup').classList.contains('is-hidden')) {
+      event.preventDefault();
+      showSetup();
+    }
+  } else if (key === 'm' && $('setup').classList.contains('is-hidden')) {
+    event.preventDefault();
+    toggleMusic();
+  }
+}
+
+/* ================================================================== *
+ * Canvas scaling
+ * ================================================================== */
+
+const BASE_CANVAS = { width: 1920, height: 1080 };
+
+/** Scale the fixed 1920×1080 broadcast canvas to the viewport. */
+function resizeCanvas() {
+  const frame = $('render-frame');
+  if (!frame) return;
+  const scale = Math.min(
+    window.innerWidth / BASE_CANVAS.width,
+    window.innerHeight / BASE_CANVAS.height,
+  );
+  frame.style.transform = `scale(${scale})`;
+}
+
+/* ================================================================== *
+ * Init
+ * ================================================================== */
+
+function init() {
+  loadSettings();
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+  window.addEventListener('orientationchange', resizeCanvas);
+  buildQuickPlaces();
+  syncControls();
+  refreshI18n();
+  initSetupEvents();
+
+  window.IntelliStar = {
+    toggleLoop,
+    toggleMusic,
+    showSetup,
+    fullscreen: toggleFullscreen,
+    state,
+  };
+
+  // Deep links: ?place=Palembang or ?lat=-2.99&lon=104.75&name=Palembang
+  const params = new URLSearchParams(location.search);
+  const lat = params.has('lat') ? Number(params.get('lat')) : NaN;
+  const lon = params.has('lon') ? Number(params.get('lon')) : NaN;
+  if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+    setPlace({
+      name: params.get('name') || `${lat.toFixed(2)}, ${lon.toFixed(2)}`,
+      lat,
+      lon,
+      region: params.get('region') || '',
+      country: params.get('country') || '',
+      countryCode: params.get('countryCode') || '',
+    });
+    syncControls();
+  } else if (params.get('place')) {
+    const query = params.get('place');
+    $('place-input').value = query;
+    runSearch(query).then(() => {
+      if (suggestionsData.length) {
+        setPlace(suggestionsData[0]);
+        $('place-input').value = suggestionsData[0].name;
+        hideSuggestions();
+      }
+    });
+  }
+
+  if (params.get('autostart') === '1') {
+    // Still requires a gesture for audio, but starts the search/forecast flow.
+    setTimeout(() => $('start-btn').click(), 600);
+  }
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}

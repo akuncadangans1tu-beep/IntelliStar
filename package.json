@@ -1,0 +1,16 @@
+{
+  "name": "intellistar-emulator",
+  "version": "1.0.0",
+  "description": "IntelliStar Local on the 8s emulator with Indonesian support and global weather",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "python3 server.py",
+    "test": "npm run test:js && npm run test:py",
+    "test:js": "node --test web/tests/*.test.mjs",
+    "test:py": "python3 -m unittest discover -s tests -t . -v"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

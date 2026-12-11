@@ -1,0 +1,221 @@
+"""Unit tests for the upstream Open-Meteo client."""
+
+from __future__ import annotations
+
+import json
+import unittest
+import urllib.error
+
+from intellistar.upstream import (
+    FetchResult,
+    OpenMeteoClient,
+    TTLCache,
+    UpstreamError,
+    ValidationError,
+    is_us_coordinate,
+    validate_coordinates,
+)
+
+
+class FakeResponse:
+    def __init__(self, payload: bytes) -> None:
+        self.payload = payload
+
+    def read(self) -> bytes:
+        return self.payload
+
+    def __enter__(self) -> "FakeResponse":
+        return self
+
+    def __exit__(self, *args) -> bool:
+        return False
+
+
+def json_response(data: dict) -> FakeResponse:
+    return FakeResponse(json.dumps(data).encode("utf-8"))
+
+
+class FakeOpener:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.calls: list[str] = []
+
+    def __call__(self, request, timeout=None):
+        self.calls.append(request.full_url)
+        if not self.responses:
+            raise AssertionError("unexpected extra upstream call")
+        result = self.responses.pop(0)
+        if isinstance(result, Exception):
+            raise result
+        if callable(result):
+            return result()
+        return result
+
+
+FORECAST_PAYLOAD = {
+    "latitude": -2.99,
+    "longitude": 104.75,
+    "timezone": "Asia/Jakarta",
+    "utc_offset_seconds": 25200,
+    "current": {"time": "2026-12-11T14:00", "temperature_2m": 31.2, "weather_code": 2},
+    "hourly": {"time": ["2026-12-11T14:00", "2026-12-11T15:00"]},
+    "daily": {"time": ["2026-12-11"]},
+}
+
+GEOCODE_PAYLOAD = {
+    "results": [
+        {
+            "id": 1633,
+            "name": "Palembang",
+            "latitude": -2.91667,
+            "longitude": 104.7458,
+            "country": "Indonesia",
+            "country_code": "ID",
+            "admin1": "Sumatera Selatan",
+            "population": 1700000,
+            "timezone": "Asia/Jakarta",
+        },
+        {
+            "id": 99,
+            "name": "Palembang",
+            "latitude": -3.0,
+            "longitude": 104.0,
+            "country": "Indonesia",
+            "country_code": "ID",
+            "population": 5000,
+        },
+    ]
+}
+
+ALERTS_PAYLOAD = {
+    "features": [
+        {
+            "properties": {
+                "event": "Flood Warning",
+                "headline": "Flood Warning issued for the area",
+                "description": "Heavy rainfall is expected.",
+                "severity": "Severe",
+                "areaDesc": "Test County",
+                "expires": "2026-12-11T20:00:00-05:00",
+                "senderName": "NWS Test",
+            }
+        }
+    ]
+}
+
+
+class CoordinateTests(unittest.TestCase):
+    def test_valid(self):
+        self.assertEqual(validate_coordinates("-2.99", "104.75"), (-2.99, 104.75))
+
+    def test_out_of_range(self):
+        with self.assertRaises(ValidationError):
+            validate_coordinates(91, 0)
+        with self.assertRaises(ValidationError):
+            validate_coordinates(0, 181)
+
+    def test_bad_strings(self):
+        with self.assertRaises(ValidationError):
+            validate_coordinates("north", "south")
+
+    def test_us_bbox(self):
+        self.assertTrue(is_us_coordinate(40.7, -74.0))
+        self.assertFalse(is_us_coordinate(-2.99, 104.75))
+
+
+class CacheTests(unittest.TestCase):
+    def test_expiry(self):
+        now = [100.0]
+        cache = TTLCache(clock=lambda: now[0])
+        cache.set("a", 1, ttl=10)
+        self.assertEqual(cache.get("a"), 1)
+        now[0] = 109.9
+        self.assertEqual(cache.get("a"), 1)
+        now[0] = 110.1
+        self.assertIsNone(cache.get("a"))
+        self.assertEqual(len(cache), 0)
+
+
+class ForecastTests(unittest.TestCase):
+    def test_fetch_and_cache(self):
+        opener = FakeOpener([json_response(FORECAST_PAYLOAD)])
+        client = OpenMeteoClient(opener=opener)
+        first = client.forecast(-2.99, 104.75)
+        self.assertIsInstance(first, FetchResult)
+        self.assertFalse(first.cached)
+        self.assertEqual(first.data["current"]["temperature_2m"], 31.2)
+        self.assertEqual(len(opener.calls), 1)
+        self.assertIn("forecast_days=8", opener.calls[0])
+        self.assertIn("timezone=auto", opener.calls[0])
+        self.assertIn("current=", opener.calls[0])
+
+        second = client.forecast(-2.99, 104.75)
+        self.assertTrue(second.cached)
+        self.assertEqual(len(opener.calls), 1)
+
+    def test_missing_sections(self):
+        opener = FakeOpener([json_response({"latitude": 1})])
+        client = OpenMeteoClient(opener=opener)
+        with self.assertRaises(UpstreamError):
+            client.forecast(1, 1)
+
+    def test_network_error(self):
+        opener = FakeOpener([urllib.error.URLError("boom")])
+        client = OpenMeteoClient(opener=opener)
+        with self.assertRaises(UpstreamError):
+            client.forecast(1, 1)
+
+    def test_invalid_json(self):
+        opener = FakeOpener([FakeResponse(b"<html>nope</html>")])
+        client = OpenMeteoClient(opener=opener)
+        with self.assertRaises(UpstreamError):
+            client.forecast(1, 1)
+
+
+class GeocodeTests(unittest.TestCase):
+    def test_normalization_and_sorting(self):
+        opener = FakeOpener([json_response(GEOCODE_PAYLOAD)])
+        client = OpenMeteoClient(opener=opener)
+        results = client.geocode("Palembang", "id")
+        self.assertEqual(len(results), 2)
+        self.assertEqual(results[0]["name"], "Palembang")
+        self.assertEqual(results[0]["region"], "Sumatera Selatan")
+        self.assertEqual(results[0]["countryCode"], "ID")
+        self.assertGreater(results[0]["population"], results[1]["population"])
+        self.assertIn("language=id", opener.calls[0])
+
+    def test_short_query(self):
+        client = OpenMeteoClient(opener=FakeOpener([]))
+        with self.assertRaises(ValidationError):
+            client.geocode("a")
+
+    def test_empty_results(self):
+        opener = FakeOpener([json_response({})])
+        client = OpenMeteoClient(opener=opener)
+        self.assertEqual(client.geocode("Nowhere"), [])
+
+
+class AlertTests(unittest.TestCase):
+    def test_non_us_is_not_requested(self):
+        opener = FakeOpener([])
+        client = OpenMeteoClient(opener=opener)
+        self.assertEqual(client.alerts(-2.99, 104.75), [])
+        self.assertEqual(opener.calls, [])
+
+    def test_us_alert_normalization(self):
+        opener = FakeOpener([json_response(ALERTS_PAYLOAD)])
+        client = OpenMeteoClient(opener=opener)
+        alerts = client.alerts(40.7, -74.0)
+        self.assertEqual(len(alerts), 1)
+        self.assertEqual(alerts[0]["event"], "Flood Warning")
+        self.assertEqual(alerts[0]["severity"], "Severe")
+        self.assertIn("point=40.7000,-74.0000", opener.calls[0])
+
+    def test_alert_failure_is_silent(self):
+        opener = FakeOpener([urllib.error.URLError("down")])
+        client = OpenMeteoClient(opener=opener)
+        self.assertEqual(client.alerts(40.7, -74.0), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,81 @@
+name: Deploy GitHub Pages
+
+# Publishes the static emulator in web/ to GitHub Pages.
+# The site runs entirely in the browser (Open-Meteo, RainViewer, Photon,
+# CARTO) and falls back to deterministic demo data when the network is
+# unavailable — no Python server is required.
+#
+# First time only: Settings → Pages → Build and deployment → Source:
+# "GitHub Actions". A workflow token is not allowed to create the Pages site
+# itself, so this one switch has to be flipped by the repository owner.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build site
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run JavaScript tests
+        run: node --test web/tests/*.test.mjs
+
+      - name: Assemble static site
+        run: |
+          set -euo pipefail
+          mkdir -p _site
+          # Ship only what the browser needs: html, css, js, fonts, assets, vendor.
+          # Tests and fixtures stay in the repository.
+          rsync -a --exclude 'tests/' web/ _site/
+          # Serve files as-is (no Jekyll processing).
+          touch _site/.nojekyll
+          du -sh _site
+          ls _site
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+        # The build itself does not need a Pages site, so a repository that has
+        # not enabled Pages yet can still run tests and package the artifact.
+        continue-on-error: true
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy
+    needs: build
+    # Pull requests only build; deployment happens from main (or manually).
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,248 @@
+# Arsitektur IntelliStar
+
+Dokumen ini menjelaskan bagaimana emulator bekerja, bagaimana dua proyek
+sumber digabungkan, dan di mana bagian-bagian penting berada.
+
+---
+
+## 1. Prinsip
+
+1. **Tanpa dependensi server.** Semua kode Python memakai pustaka standar.
+   Front-end memakai modul ES dan Leaflet yang sudah di-vendor.
+2. **Data global, bukan khusus AS.** Open-Meteo dipakai untuk prakiraan dan
+   geocoding di seluruh dunia; radar memakai RainViewer yang juga global.
+3. **Selalu bisa diputar.** Jika internet mati, generator demo deterministik
+   menghasilkan data yang bentuknya identik dengan Open-Meteo, sehingga seluruh
+   halaman tetap dapat diuji dan ditonton.
+4. **Logika murni dapat diuji.** Perhitungan cuaca, terjemahan, flavor dan
+   generator demo tidak menyentuh DOM maupun jaringan.
+5. **Kredit jelas.** Aset visual berasal dari intellistar-emulator (MIT);
+   model presentasi dari renderE; data dari layanan publik.
+
+---
+
+## 2. Alur data
+
+```text
+                     ┌──────────────────────────────┐
+                     │        Browser (web/)        │
+                     │                              │
+  setup screen ─────► │ app.js                       │
+  (lokasi, bahasa,    │  ├─ api.js ──► Open-Meteo    │
+   satuan, flavor)    │  │            (langsung)     │
+                     │  │        └─► /api/forecast  │
+                     │  │            (proxy lokal)   │
+                     │  │                           │
+                     │  ├─ demo.js (jika dua-duanya │
+                     │  │            gagal)         │
+                     │  ├─ weather.js               │
+                     │  │   └─ view model (id/en,   │
+                     │  │      metrik/imperial)     │
+                     │  ├─ flavors.js               │
+                     │  │   └─ urutan segmen        │
+                     │  └─ app.js                   │
+                     │      ├─ render ke DOM        │
+                     │      ├─ scene.js (latar)     │
+                     │      ├─ radar.js (Leaflet)   │
+                     │      └─ music.js (WebAudio)  │
+                     └──────────────┬───────────────┘
+                                    │ jika proxy dipakai
+                     ┌──────────────▼───────────────┐
+                     │      server.py / http.server │
+                     │  intellistar/webapp.py       │
+                     │    ├─ static dari web/       │
+                     │    ├─ /api/health            │
+                     │    ├─ /api/forecast ─────────┼──► Open-Meteo
+                     │    ├─ /api/geocode  ─────────┼──► Open-Meteo Geocoding
+                     │    └─ /api/alerts   ─────────┼──► api.weather.gov (AS)
+                     └──────────────────────────────┘
+                          intellistar/upstream.py
+                          (cache TTL + validasi)
+```
+
+Catatan: browser mencoba Open-Meteo **langsung** lebih dulu karena API-nya
+mendukung CORS. Proxy lokal berguna untuk deployment yang membatasi jaringan
+klien, untuk caching, dan untuk menyembunyikan User-Agent NWS yang diwajibkan.
+
+---
+
+## 3. Modul front-end
+
+### `js/app.js` — mesin tayangan
+
+- Mengelola layar pengaturan, pencarian lokasi, geolokasi, unit, flavor, musik,
+  dan pengaturan yang disimpan di `localStorage`.
+- Mengambil data, membangun view model, merender semua halaman, lalu menjalankan
+  urutan segmen.
+- Mesin urutan memakai `runToken` + kumpulan timer yang bisa dibatalkan. Setiap
+  `sleep()` menyimpan resolver-nya sehingga `cancelRun()` dapat menghentikan
+  tayangan tanpa meninggalkan promise menggantung.
+- Transisi halaman memakai CSS `left`/`top` 0,7 detik; halaman pertama masuk
+  dari bawah, halaman berikutnya dari kanan.
+- Timeline menggeser item dan logo sebesar 280 px / 105 px per segmen.
+- Crawl menghitung kecepatan berdasarkan panjang teks agar pesan pendek tidak
+  melintas terlalu cepat.
+
+### `js/weather.js` — logika murni
+
+- `ICONS`: 27 kode WMO → ikon siang/malam yang tersedia di aset.
+- `conditionText` / `conditionShort`: teks lengkap dan versi ringkas untuk kotak
+  7 hari.
+- `buildViewModel(raw, { lang, units, place })`: mengubah respons Open-Meteo
+  menjadi semua nilai siap tampil:
+  - suhu, terasa, kelembapan, titik embun, jarak pandang, angin, hembusan,
+    tekanan + tren,
+  - 7 hari (maks/min, peluang hujan, UV, matahari terbit/terbenam),
+  - model Hari Ini / Malam Ini / Besok / Besok Malam + narasi,
+  - arah angin bahasa Indonesia (U/TL/T/TG/S/BD/B/BL),
+  - format 24 jam untuk Indonesia.
+- Semua input dianggap metrik; konversi dilakukan saat membentuk view model.
+- `localTimeParts` memakai `utc_offset_seconds` dari lokasi, bukan zona waktu
+  perangkat.
+
+### `js/flavors.js` — port model presentasi renderE
+
+renderE menyusun tayangan dari produk `Local_*` yang dimuat via SCMT. Di sini
+produk tersebut menjadi definisi segmen:
+
+| renderE | Segmen di sini | Durasi |
+| --- | --- | --- |
+| `Local_CurrentConditions` | `current` | 9 s |
+| `Local_Radar` | `radar`, `zoomedRadar` | 8 s |
+| `Local_Today` | `today` | 10 s |
+| `Local_Tonight` | `tonight` | 10 s |
+| `Local_Tomorrow` | `tomorrow`, `tomorrowNight` | 10 s |
+| `Local_7Day` | `outlook` | 13 s |
+| `Local_Alert` | `singleAlert`, `multipleAlerts` | 7 s |
+
+Flavor:
+
+- **auto** — siang: Now, Radar, Hari Ini, Malam Ini, Besok, 7 Hari.
+  Malam: Now, Radar, Malam Ini, Besok, Besok Malam, 7 Hari.
+  Jika ada peringatan, halaman peringatan tampil lebih dulu dan radar
+  diperbesar ikut ditayangkan.
+- **full** — semua segmen, termasuk dua halaman malam.
+- **compact** — Now, Hari Ini, 7 Hari (cocok untuk klip pendek).
+- **storm** — peringatan (jika ada), Now, Radar, Radar detail, Hari Ini,
+  7 Hari.
+
+### `js/api.js`
+
+- `buildForecastUrl` meminta 8 hari, `timezone=auto`, satuan metrik.
+- `fetchForecastRaw`: Open-Meteo → `/api/forecast` → `null` (pemanggil memakai
+  demo).
+- `searchPlaces`: koordinat `lat,lon`, Open-Meteo Geocoding, Photon (kode pos dan
+  alamat), proxy lokal, lalu daftar kota offline.
+- `reversePlace`: BigDataCloud, dengan fallback koordinat.
+- `fetchAlerts`: `/api/alerts` (US saja).
+- `fetchRadarFrames`: RainViewer, di-cache 5 menit.
+
+### `js/radar.js`
+
+- Dua peta Leaflet: radar utama dan radar diperbesar.
+- Basemap CARTO gelap, marker berdenyut, cincin radius 60 km.
+- Bingkai radar RainViewer terakhir dianimasikan tiap 700 ms.
+- `tileerror` berulang atau API radar gagal → panel fallback; halaman prakiraan
+  tetap berjalan.
+
+### `js/music.js`
+
+- Progresi ii–V–I empat birama, pad, bass, hi-hat, melodi listrik-piano acak.
+- Semua suara dibuat dengan osilator/noise buffer; tidak ada aset audio.
+- `arm()` membuat AudioContext di dalam gesture pengguna dan tidak pernah
+  menggantung (resume dibatasi 700 ms).
+
+### `js/i18n.js`
+
+- Kamus datar `id` dan `en`, interpolasi `{nama}`.
+- `applyTranslations` memproses `data-i18n` dan `data-i18n-attr`.
+- Teks dinamis (narasi, kondisi, crawl, pesan status) selalu lewat `t()`.
+
+### `js/demo.js`
+
+- PRNG `mulberry32` dengan seed dari nama lokasi, koordinat, dan tanggal.
+- Model iklim sederhana: lintang, musim, amplitudo harian, kelembapan, rezim
+  cerah/hujan/badai.
+- Menghasilkan 192 jam + 8 hari data dengan bentuk yang sama seperti Open-Meteo.
+
+---
+
+## 4. Server
+
+### Endpoint
+
+| Endpoint | Parameter | Respons |
+| --- | --- | --- |
+| `GET /api/health` | — | `{status, app, version, weather, demo_fallback, time}` |
+| `GET /api/forecast` | `lat`, `lon` | JSON Open-Meteo, cache 5 menit |
+| `GET /api/geocode` | `q`, `lang` | `{results: [...]}`, cache 24 jam |
+| `GET /api/alerts` | `lat`, `lon` | `{alerts: [...]}`, cache 2 menit, US saja |
+
+Kesalahan:
+
+- `400` — parameter tidak valid.
+- `502` — upstream tidak terjangkau; body berisi `{"error": "...", "demo": true}`
+  agar klien tahu harus memakai data contoh.
+- `404` — endpoint/berkas tidak ada.
+
+### Static
+
+- Hanya melayani berkas di bawah `web/`.
+- Path dinormalisasi, `..` dan komponen berawalan titik ditolak.
+- MIME lengkap untuk HTML/CSS/JS/SVG/font/JSON.
+- ETag + `If-None-Match`, cache 1 jam untuk aset, `no-cache` untuk HTML/JSON.
+- `HEAD` didukung.
+
+### Keamanan & ketahanan
+
+- Tidak ada eksekusi kode dari input pengguna.
+- Validasi koordinat dan panjang query.
+- Cache thread-safe.
+- Upstream error tidak pernah membuat server berhenti.
+- `ThreadingHTTPServer` dengan thread daemon.
+
+---
+
+## 5. Lokalisasi Indonesia
+
+| Area | Contoh |
+| --- | --- |
+| Label halaman | `Sekarang`, `Prakiraan`, `Prakiraan 7 Hari` |
+| Kondisi | `Berawan Sebagian`, `Hujan Petir dan Es` |
+| Narasi | “Hari ini di Palembang, cuaca diperkirakan hujan lokal ringan. Suhu tertinggi sekitar 33° dengan peluang hujan 70 persen.” |
+| Arah angin | `U`, `TL`, `T`, `TG`, `S`, `BD`, `B`, `BL` |
+| Hari | `MIN SEN SEL RAB KAM JUM SAB` |
+| Satuan | `km/jam`, `km`, `hPa`, `°C` |
+| Jam | 24 jam mengikuti zona waktu lokasi |
+| Pesan | pencarian, geolokasi, radar, mode demo, pengulangan |
+
+Menambah bahasa:
+
+1. Tambahkan objek bahasa baru di `web/js/i18n.js` (semua kunci).
+2. Tambahkan `LANGS` dan dukungan di `normalizeLang`.
+3. Tambahkan tombol di `#lang-control`.
+4. Tambahkan kondisi `wxs.*` bila perlu.
+5. Tambahkan uji terjemahan.
+
+---
+
+## 6. Uji
+
+- **Node** (`web/tests/weather.test.mjs`): logika murni, view model, demo,
+  flavor, URL, offline search, scene, i18n.
+- **Python** (`tests/`): cache & validasi upstream, normalisasi geocoding,
+  alert, static server, traversal, endpoint, fallback 502.
+- Fixture `web/tests/fixtures/palembang-openmeteo.json` adalah respons
+  Open-Meteo sintetis 8 hari untuk Palembang, sehingga uji tidak membutuhkan
+  jaringan.
+
+---
+
+## 7. Batasan teknis
+
+- Tidak ada build step, jadi modul harus disajikan lewat HTTP (bukan `file://`).
+- Halaman radar membutuhkan Leaflet + tile jaringan; tanpa itu, panel fallback
+  muncul.
+- NWS hanya mencakup AS; negara lain tidak punya sumber peringatan seragam.
+- Musik generatif tidak dapat direkam langsung tanpa MediaRecorder tambahan.
+- Data prakiraan mengikuti resolusi model Open-Meteo, bukan sensor lokal.
