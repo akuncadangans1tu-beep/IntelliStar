@@ -222,6 +222,7 @@
 /* ---------- Search ---------- */
 
 .search-row {
+  position: relative;
   display: flex;
   gap: 8px;
   align-items: stretch;
@@ -336,16 +337,23 @@ textarea.text-input {
 
 /* ---------- Suggestions ---------- */
 
+/* Overlay the results under the search field instead of pushing the whole
+   form down while typing. */
 .suggestions {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 20;
   list-style: none;
-  margin: 8px 0 0;
+  margin: 6px 0 0;
   padding: 4px;
   max-height: 232px;
   overflow-y: auto;
   border: 1px solid var(--line);
   border-radius: 2px;
   background: #07182a;
-  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.55);
 }
 
 .suggestions[hidden] {
