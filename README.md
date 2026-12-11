@@ -29,7 +29,7 @@ Proyek ini menggabungkan dua sumber inspirasi:
 | Cuaca global | Open-Meteo (tanpa API key) untuk kota, kecamatan, atau koordinat `lat,lon`. Kode pos/alamat dicari lewat Photon bila tersedia di OpenStreetMap. Nama wilayah juga dikenali: 50 negara bagian AS + DC dan 34 provinsi Indonesia (mis. "Arizona" → Arizona, United States; "Jawa Barat" → Indonesia) memakai koordinat ibu kota wilayah. Ada pencarian offline bawaan. |
 | Lokasi saya | Geolokasi browser + reverse geocoding. |
 | Radar global | Ubin radar RainViewer di atas peta **Esri** (tanpa kunci API — CARTO kini mewajibkan kunci), animasi 2 jam, marker lokasi. Ubin asli dibatasi zoom 7 (batas gratis RainViewer) lalu diperbesar Leaflet, jadi tidak muncul kotak "Zoom Level Not Supported". Fallback rapi bila offline. |
-| Narasi suara (TTS) | Suara neural **Microsoft Edge** yang dirender server — gratis, tanpa kunci API, **60+ suara dalam 27 bahasa**: Indonesia (Gadis, Ardi), Jawa (Siti, Dimas), Sunda (Tuti, Jajang), English US/UK/AU/IN, Melayu, Filipino, Thai, Vietnam, Hindi, Tamil, Jepang, Korea, Mandarin, Spanyol, Prancis, Jerman, Italia, Portugis, Belanda, Swedia, Denmark, Norwegia, Finlandia, Polandia, Ceko, Turki, Rusia, Ukraina, Arab, Ibrani, Yunani, Rumania, Hungaria. Pilihan **[VT] James dari EAS Tools** (50 permintaan/hari) tetap ada. Bila penyedia tidak terjangkau, narasi otomatis turun ke suara cadangan dalam bahasa yang sama. Narasi mengikuti halaman (Now, Hari Ini, Malam Ini, Besok, 7 Hari, Radar, alert), musik dikecilkan otomatis saat narator bicara. |
+| Narasi suara (TTS) | Suara neural **Microsoft Edge** yang dirender server — gratis, tanpa kunci API, **60+ suara dalam 27 bahasa**. Seluruh katalog ikut dikirim bersama halaman (`web/js/voices.js`), jadi GitHub Pages pun menampilkan semua suara, bukan cuma empat: Indonesia (Gadis, Ardi), Jawa (Siti, Dimas), Sunda (Tuti, Jajang), English US/UK/AU/IN, Melayu, Filipino, Thai, Vietnam, Hindi, Tamil, Jepang, Korea, Mandarin, Spanyol, Prancis, Jerman, Italia, Portugis, Belanda, Swedia, Denmark, Norwegia, Finlandia, Polandia, Ceko, Turki, Rusia, Ukraina, Arab, Ibrani, Yunani, Rumania, Hungaria. Pilihan **[VT] James dari EAS Tools** (50 permintaan/hari) tetap ada. Bila penyedia tidak terjangkau, narasi otomatis turun ke suara cadangan dalam bahasa yang sama. Narasi mengikuti halaman (Now, Hari Ini, Malam Ini, Besok, 7 Hari, Radar, alert), musik dikecilkan otomatis saat narator bicara. |
 | Mode ringan | Otomatis aktif di perangkat lama (≤ 4 core, RAM kecil, `prefers-reduced-motion`, atau Data Saver) dan bisa dinyalakan manual. Mematikan animasi latar, blur, bayangan besar, angka yang menghitung naik, serta memangkas frame radar. |
 | Ringan saat memuat | Leaflet (140 KB) baru diunduh ketika halaman radar pertama muncul, font siaran memakai `font-display: swap`, dan latar 1080p tidak dirender selama layar setup terbuka. |
 | Mode demo | Bila layanan cuaca tidak terjangkau, data contoh yang realistis dihasilkan secara deterministik agar semua halaman tetap bisa diputar. |
@@ -107,7 +107,7 @@ Front-end berupa modul ES, jadi perlu disajikan lewat HTTP. `file://` tidak didu
 1. Pilih bahasa **Indonesia** atau **English**.
 2. Cari lokasi — ketik nama kota, kecamatan, kode pos, alamat, atau koordinat `-2.99,104.75`. Pencarian memakai **GeoNames** (plus Open-Meteo dan Photon sebagai pelengkap) dan berlaku global. Bila ada beberapa tempat yang cocok, daftar hasil muncul dan Anda **memilih sendiri** — hasil pertama tidak lagi dipilih diam-diam. Bisa juga klik **Lokasi saya**.
 3. Atur satuan, durasi tayangan, dan musik.
-4. Pilih **Narasi suara** bila ingin suara (Mati / Indonesia / English US / English UK).
+4. Pilih **Narasi suara** bila ingin suara — 60+ suara dalam 27 bahasa, dari Indonesia (Gadis, Ardi) sampai Jepang, Arab, dan Turki.
 5. Klik **Mulai tayangan**.
 
 > Geolokasi kadang diblokir peramban bila halaman dibuka di dalam iframe (misalnya pratinjau di dalam aplikasi lain) meskipun izin lokasi sudah diberikan. Tombol **Lokasi saya** akan menampilkan tautan **Buka di tab baru**; setelah terbuka di tab sendiri, geolokasi berfungsi normal.
@@ -269,7 +269,8 @@ wilayah CAP. Bila layanan sedang tidak menyediakan peringatan, halaman ini dilew
 │   │   ├── perf.js            # mode ringan / deteksi perangkat
 │   │   ├── music.js           # musik generatif Web Audio
 │   │   ├── places.js          # daftar kota offline
-│   │   └── i18n.js            # kamus Indonesia/English
+│   │   ├── i18n.js            # kamus Indonesia/English
+│   │   └── voices.js          # katalog suara (dibuat tools/voices_js.py)
 │   ├── live.html              # halaman pemutar siaran langsung
 │   ├── tests/                 # uji Node (logika cuaca, flavor, demo)
 │   ├── vendor/hls/            # hls.js 1.7.5 light (Apache-2.0)

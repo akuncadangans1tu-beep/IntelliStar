@@ -30,7 +30,7 @@ import { Radar } from './radar.js';
 import { QUICK_PLACES, haversineKm, nearbyPlaces, searchLocalPlaces, repairStoredPlace } from './places.js';
 import { buildSegments, fitDuration } from './flavors.js';
 import { prefersLiteMode, applyLiteClass } from './perf.js';
-import { Speech, estimateSpeechMs, loadVoices, narrationFor, ttsVoiceList, voiceById } from './tts.js';
+import { Speech, estimateSpeechMs, loadVoices, narrationFor, ttsVoiceList, voiceById, voiceLabel } from './tts.js';
 import {
   BroadcastRecorder,
   RECORD_FPS_OPTIONS,
@@ -132,8 +132,14 @@ let suggestionsData = [];
 /* Bumped when a stored choice would now mean something different. Version 1
    builds wrote `flavor: 'compact'` for a show that had no map, regional map,
    almanac or air-quality page; that choice silently hid whole sections.
-   Version 3 moved narration to the neural voices. */
-const SETTINGS_VERSION = 3;
+   Version 3 moved narration to the neural voices; version 4 split the old
+   `en-US` id (EAS Tools James) from Google's US voice of the same name. */
+const SETTINGS_VERSION = 4;
+
+/* What a fresh install narrates with: the neural Indonesian voice the catalogue
+   leads with. The Google voices stay selectable, they are just no longer the
+   default — they sounded like a 2010 phone menu. */
+const DEFAULT_VOICE = { id: 'id-ID-GadisNeural', lang: 'id' };
 
 /* The old ids named a provider, not a voice. Anyone who never touched the
    setting gets the natural neural voice in their language; anyone who did pick
@@ -150,7 +156,8 @@ function loadSettings() {
       // Bahasa Indonesia is the default for this emulator.
       state.lang = 'id';
       state.lite = prefersLiteMode();
-      state.tts = 'id';
+      // The natural neural voice, not the robotic stand-in.
+      state.tts = DEFAULT_VOICE.id;
       return;
     }
     state.lang = normalizeLang(saved.lang);
@@ -168,7 +175,7 @@ function loadSettings() {
     state.lite = typeof saved.lite === 'boolean' ? saved.lite : prefersLiteMode();
     state.tts = typeof saved.tts === 'string' && saved.tts
       ? saved.tts
-      : (state.lang === 'en' ? 'en-US' : 'id');
+      : (state.lang === 'en' ? 'en-US-AriaNeural' : DEFAULT_VOICE.id);
     if (saved.record && typeof saved.record === 'object') {
       state.record = {
         quality: RECORD_QUALITIES.some((q) => q.id === saved.record.quality) ? saved.record.quality : '1080',
@@ -180,6 +187,9 @@ function loadSettings() {
       };
     }
     if ((saved.v || 1) < 3) state.tts = VOICE_MIGRATION[state.tts] || state.tts;
+    // Before version 4 the id `en-US` named the EAS Tools voice, not Google's.
+    // Anyone who picked it meant James, and James still exists under his own id.
+    if ((saved.v || 1) < 4 && state.tts === 'en-US') state.tts = 'james';
     if (saved.place && Number.isFinite(saved.place.lat) && Number.isFinite(saved.place.lon)) {
       // Older builds could store the wrong country for a region name.
       state.place = repairStoredPlace(saved.place);
@@ -302,8 +312,7 @@ function populateVoiceSelect() {
     .forEach((voice) => {
       const option = document.createElement('option');
       option.value = 'off';
-      option.textContent = t('id', 'tts.off');
-      option.dataset.i18n = 'tts.off';
+      option.textContent = t(state.lang, 'tts.off');
       select.appendChild(option);
     });
 
@@ -315,7 +324,9 @@ function populateVoiceSelect() {
     for (const voice of items) {
       const option = document.createElement('option');
       option.value = voice.id;
-      option.textContent = voice.label;
+      // Never print a dictionary key: built-in voices carry `tts.*`, the rest
+      // arrive with their own name.
+      option.textContent = voiceLabel(voice, state.lang);
       optgroup.appendChild(option);
     }
     select.appendChild(optgroup);
@@ -2439,9 +2450,9 @@ function init() {
   refreshI18n();
   initSetupEvents();
   initRecording();
-  // The voice list lives on the server (Edge neural voices come and go), so it
-  // arrives after the first paint. A static host answers 404 and the built-in
-  // four voices stay, exactly as before.
+  // The voice list lives on the server (Edge neural voices come and go). The
+  // bundled catalogue paints first; this call then replaces it with whatever
+  // the server says, or leaves it alone on a static host.
   loadVoices().then(() => {
     populateVoiceSelect();
     speech.setVoice(state.tts);

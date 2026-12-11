@@ -26,7 +26,13 @@
 
 import { t } from './i18n.js';
 import { formatAlertTime, gdacsEventName } from './alerts.js';
+import { STATIC_VOICES } from './voices.js';
 
+/**
+ * The minimum catalogue, used only when `voices.js` somehow arrives empty. The
+ * ids are the old provider-level ones, which is also what settings written by
+ * earlier builds contain.
+ */
 export const TTS_VOICES = [
   { id: 'off', label: 'tts.off', tl: null, lang: null },
   { id: 'id', label: 'tts.id', tl: 'id', fallbackTl: 'id', lang: 'id' },
@@ -34,15 +40,44 @@ export const TTS_VOICES = [
   { id: 'en-GB', label: 'tts.enGB', tl: 'en-GB', fallbackTl: 'en-GB', lang: 'en' },
 ];
 
+export const OFF_VOICE = TTS_VOICES[0];
+
 export function voiceById(id) {
-  return catalog.find((voice) => voice.id === id) || TTS_VOICES[0];
+  return catalog.find((voice) => voice.id === id) || OFF_VOICE;
 }
 
 /**
- * The selectable voices: the built-ins until `GET /api/tts/voices` answers,
- * then whatever the server offers.
+ * The text a voice shows in the setup screen.
+ *
+ * Built-in entries carry a dictionary key (`tts.enUS`) rather than a name, so
+ * the key has to be translated here — printing it raw is how the dropdown once
+ * read "tts.enUS". Server entries arrive with a finished label.
  */
-let catalog = TTS_VOICES.slice();
+export function voiceLabel(voice, lang = 'id') {
+  const id = String(voice?.id || '');
+  const raw = String(voice?.label || '');
+  if (!raw) return id;
+  if (!raw.startsWith('tts.')) return raw;
+  const text = t(lang, raw);
+  return text === raw ? id : text;
+}
+
+/**
+ * The selectable voices: the bundled catalogue until `GET /api/tts/voices`
+ * answers, then whatever the server offers (the server wins, because it knows
+ * which neural voices actually exist today).
+ */
+function bundledCatalogue() {
+  return STATIC_VOICES.length ? [OFF_VOICE, ...STATIC_VOICES.map(fromServerVoice)] : TTS_VOICES.slice();
+}
+
+let catalog = bundledCatalogue();
+
+/** Back to the bundled list — the app never needs this, tests do. */
+export function resetVoices() {
+  catalog = bundledCatalogue();
+  return catalog;
+}
 
 /** Every selectable voice, in catalogue order. */
 export function ttsVoiceList() {
@@ -79,13 +114,13 @@ export function setVoices(list) {
     .filter((voice) => voice && voice.id && voice.id !== 'off')
     .filter((voice) => (seen.has(voice.id) ? false : seen.add(voice.id)));
   if (!voices.length) return catalog;
-  catalog = [TTS_VOICES[0], ...voices];
+  catalog = [OFF_VOICE, ...voices];
   return catalog;
 }
 
 /**
  * Ask the server which voices exist. A static host has no `/api/tts/voices`,
- * so a failure simply keeps the built-in four.
+ * so a failure simply keeps the bundled catalogue.
  */
 export async function loadVoices(fetcher = typeof fetch === 'function' ? fetch : null) {
   if (!fetcher) return catalog;
@@ -300,7 +335,8 @@ export function cloudAudioUrl(text, voice = voiceById('en-US')) {
 
 /** Kept for callers that only know the EAS voice. */
 export function easAudioUrl(text) {
-  return cloudAudioUrl(text, voiceById('en-US'));
+  // The id, not the locale: 'en-US' is the Google voice now.
+  return cloudAudioUrl(text, voiceById('james'));
 }
 
 /**

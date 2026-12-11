@@ -66,6 +66,7 @@ import {
   narrationFor,
   Speech,
   voiceById,
+  resetVoices,
 } from '../js/tts.js';
 
 const fixture = JSON.parse(
@@ -701,7 +702,8 @@ test('a broken chunk does not swallow the rest of the script', async () => {
 
   const errors = [];
   const speech = new Speech({ onError: (error) => errors.push(error) });
-  speech.setVoice('en-GB');            // single endpoint language: no retries
+  setVoices([fromServerVoice({ id: 'en-single', provider: 'google', locale: 'en', language: 'en' })]);
+  speech.setVoice('en-single');        // single endpoint language: no retries
   const audio = new FlakyAudio();
   speech.audio = audio;
   const script = 'Rain is moving in from the west across the whole metro area. '
@@ -715,6 +717,7 @@ test('a broken chunk does not swallow the rest of the script', async () => {
   assert.equal(errors.length, 1, 'one toast, not one per chunk');
   assert.equal(audio.count, chunkText(script).length, 'every chunk after the broken one was still requested');
   assert.equal(speech.speaking, false);
+  resetVoices();
 });
 
 test('an unreachable service stops after the first chunk', async () => {
@@ -737,12 +740,14 @@ test('an unreachable service stops after the first chunk', async () => {
   }
 
   const speech = new Speech();
-  speech.setVoice('en-GB');
+  setVoices([fromServerVoice({ id: 'en-single', provider: 'google', locale: 'en', language: 'en' })]);
+  speech.setVoice('en-single');
   const audio = new DeadAudio();
   speech.audio = audio;
   const done = speech.speak('First sentence. Second sentence. Third sentence. Fourth sentence.');
   assert.equal(await done, false);
   assert.equal(audio.count, 1, 'no point in hammering a dead service');
+  resetVoices();
 });
 
 test('the voice pace is learned from real playback', () => {
@@ -1143,7 +1148,7 @@ test('English (US) uses the EAS Tools voice, the others keep their engine', () =
   assert.ok(EAS_TTS.endpoint.startsWith('https://wagspuzzle.space/tools/eas-tts/'));
   assert.equal(TTS_VOICES.find((voice) => voice.id === 'id').eas, undefined, 'Indonesian is unchanged');
   assert.equal(TTS_VOICES.find((voice) => voice.id === 'en-GB').eas, undefined, 'English (UK) is unchanged');
-  assert.equal(t('en', 'tts.enUS'), 'English (US) · James');
+  assert.equal(t('en', 'tts.enUS'), 'English (US)');
   assert.notEqual(t('id', 'tts.easHint'), 'tts.easHint');
   assert.notEqual(t('en', 'tts.easHint'), 'tts.easHint');
 });
@@ -1685,13 +1690,15 @@ test('server voices map onto the player shape', () => {
 test('the catalogue grows with the server and tolerates a missing endpoint', async () => {
   const originalFetch = globalThis.fetch;
 
-  // A static host has no /api/tts/voices: the built-in four stay.
-  globalThis.fetch = async () => ({ ok: false, status: 404, json: async () => ({}) });
-  setVoices(TTS_VOICES.slice(1));
-  const before = ttsVoiceList().map((voice) => voice.id);
-  assert.deepEqual(before, ['off', 'id', 'en-US', 'en-GB']);
-
   try {
+    // A static host has no /api/tts/voices: the bundled catalogue stays whole.
+    globalThis.fetch = async () => ({ ok: false, status: 404, json: async () => ({}) });
+    resetVoices();
+    const before = ttsVoiceList().map((voice) => voice.id);
+    assert.ok(before.length > 40, 'the menu is not cut down to a handful');
+    await loadVoices();
+    assert.deepEqual(ttsVoiceList().map((voice) => voice.id), before, 'a 404 changes nothing');
+
     globalThis.fetch = async (input) => {
       assert.ok(String(input).includes('api/tts/voices'));
       return {
@@ -1707,17 +1714,16 @@ test('the catalogue grows with the server and tolerates a missing endpoint', asy
     };
     const list = await loadVoices();
     const ids = list.map((voice) => voice.id);
-    assert.equal(ids[0], 'off', 'off is always first');
-    assert.ok(ids.includes('id-ID-GadisNeural'));
+    assert.deepEqual(ids, ['off', 'id-ID-GadisNeural', 'en-US-AriaNeural'], 'the server list wins, off first');
     assert.equal(voiceById('id-ID-GadisNeural').label, 'Gadis');
     assert.equal(voiceById('nope').id, 'off', 'an unknown saved voice falls back to off');
-    assert.equal(voiceById('id').provider, undefined, 'the built-ins are replaced, not merged');
+    assert.equal(voiceById('id').id, 'off', 'the server list replaces the bundled one');
   } finally {
     globalThis.fetch = originalFetch;
-    setVoices(TTS_VOICES.slice(1));
+    resetVoices();
   }
 
-  assert.equal(voiceById('id-ID-GadisNeural').id, 'off', 'the catalogue is restored');
+  assert.ok(ttsVoiceList().length > 40, 'the catalogue is restored');
 });
 
 test('a cloud voice is enabled and takes a whole page per request', () => {
@@ -1738,7 +1744,7 @@ test('a cloud voice is enabled and takes a whole page per request', () => {
     speech.setVoice('off');
     assert.equal(speech.enabled, false);
   } finally {
-    setVoices(TTS_VOICES.slice(1));
+    resetVoices();
   }
 });
 
@@ -1767,6 +1773,6 @@ test('a neural voice is rendered by the proxy with its own id', async () => {
     assert.equal(body.text, 'Halo Palembang.');
   } finally {
     globalThis.fetch = originalFetch;
-    setVoices(TTS_VOICES.slice(1));
+    resetVoices();
   }
 });
