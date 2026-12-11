@@ -1100,7 +1100,8 @@ export function renderAlerts() {
   const alerts = state.alerts;
   const easBar = $('alert-eas');
   if (!alerts.length) {
-    $('single-alert0').innerHTML = '';
+    // Never leave the alert page blank: an empty panel reads as a broken box.
+    $('single-alert0').innerHTML = `<span class="alert-empty">${escapeHtml(t(state.lang, 'alert.none'))}</span>`;
     ['alert0', 'alert1', 'alert2'].forEach((id) => { $(id).innerHTML = ''; });
     if (easBar) easBar.hidden = true;
     return;

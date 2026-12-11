@@ -1500,3 +1500,19 @@ test('the alert banner carries the location CAP product on air', async () => {
     'the picker is anchored to the search box');
   assert.ok(setup.includes('.start-summary'));
 });
+
+test('the alert pages behave like every other page', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const single = html.match(/<div id="single-alert-page"[^>]*>/)[0];
+  assert.ok(single.includes('regular-page-container'), 'the alert page shares the page transform');
+  assert.equal(single.includes('top: 101%'), false);
+
+  const css = await readFile(new URL('../css/alert.css', import.meta.url), 'utf8');
+  assert.equal(/top:\s*101%/.test(css.replace(/\/\*[\s\S]*?\*\//g, '')), false,
+    'the old off-panel hack is gone');
+  assert.ok(css.includes('.alert-empty'), 'an empty alert page still says something');
+  assert.ok(/\.alert-content \.narrative-text/.test(css), 'long alert copy stays inside the panel');
+
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes("'alert.none'"), 'the empty state is localised');
+});
