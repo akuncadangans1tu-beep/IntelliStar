@@ -551,6 +551,80 @@ Kesalahan:
 
 ---
 
+## 4a. Siaran langsung (HLS)
+
+Rekam (bagian *Rekam tayangan*) menghasilkan berkas di peramban. Siaran langsung
+memakai jalur yang berbeda: halaman dijalankan di Chromium tanpa jendela, frame-nya
+diambil lewat protokol DevTools, lalu ffmpeg mengubahnya menjadi playlist HLS yang bisa
+dibuka pemutar mana pun.
+
+```text
+python3 stream.py
+   │
+   ├─ server.py (webapp)  :8000   halaman ?lat&lon&name&autostart=1[&visual]
+   ├─ chromium --headless=new --remote-debugging-port=N
+   │        └─ CDP: Page.startScreencast (jpeg, quality 80)
+   │              frame base64 → Page.screencastFrameAck
+   ├─ pipe:0 → ffmpeg (image2pipe) → .live/live.m3u8 + .live/seg_00000.ts …
+   └─ server HLS :8090 → / (pemutar), /live.m3u8, /seg_*.ts, /healthz
+```
+
+**Frame, bukan layar.** `Page.startScreencast` mengirim gambar JPEG setiap kali
+halaman selesai melukis, dan setiap frame **wajib** dijawab `Page.screencastFrameAck`
+— tanpa ack Chrome berhenti mengirim. Karena kedatangan frame tidak rata (halaman
+statis bisa diam beberapa detik), `Screencast.pump()` menyimpan frame terakhir dan
+menuliskannya ulang pada clock tetap (`fps`) supaya input ffmpeg tetap CFR; kalau
+tidak, segmen HLS akan bolong dan pemutar tersendat.
+
+**Perintah encoder** (`intellistar/hls.py` → `ffmpeg_command`):
+
+```text
+ffmpeg -hide_banner -loglevel warning -nostdin
+       -f image2pipe -framerate <fps> -i pipe:0
+       -an -c:v libx264 -preset veryfast -tune zerolatency -profile:v main
+       -pix_fmt yuv420p -b:v 4000k -maxrate … -bufsize …
+       -g <fps*2> -keyint_min <fps*2> -sc_threshold 0
+       -f hls -hls_time 4 -hls_list_size 6
+       -hls_flags delete_segments+omit_endlist+independent_segments
+       -hls_segment_filename seg_%05d.ts live.m3u8
+```
+
+`-an` karena audio narasi diputar di peramban, bukan di encoder. GOP dikunci ke dua
+detik (`-sc_threshold 0` mematikan keyframe adaptif) agar setiap segmen mulai dari
+keyframe dan pemutar bisa melompat ke segmen terbaru tanpa menunggu.
+
+**Playlist hidup.** `omit_endlist` membuat playlist tidak pernah ditutup selama siaran,
+sehingga pemutar tahu ini stream hidup, bukan VOD. Saat Ctrl+C (atau `--duration`
+habis), `finish_playlist()` menambahkan `#EXT-X-ENDLIST` supaya potongan terakhir tetap
+bisa diputar ulang. `delete_segments` membuang segmen di luar daftar, jadi folder
+`.live/` tidak tumbuh tanpa batas.
+
+**Server pemutar** (`build_live_server`): `ThreadingHTTPServer` kecil yang melayani
+`web/live.html`, playlist (MIME `application/vnd.apple.mpegurl`, `no-store` — playlist
+berubah tiap segmen), segmen `.ts` (`video/mp2t`, cache panjang), `hls.js` dari
+`web/vendor/`, dan `/healthz`:
+
+```json
+{"live": true, "segments": 6, "sequence": 42, "target_duration": 4,
+ "duration": 24.0, "ended": false, "age": 1.2, "segments_on_disk": 6}
+```
+
+`live` bernilai benar bila ada **≥ 2 segmen** dan playlist belum `ENDLIST` — satu segmen
+belum cukup untuk pemutar memulai. Halaman pemutar memakai JSON ini untuk menampilkan
+lencana **LIVE**; kalau peramban tidak punya HLS bawaan (Chrome, Firefox), `hls.js`
+dimuat dari repo, bukan CDN.
+
+**Kenapa dua server?** Server aplikasi (`:8000`) melayani halaman dan `/api/*`; server
+HLS (`:8090`) melayani video dan bisa dibuka perangkat lain di jaringan tanpa ikut
+mengekspos API. Keduanya `ThreadingHTTPServer` dengan thread daemon, jadi satu proses
+Python cukup.
+
+**Batas.** Tanpa ffmpeg/Chromium `stream.py` berhenti dengan kode 2 dan menyarankan
+`--check`. Stream hanya video. Chromium dijalankan sebagai root di dalam container
+menambahkan `--no-sandbox` otomatis (kalau tidak, Chromium menolak start).
+
+---
+
 ## 5. Lokalisasi Indonesia
 
 | Area | Contoh |

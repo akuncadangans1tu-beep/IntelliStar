@@ -24,3 +24,6 @@ Thumbs.db
 tmp/
 scratch/
 web/tests/fixtures/*.tmp.json
+
+# HLS segments written by stream.py
+.live/

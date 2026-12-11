@@ -2460,6 +2460,14 @@ function init() {
 
   // Deep links: ?place=Palembang or ?lat=-2.99&lon=104.75&name=Palembang
   const params = new URLSearchParams(location.search);
+  // ?visual=gen1 lets a stream pick the skin it broadcasts.
+  const requestedVisual = params.get('visual');
+  if (requestedVisual && VISUALS.includes(requestedVisual)) {
+    state.visual = requestedVisual;
+    applyVisual();
+    syncControls();
+    saveSettings();
+  }
   const lat = params.has('lat') ? Number(params.get('lat')) : NaN;
   const lon = params.has('lon') ? Number(params.get('lon')) : NaN;
   if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
