@@ -65,9 +65,14 @@ Tayangan digambar pada kanvas tetap 1920×1080 yang diskalakan dengan
    selesai saat potongan terakhir habis diputar. `app.js` menghitung
    `estimateSpeechMs` (≈14 karakter/detik + satu round trip per potongan),
    memperpanjang durasi halaman bila perlu (maks +12 detik), lalu tetap menunggu
-   promise itu (maks +2,5 detik) sebelum berganti halaman. Sebelumnya
+   promise itu (maks +4 detik) sebelum berganti halaman. Sebelumnya
    `speech.cancel()` dipanggil tepat di batas halaman sehingga kalimat terakhir
    selalu terpotong.
+5. **Tahan gangguan** — potongan berikutnya di-*prefetch* saat potongan sekarang
+   diputar (mengurangi jeda antar-permintaan), dan satu potongan yang gagal
+   (403/koneksi putus) tidak lagi membungkam sisa skrip: hanya potongan itu yang
+   dilewati. Bila potongan pertama gagal, layanan dianggap tidak tersedia dan
+   tayangan lanjut tanpa suara.
 
 Endpoint ini tidak resmi; bila gagal, aplikasi memberi tahu dan lanjut tanpa
 suara. Dokumen HTML memuat `<meta name="referrer" content="no-referrer">`
@@ -89,7 +94,10 @@ Dua hal yang pernah membuat panel tampak gelap kosong:
 2. Halaman alert memakai `top: 101%` sebagai posisi istirahat.
 
 Karena itu `preparePage()` selalu memaku `left: 0px; top: 0px` sebelum
-menayangkan halaman, dan `resetStage()` membersihkannya lagi. Semua halaman
+menayangkan halaman, dan `resetStage()` membersihkannya lagi. `preparePage()`
+juga menggeser **semua** halaman lain keluar bingkai lebih dulu, sehingga hanya
+satu halaman yang boleh berada di panggung — tanpa itu, timer yang tertunda di
+tab latar bisa membuat dua halaman tampil bertumpuk. Semua halaman
 **wajib** punya kelas posisi istirahat di luar bingkai (`regular-page-container`
 atau `alert-page-container`); tanpa itu halaman menumpuk di layar sapaan
 sebelum tayangan dimulai (`#current-page` sempat begitu). `page.css`
@@ -97,6 +105,19 @@ menjaga posisi istirahat `#current-page` di titik nol. Uji regresi
 `web/tests/layout.test.mjs` menolak setiap stylesheet halaman yang memakai
 `left/top: 100%`, serta memastikan `#content-container` (z 2) tetap di bawah
 `#content-frame` (z 3).
+
+## 1e. Tab disembunyikan
+
+Browser menahan `setTimeout` di tab latar (Chrome: 1×/menit setelah beberapa
+menit), sehingga rantai `await sleep(...)` pada tayangan bisa "menyusul" dan
+melompati beberapa halaman sekaligus. Karena itu `visibilitychange` menangani
+dua arah:
+
+- **Tersembunyi**: `stage.pausedIndex` menyimpan halaman aktif, lalu
+  `cancelRun()` menghentikan timer dan narasi.
+- **Terlihat lagi**: `resumeShow()` membersihkan offset halaman, membangun ulang
+  infobar/timeline/crawl, lalu melanjutkan `playSegments()` dari halaman yang
+  tertunda (bukan dari awal).
 
 ## 1b. Batas radar
 

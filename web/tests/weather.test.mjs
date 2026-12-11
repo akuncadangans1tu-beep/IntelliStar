@@ -640,3 +640,69 @@ test('the show holds each page until its narration ends', async () => {
     'the old "cancel the voice at the page boundary" behaviour must be gone',
   );
 });
+
+test('a broken chunk does not swallow the rest of the script', async () => {
+  class FlakyAudio {
+    constructor() { this.count = 0; this._onended = null; this._onerror = null; }
+    set onended(fn) { this._onended = fn; }
+    get onended() { return this._onended; }
+    set onerror(fn) { this._onerror = fn; }
+    get onerror() { return this._onerror; }
+    set src(value) {
+      this.count += 1;
+      this._src = value;
+      if (this.count === 2) setTimeout(() => this._onerror && this._onerror({ type: 'error' }), 0);
+      else setTimeout(() => this._onended && this._onended(), 0);
+    }
+    get src() { return this._src || ''; }
+    load() {}
+    play() { return Promise.resolve(); }
+    pause() {}
+    removeAttribute() {}
+  }
+
+  const errors = [];
+  const speech = new Speech({ onError: (error) => errors.push(error) });
+  speech.setVoice('en-GB');            // single endpoint language: no retries
+  const audio = new FlakyAudio();
+  speech.audio = audio;
+  const script = 'Rain is moving in from the west across the whole metro area. '
+    + 'Take an umbrella if you are heading out this evening, especially after eight. '
+    + 'Winds will stay light and temperatures will hold near thirty degrees overnight. '
+    + 'Tomorrow looks drier with a few bright spells in the afternoon. '
+    + 'The weekend brings another band of showers from the northwest.';
+
+  const done = speech.speak(script);
+  assert.equal(await done, false, 'a failed chunk is reported');
+  assert.equal(errors.length, 1, 'one toast, not one per chunk');
+  assert.equal(audio.count, chunkText(script).length, 'every chunk after the broken one was still requested');
+  assert.equal(speech.speaking, false);
+});
+
+test('an unreachable service stops after the first chunk', async () => {
+  class DeadAudio {
+    constructor() { this.count = 0; this._onended = null; this._onerror = null; }
+    set onended(fn) { this._onended = fn; }
+    get onended() { return this._onended; }
+    set onerror(fn) { this._onerror = fn; }
+    get onerror() { return this._onerror; }
+    set src(value) {
+      this.count += 1;
+      this._src = value;
+      setTimeout(() => this._onerror && this._onerror({ type: 'error' }), 0);
+    }
+    get src() { return this._src || ''; }
+    load() {}
+    play() { return Promise.resolve(); }
+    pause() {}
+    removeAttribute() {}
+  }
+
+  const speech = new Speech();
+  speech.setVoice('en-GB');
+  const audio = new DeadAudio();
+  speech.audio = audio;
+  const done = speech.speak('First sentence. Second sentence. Third sentence. Fourth sentence.');
+  assert.equal(await done, false);
+  assert.equal(audio.count, 1, 'no point in hammering a dead service');
+});

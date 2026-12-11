@@ -75,7 +75,8 @@ test('pages slide with transforms, not with left/top', async () => {
 
 test('the page entrance pins left/top and returns to the origin', async () => {
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
-  const prepare = app.slice(app.indexOf('function preparePage')).slice(0, 900);
+  const start = app.indexOf('function preparePage');
+  const prepare = app.slice(start, app.indexOf('\nfunction ', start + 10));
   assert.match(prepare, /el\.style\.left = '0px'/);
   assert.match(prepare, /el\.style\.top = '0px'/);
   assert.match(prepare, /el\.style\.transform = PAGE_HOME/);
@@ -99,4 +100,26 @@ test('every page rests off-frame until it is staged', async () => {
       `#${id} must rest off-frame (regular-page-container/alert-page-container) so it cannot bleed through the greeting screen`,
     );
   }
+});
+
+test('only one page can be on stage at a time', async () => {
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  const start = app.indexOf('function preparePage');
+  const prepare = app.slice(start, app.indexOf('\nfunction ', start + 10));
+  assert.match(
+    prepare,
+    /document\.querySelectorAll\('\.page-container'\)\.forEach/,
+    'staging a page must push every other page off-frame',
+  );
+  assert.match(prepare, /page === el/);
+});
+
+test('a hidden tab pauses the show and resumes where it left off', async () => {
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(app, /addEventListener\('visibilitychange', handleVisibility\)/);
+  assert.match(app, /function handleVisibility\(\)/);
+  assert.match(app, /stage\.pausedIndex = stage\.index/, 'pause remembers the page');
+  assert.match(app, /resumeShow\(index\)/, 'returning to the tab resumes');
+  assert.match(app, /async function resumeShow\(/);
+  assert.match(app, /await playSegments\(segments, Math\.min\(Math\.max\(index, 0\)/, 'resume restarts that page');
 });
