@@ -116,6 +116,11 @@ let suggestionsData = [];
  * Settings
  * ================================================================== */
 
+/* Bumped when a stored choice would now mean something different. Version 1
+   builds wrote `flavor: 'compact'` for a show that had no map, regional map,
+   almanac or air-quality page; that choice silently hid whole sections. */
+const SETTINGS_VERSION = 2;
+
 function loadSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
@@ -129,6 +134,8 @@ function loadSettings() {
     state.lang = normalizeLang(saved.lang);
     state.units = saved.units === 'imperial' ? 'imperial' : 'metric';
     state.flavor = ['auto', 'full', 'compact', 'storm'].includes(saved.flavor) ? saved.flavor : 'auto';
+    // Settings written before version 2 must not keep hiding the map pages.
+    if ((saved.v || 1) < SETTINGS_VERSION) state.flavor = 'auto';
     state.duration = ['auto', '60', '90', '120'].includes(saved.duration) ? saved.duration : 'auto';
     state.ldl = ['both', 'obs', 'crawl', 'off'].includes(saved.ldl) ? saved.ldl : 'both';
     state.visual = saved.visual === 'xd' ? 'xd' : 'classic';
@@ -150,6 +157,7 @@ function loadSettings() {
 function saveSettings() {
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+      v: SETTINGS_VERSION,
       lang: state.lang,
       units: state.units,
       flavor: state.flavor,
@@ -240,6 +248,7 @@ function syncControls() {
     btn.setAttribute('aria-checked', String(active));
   });
   $('flavor-select').value = state.flavor;
+  updateFlavorPreview();
   $('music-toggle').checked = state.music;
   $('loop-toggle').checked = state.loop;
   $('lite-toggle').checked = state.lite;
@@ -542,6 +551,7 @@ function initSetupEvents() {
 
   $('flavor-select').addEventListener('change', (event) => {
     state.flavor = event.target.value;
+    updateFlavorPreview();
     saveSettings();
   });
 
@@ -2014,6 +2024,18 @@ function resizeCanvas() {
  * `xd.css` is scoped to `body.visual-xd`, so switching is a single class flip
  * and can happen while the broadcast is running.
  */
+/**
+ * Spell out the pages a flavour contains. A short flavour used to hide the
+ * map, regional map, almanac and air pages without saying so, which looked
+ * like a broken broadcast.
+ */
+function updateFlavorPreview() {
+  const el = $('flavor-pages');
+  if (!el) return;
+  const segments = buildSegments(state.flavor, { alerts: 0, isDay: true });
+  el.textContent = segments.map((segment) => t(state.lang, segment.label)).join(' · ');
+}
+
 function applyVisual() {
   const xd = state.visual === 'xd';
   document.body.classList.toggle('visual-xd', xd);
