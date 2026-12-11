@@ -210,6 +210,13 @@ function updateSelectedPlaceLabel() {
   const detail = [state.place.region, state.place.country].filter(Boolean).join(' · ');
   el.textContent = `${t(state.lang, 'setup.selected')}: ${state.place.name}${detail ? ` — ${detail}` : ''}`;
   el.hidden = false;
+
+  const summary = $('start-summary');
+  if (summary) {
+    const label = detail ? `${state.place.name} — ${detail}` : state.place.name;
+    summary.textContent = `${t(state.lang, 'setup.willShow', { place: label })} `
+      + t(state.lang, 'setup.confirmPlace');
+  }
 }
 
 /* ================================================================== *
@@ -1064,6 +1071,31 @@ function alertText(alert, { compact = false } = {}) {
   return `<strong>${event}</strong>${badge}${metaLine}${headline}${instruction}${body}`;
 }
 
+/**
+ * The on-screen banner: the location's own CAP/EAS headline, shown while an
+ * alert page is on air exactly like a real EAS crawl banner.
+ */
+export function showAlertBanner() {
+  const el = $('alert-message');
+  const alert = state.alerts?.[0];
+  if (!el) return;
+  if (!alert) {
+    hideAlertBanner();
+    return;
+  }
+  const label = alertEventLabel(alert, state.lang);
+  const code = eventCode(alert.event);
+  const parts = [code ? `${code} · ${label}` : label];
+  if (alert.area) parts.push(alert.area);
+  el.textContent = parts.join('  —  ');
+  el.classList.add('shown');
+}
+
+function hideAlertBanner() {
+  const el = $('alert-message');
+  if (el) el.classList.remove('shown');
+}
+
 export function renderAlerts() {
   const alerts = state.alerts;
   const easBar = $('alert-eas');
@@ -1759,6 +1791,9 @@ async function playSegments(segments, startIndex, token) {
     const holdMs = narrationHold(segment.dur, script);
     preparePage(page, i === 0);
     startProgress(holdMs);
+    // The alert banner belongs to the alert pages only.
+    if (segment.id === 'singleAlert' || segment.id === 'multipleAlerts') showAlertBanner();
+    else hideAlertBanner();
 
     if (segment.id === 'current') animateCurrent(holdMs, token);
     if (segment.page === 'radar-page') Radar.show('main');
@@ -1787,6 +1822,7 @@ async function playSegments(segments, startIndex, token) {
     }
 
     hidePage(page);
+    if (segment.id === 'singleAlert' || segment.id === 'multipleAlerts') hideAlertBanner();
     if (segment.page === 'radar-page' || segment.page === 'zoomed-radar-page') Radar.hide();
     if (segment.page === 'regional-page') Regional.hide();
     if (!(await sleep(650, token))) return;

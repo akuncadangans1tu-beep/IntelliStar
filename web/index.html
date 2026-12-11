@@ -508,28 +508,30 @@
       <form id="setup-form" autocomplete="off">
         <div class="field">
           <label for="place-input" class="field-label" data-i18n="setup.locationLabel">Lokasi</label>
-          <div class="search-row">
-            <div class="search-box">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2a8 8 0 105.29 14.01l4.35 4.35 1.41-1.41-4.35-4.35A8 8 0 0010 2zm0 2a6 6 0 110 12 6 6 0 010-12z"/></svg>
-              <input id="place-input" class="text-input" type="text" spellcheck="false"
-                     placeholder="Cari kota, kecamatan, atau kode pos…" data-i18n-attr="placeholder:setup.locationPlaceholder"
-                     aria-autocomplete="list" aria-controls="suggestions" />
-              <button type="button" id="clear-place" class="icon-btn" hidden aria-label="Bersihkan">×</button>
+          <div class="place-search">
+            <div class="search-row">
+              <div class="search-box">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2a8 8 0 105.29 14.01l4.35 4.35 1.41-1.41-4.35-4.35A8 8 0 0010 2zm0 2a6 6 0 110 12 6 6 0 010-12z"/></svg>
+                <input id="place-input" class="text-input" type="text" spellcheck="false"
+                       placeholder="Cari kota, kecamatan, atau kode pos…" data-i18n-attr="placeholder:setup.locationPlaceholder"
+                       aria-autocomplete="list" aria-controls="suggestions" />
+                <button type="button" id="clear-place" class="icon-btn" hidden aria-label="Bersihkan">×</button>
+              </div>
+              <button type="button" id="geo-btn" class="ghost-btn" title="Gunakan lokasi perangkat">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 100 8 4 4 0 000-8zm9 3h-1.07A8 8 0 0012 3.07V2h-2v1.07A8 8 0 003.07 11H2v2h1.07A8 8 0 0010 20.93V22h2v-1.07A8 8 0 0020.93 13H22v-2zm-10 6a5 5 0 110-10 5 5 0 010 10z"/></svg>
+                <span data-i18n="setup.geo">Lokasi saya</span>
+              </button>
             </div>
-            <button type="button" id="geo-btn" class="ghost-btn" title="Gunakan lokasi perangkat">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 100 8 4 4 0 000-8zm9 3h-1.07A8 8 0 0012 3.07V2h-2v1.07A8 8 0 003.07 11H2v2h1.07A8 8 0 0010 20.93V22h2v-1.07A8 8 0 0020.93 13H22v-2zm-10 6a5 5 0 110-10 5 5 0 010 10z"/></svg>
-              <span data-i18n="setup.geo">Lokasi saya</span>
-            </button>
-          </div>
-          <ul id="suggestions" class="suggestions" role="listbox" hidden></ul>
-          <!-- Dedicated picker: shown when the typed text matches more than one
-               place, so the choice never depends on the focus/blur of the
-               dropdown above. -->
-          <div id="place-choices" class="place-choices" hidden>
-            <p class="place-choices-title" id="place-choices-title"></p>
-            <ul id="place-choices-list" class="place-choices-list"></ul>
-            <button type="button" id="place-choices-close" class="link-btn" data-i18n="setup.choicesClose">Tutup daftar</button>
-          </div>
+            <ul id="suggestions" class="suggestions" role="listbox" hidden></ul>
+            <!-- Dedicated picker: shown when the typed text matches more than one
+                 place, so the choice never depends on the focus/blur of the
+                 dropdown above. -->
+            <div id="place-choices" class="place-choices" hidden>
+              <p class="place-choices-title" id="place-choices-title"></p>
+              <ul id="place-choices-list" class="place-choices-list"></ul>
+              <button type="button" id="place-choices-close" class="link-btn" data-i18n="setup.choicesClose">Tutup daftar</button>
+            </div>
+            </div>
           <p class="search-hint" data-i18n="setup.searchHint">
             Ketik nama kota, kecamatan, kode pos, atau koordinat lat,lon — berlaku untuk seluruh dunia.
           </p>
@@ -634,6 +636,10 @@
             </p>
           </div>
         </details>
+
+        <!-- Which city this run will use, right above the button: the old
+             screen started with the previous city without saying so. -->
+        <p id="start-summary" class="start-summary"></p>
 
         <!-- type="button": pressing Enter inside a field must never start the
              broadcast (that is how the wrong city got picked). -->

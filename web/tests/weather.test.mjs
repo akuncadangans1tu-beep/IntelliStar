@@ -1482,3 +1482,21 @@ test('CAP alerts from the Filtered Alert Hub are a supported source', async () =
   assert.ok(upstream.includes('parse_cap_alert'));
   assert.ok(upstream.includes('def alert_hub_alerts'));
 });
+
+test('the alert banner carries the location CAP product on air', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('id="alert-message"'));
+  assert.ok(html.includes('id="start-summary"'), 'the city is spelled out above the button');
+
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes('export function showAlertBanner'));
+  assert.ok(app.includes("if (segment.id === 'singleAlert' || segment.id === 'multipleAlerts') showAlertBanner()"));
+
+  const css = await readFile(new URL('../css/settings.css', import.meta.url), 'utf8');
+  assert.ok(/#alert-message\{[^}]*border-left/.test(css), 'the banner looks like an EAS bar');
+
+  const setup = await readFile(new URL('../css/setup.css', import.meta.url), 'utf8');
+  assert.ok(/\.place-choices\s*\{[^}]*position:\s*absolute/.test(setup),
+    'the picker is anchored to the search box');
+  assert.ok(setup.includes('.start-summary'));
+});
