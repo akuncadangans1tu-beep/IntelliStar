@@ -1,6 +1,11 @@
 /* Regional map page: Esri dark basemap with DOM markers that show each
    neighbouring town's current temperature and condition icon. */
 
+/* Reuse the radar's fallback pattern, but cover the map area only. */
+#regional-fallback {
+  top: 0;
+}
+
 .regional-container {
   height: 525px;
   width: 100%;
