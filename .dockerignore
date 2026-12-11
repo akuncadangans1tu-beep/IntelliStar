@@ -1,0 +1,11 @@
+.git
+.gitignore
+node_modules
+__pycache__
+*.pyc
+tests
+web/tests
+*.md
+!README.md
+Dockerfile
+.dockerignore

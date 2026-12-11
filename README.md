@@ -1,2 +1,183 @@
 # IntelliStar
-(readme soon available)
+
+Emulator **Local on the 8s** ala The Weather Channel, dibangun ulang sebagai aplikasi web. Mendukung **Bahasa Indonesia** secara penuh dan mengambil **cuaca terkini untuk lokasi mana pun di dunia** — bukan cuma kode pos Amerika Serikat.
+
+Proyek ini menggabungkan dua sumber inspirasi:
+
+- **[qconrad/intellistar-emulator](https://github.com/qconrad/intellistar-emulator)** — rekreasi visual IntelliStar (gaya 2013): tata letak, CSS, ikon kondisi, logo, dan grafis timeline.
+- **[LeWolfYT/renderE](https://github.com/LeWolfYT/renderE)** — renderer IntelliStar 1 berbasis Python/raylib. Model presentasinya (produk `Local_*`, flavor/segmen, alert lebih dulu, crawl LDL) diporting ke mesin tayangan web di sini.
+
+> Proyek penggemar untuk tujuan edukasi. Tidak berafiliasi dengan The Weather Channel. Lihat [NOTICE.md](NOTICE.md).
+
+---
+
+## Fitur
+
+| Fitur | Keterangan |
+| --- | --- |
+| Bahasa Indonesia | Seluruh teks tayangan, nama kondisi WMO, narasi prakiraan, arah angin, nama hari, jam 24 jam, dan pesan kesalahan. Tersedia juga English. |
+| Cuaca global | Open-Meteo (tanpa API key) untuk kota, kecamatan, atau koordinat `lat,lon`. Kode pos/alamat dicari lewat Photon bila tersedia di OpenStreetMap. Ada pencarian offline bawaan. |
+| Lokasi saya | Geolokasi browser + reverse geocoding. |
+| Radar global | Ubin radar RainViewer di atas peta CARTO/OpenStreetMap, animasi 2 jam, marker lokasi. Fallback rapi bila offline. |
+| Mode demo | Bila layanan cuaca tidak terjangkau, data contoh yang realistis dihasilkan secara deterministik agar semua halaman tetap bisa diputar. |
+| Tayangan lengkap | Sapaan, Now, Radar, Hari Ini, Malam Ini, Besok, Besok Malam, Prakiraan 7 Hari, crawl berjalan, timeline, dan ending. |
+| Flavor tayangan | Otomatis (siang/malam), Lengkap, Ringkas, dan Fokus Badai — port konsep flavor renderE. |
+| Peringatan | Peringatan cuaca aktif dari NWS (khusus Amerika Serikat) ditampilkan lebih dulu, plus teks crawl. |
+| Musik | Musik latar jazz dan jingle disintesis dengan Web Audio API — tanpa file audio besar. |
+| Satuan | Metrik (default) atau imperial. |
+| Tanpa dependensi | Server hanya memakai pustaka standar Python 3. |
+
+---
+
+## Menjalankan
+
+Butuh **Python 3.10+** (tanpa `pip install` apa pun).
+
+```bash
+git clone https://github.com/akuncadangans1tu-beep/IntelliStar.git
+cd IntelliStar
+python3 server.py
+```
+
+Buka <http://localhost:8000>.
+
+Opsi lain:
+
+```bash
+python3 server.py --port 8080        # ganti port
+PORT=3000 python3 server.py          # lewat environment variable
+python3 server.py --host 127.0.0.1   # hanya lokal
+```
+
+### Docker
+
+```bash
+docker build -t intellistar .
+docker run --rm -p 8080:8000 intellistar
+# buka http://localhost:8080
+```
+
+### Tanpa server?
+
+Front-end berupa modul ES, jadi perlu disajikan lewat HTTP. `file://` tidak didukung. Server Python di atas sudah cukup.
+
+---
+
+## Cara pakai
+
+1. Pilih bahasa **Indonesia** atau **English**.
+2. Cari lokasi — ketik nama kota/kecamatan, kode pos, atau `-2.99,104.75`. Bisa juga klik **Lokasi saya** atau chip cepat (Palembang, Jakarta, Bandung, …).
+3. Atur satuan, durasi tayangan, dan musik.
+4. Klik **Mulai tayangan**.
+
+Saat tayangan berjalan:
+
+| Tombol | Fungsi |
+| --- | --- |
+| `F` | Layar penuh |
+| `S` | Kembali ke pengaturan |
+| `M` | Nyalakan/matikan musik |
+| Klik logo TWC | Aktifkan/matikan pengulangan |
+
+URL langsung juga didukung:
+
+```text
+http://localhost:8000/?lat=-2.9909&lon=104.7565&name=Palembang
+http://localhost:8000/?place=Bandung
+```
+
+---
+
+## Sumber data & mode demo
+
+- **Prakiraan & geocoding:** [Open-Meteo](https://open-meteo.com/) — gratis, tanpa kunci API.
+- **Pencarian cadangan:** [Photon](https://photon.komoot.io/) (kode pos/alamat) dan daftar kota bawaan.
+- **Reverse geocoding:** [BigDataCloud](https://www.bigdatacloud.com/).
+- **Radar:** [RainViewer](https://www.rainviewer.com/) + peta [CARTO](https://carto.com/) / [OpenStreetMap](https://www.openstreetmap.org/).
+- **Peringatan AS:** [api.weather.gov](https://www.weather.gov/documentation/services-web-api).
+
+Alur pengambilan data:
+
+1. Browser mencoba Open-Meteo **langsung** (CORS didukung).
+2. Jika gagal, browser meminta proxy lokal `/api/forecast` (server menyimpan cache 5 menit).
+3. Jika keduanya gagal, emulator memakai **mode demo** dan menampilkan badge `MODE DEMO · DATA CONTOH`.
+
+Peringatan cuaca hanya tersedia untuk Amerika Serikat karena keterbatasan layanan publik NWS. Untuk lokasi lain, halaman peringatan tidak ditampilkan.
+
+---
+
+## Struktur repo
+
+```text
+.
+├── server.py                  # entry point: python3 server.py
+├── intellistar/
+│   ├── upstream.py            # klien Open-Meteo + NWS, cache TTL, validasi
+│   └── webapp.py              # server HTTP: static + /api/*
+├── web/
+│   ├── index.html             # kanvas tayangan + layar pengaturan
+│   ├── css/                   # gaya asli IntelliStar + scene/setup tambahan
+│   ├── assets/                # ikon kondisi, logo, grafis timeline
+│   ├── fonts/                 # Akko Pro (dari proyek upstream)
+│   ├── js/
+│   │   ├── app.js             # mesin tayangan & kontrol UI
+│   │   ├── weather.js         # logika murni: WMO → ikon/teks/narasi/satuan
+│   │   ├── demo.js            # generator cuaca contoh deterministik
+│   │   ├── flavors.js         # port flavor/segment renderE
+│   │   ├── api.js             # Open-Meteo, geocoding, radar, alerts
+│   │   ├── scene.js           # latar cuaca CSS
+│   │   ├── radar.js           # peta Leaflet + RainViewer
+│   │   ├── music.js           # musik generatif Web Audio
+│   │   ├── places.js          # daftar kota offline
+│   │   └── i18n.js            # kamus Indonesia/English
+│   ├── tests/                 # uji Node (logika cuaca, flavor, demo)
+│   └── vendor/leaflet/        # Leaflet 1.9.4 (BSD-2-Clause)
+├── tests/                     # uji Python (server & upstream)
+├── docs/                      # arsitektur & catatan sumber
+├── Dockerfile
+├── NOTICE.md
+└── LICENSE
+```
+
+---
+
+## Pengujian
+
+```bash
+npm test          # JavaScript + Python
+npm run test:js   # node --test web/tests/*.test.mjs
+npm run test:py   # python3 -m unittest discover -s tests -t . -v
+```
+
+Cakupan uji:
+
+- Pemetaan 28 kode cuaca WMO ke ikon siang/malam dan teks Indonesia/English.
+- Konversi satuan (Celsius/Fahrenheit, km/jam/mph, hPa/inHg, km/mil).
+- Penyusunan view model dari respons Open-Meteo, termasuk narasi dan prakiraan malam.
+- Pemilihan jam observasi, kondisi malam terburuk, dan label hari.
+- Generator demo: deterministik, bentuk data sama dengan Open-Meteo, responsif terhadap musim.
+- Flavor renderE: urutan segmen siang/malam, alert, compact, storm.
+- Pencarian offline dan fallback berantai.
+- Server: static, MIME, traversal, 404, `/api/health`, validasi, dan kegagalan upstream → 502 dengan penanda demo.
+- Klien upstream: cache, validasi koordinat, normalisasi geocoding, alert AS.
+
+---
+
+## Batasan
+
+- Ini **emulator penggemar**, bukan rekreasi piksel-per-piksel IntelliStar 1. Model flavor dan alur tayangan terinspirasi renderE; tampilan memakai rekreasi IntelliStar 2013 dari intellistar-emulator.
+- Peringatan cuaca resmi hanya untuk AS.
+- Radar memerlukan internet; jika gagal, halaman radar menampilkan panel "radar tidak tersedia" dan tayangan lanjut.
+- Musik adalah sintesis Web Audio sederhana, bukan lagu asli TWC.
+- Kualitas data bergantung pada Open-Meteo (model prakiraan global, resolusi lokal terbatas).
+
+---
+
+## Kredit & lisensi
+
+Kode proyek ini dirilis di bawah [MIT License](LICENSE). Aset visual, font, dan merek memiliki ketentuan masing-masing — baca [NOTICE.md](NOTICE.md).
+
+- **qconrad/intellistar-emulator** (MIT, commit `7468bdd`, 2024-11-23): CSS, ikon kondisi, logo, grafis timeline, font Akko Pro, dan tata letak rekreasi IntelliStar 2013.
+- **LeWolfYT/renderE** (commit `edd18c7`): inspirasi model produk `Local_*`, flavor/segmen, alert-first, dan crawl LDL. Tidak ada kode Python renderE yang disalin.
+- **Leaflet** 1.9.4 (BSD-2-Clause), **Open-Meteo**, **RainViewer**, **CARTO**, **OpenStreetMap**, **Photon**, **BigDataCloud**, **NWS**.
+- The Weather Channel, Local on the 8s, dan IntelliStar adalah merek dagang pemiliknya masing-masing. Proyek ini tidak berafiliasi dengan TWC.

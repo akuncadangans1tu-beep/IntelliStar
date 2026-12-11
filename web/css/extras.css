@@ -1,0 +1,322 @@
+/* ============================================================
+   Adjustments and additions on top of the original IntelliStar
+   stylesheet (qconrad/intellistar-emulator, MIT).
+   ============================================================ */
+
+/* -------- Current conditions layout -------- */
+.cc-dial-wrapper {
+  width: 300px;
+  height: 100%;
+  float: left;
+}
+
+#cc-dial {
+  width: 450px;
+  height: 450px;
+  left: 50px;
+  top: 15px;
+  position: relative;
+}
+
+#cc-temperature-text {
+  font-family: akkoLight, sans-serif;
+}
+
+#cc-condition {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 660px;
+}
+
+/* -------- Info bar -------- */
+#infobar-location-text {
+  max-width: 560px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#infobar-time-text {
+  white-space: nowrap;
+}
+
+/* -------- Forecast pages -------- */
+.narrative-text {
+  font-size: 48px;
+  line-height: 1.12;
+  overflow: hidden;
+}
+
+.narrative-date {
+  font-size: 56px;
+  letter-spacing: 0.01em;
+}
+
+.day-condition {
+  line-height: 1.05;
+  font-size: 34px;
+}
+
+/* -------- Radar -------- */
+.radar-container {
+  position: absolute;
+  top: 65px;
+  left: 0;
+  right: 0;
+  width: 100%;
+  height: 525px;
+  background:
+    radial-gradient(ellipse at center, rgba(40, 90, 130, 0.35), transparent 70%),
+    #0a1520;
+}
+
+.radar-status {
+  display: inline-block;
+  margin-left: 18px;
+  font-size: 22px;
+  color: rgba(255, 255, 255, 0.6);
+  vertical-align: middle;
+}
+
+.radar-fallback {
+  position: absolute;
+  top: 65px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  background:
+    linear-gradient(rgba(90, 140, 190, 0.12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(90, 140, 190, 0.12) 1px, transparent 1px),
+    radial-gradient(ellipse at center, #12283c 0%, #060e18 75%);
+  background-size: 46px 46px, 46px 46px, 100% 100%;
+  z-index: 5;
+}
+
+.radar-fallback[hidden] {
+  display: none;
+}
+
+.radar-fallback-inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  padding: 22px 34px;
+  border-radius: 14px;
+  background: rgba(4, 10, 18, 0.78);
+  border: 1px solid rgba(120, 180, 230, 0.25);
+}
+
+.radar-crosshair {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 2px solid rgba(120, 200, 255, 0.65);
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.radar-crosshair::before,
+.radar-crosshair::after {
+  content: "";
+  position: absolute;
+  background: rgba(120, 200, 255, 0.65);
+}
+
+.radar-crosshair::before {
+  left: 50%;
+  top: -10px;
+  bottom: -10px;
+  width: 2px;
+  transform: translateX(-50%);
+}
+
+.radar-crosshair::after {
+  top: 50%;
+  left: -10px;
+  right: -10px;
+  height: 2px;
+  transform: translateY(-50%);
+}
+
+#radar-fallback-text {
+  font-size: 30px;
+  line-height: 1.3;
+  max-width: 640px;
+}
+
+/* Leaflet tuning */
+.leaflet-container {
+  background: #0a1520;
+  font-family: akkoThin, sans-serif;
+}
+
+.leaflet-control-attribution {
+  background: rgba(0, 0, 0, 0.55) !important;
+  color: rgba(255, 255, 255, 0.65) !important;
+  font-size: 10px !important;
+}
+
+.leaflet-control-attribution a {
+  color: rgba(170, 215, 255, 0.85) !important;
+}
+
+.leaflet-control-zoom a {
+  background: rgba(10, 22, 35, 0.9) !important;
+  color: #dcecfa !important;
+  border-color: rgba(120, 180, 230, 0.25) !important;
+}
+
+.leaflet-bar {
+  border: 1px solid rgba(120, 180, 230, 0.25) !important;
+}
+
+/* -------- Source badge -------- */
+.source-badge {
+  position: absolute;
+  top: 24px;
+  right: 32px;
+  z-index: 20;
+  padding: 7px 13px;
+  font-family: akkoLight, sans-serif;
+  font-size: 19px;
+  letter-spacing: 0.06em;
+  color: #ffd98a;
+  background: rgba(20, 14, 4, 0.62);
+  border: 1px solid rgba(255, 210, 130, 0.35);
+  border-radius: 999px;
+  opacity: 0;
+  transform: translateY(-8px);
+  transition: 0.4s;
+  pointer-events: none;
+}
+
+.source-badge.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* -------- Run hint -------- */
+.run-hint {
+  position: absolute;
+  right: 26px;
+  bottom: 18px;
+  z-index: 20;
+  padding: 8px 14px;
+  font-family: udkakugothic, akkoLight, sans-serif;
+  font-size: 19px;
+  letter-spacing: 0.03em;
+  color: rgba(255, 255, 255, 0.55);
+  background: rgba(0, 0, 0, 0.38);
+  border-radius: 8px;
+  opacity: 0;
+  transition: opacity 0.8s;
+  pointer-events: none;
+}
+
+.run-hint.is-visible {
+  opacity: 1;
+}
+
+/* -------- Greeting -------- */
+#hello-location-container {
+  max-width: 1050px;
+}
+
+#hello-location-text {
+  max-width: 1050px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin: 0 auto;
+}
+
+#greeting-text {
+  max-width: 1200px;
+  margin: 0 auto;
+  text-align: center;
+  line-height: 1.15;
+}
+
+/* -------- Timeline -------- */
+.timeline-item {
+  font-size: 40px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+/* -------- Alert text -------- */
+#single-alert0 {
+  font-size: 36px;
+  line-height: 1.3;
+  max-height: 500px;
+  overflow: hidden;
+}
+
+.multiple-alert-text {
+  font-size: 32px;
+  line-height: 1.25;
+}
+
+/* -------- Stacking -------- */
+#content-container {
+  z-index: 2;
+}
+
+#content-frame {
+  z-index: 3;
+}
+
+#infobar-container {
+  z-index: 6;
+}
+
+#crawler-container,
+#timeline-container {
+  z-index: 5;
+}
+
+
+/* Radar location pin */
+.radar-marker {
+  background: transparent;
+  border: 0;
+}
+
+.radar-pin {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+}
+
+.radar-pin::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(110, 205, 255, 0.85);
+  animation: radar-ping 2.4s ease-out infinite;
+}
+
+.radar-pin span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 10px rgba(110, 205, 255, 0.9);
+}
+
+@keyframes radar-ping {
+  0% { transform: scale(0.5); opacity: 1; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radar-pin::before { animation: none; }
+}
