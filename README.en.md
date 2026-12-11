@@ -35,7 +35,7 @@ The project draws on two sources of inspiration:
 | Global weather | Open-Meteo (no API key) for a city, district, or `lat,lon` coordinates. ZIP codes and addresses go through Photon when OpenStreetMap has them. Region names are recognised too: the 50 US states + DC and 34 Indonesian provinces (e.g. "Arizona" → Arizona, United States; "Jawa Barat" → Indonesia) using the regional capital's coordinates. There is a built-in offline search as well. |
 | My location | Browser geolocation plus reverse geocoding. |
 | Global radar | RainViewer radar tiles over an **Esri** basemap (no API key — CARTO now requires one), two hours of animation, a location marker. The native tiles are capped at zoom 7 (RainViewer's free tier) and then upscaled by Leaflet, so the "Zoom Level Not Supported" box never appears. Graceful fallback when offline. |
-| Voice narration (TTS) | **Microsoft Edge neural voices** rendered by the server — free, no API key, **60+ voices in 27 languages**: Indonesian (Gadis, Ardi), Javanese (Siti, Dimas), Sundanese (Tuti, Jajang), English US/UK/AU/IN, Malay, Filipino, Thai, Vietnamese, Hindi, Tamil, Japanese, Korean, Mandarin, Spanish, French, German, Italian, Portuguese, Dutch, Swedish, Danish, Norwegian, Finnish, Polish, Czech, Turkish, Russian, Ukrainian, Arabic, Hebrew, Greek, Romanian, Hungarian. The **[VT] James voice from EAS Tools** (50 requests/day) is still selectable. When a provider is unreachable, narration drops to the fallback voice in the same language. Narration follows the page (Now, Today, Tonight, Tomorrow, 7-Day, Radar, alerts) and the music ducks automatically while the narrator speaks. |
+| Voice narration (TTS) | **Microsoft Edge neural voices** rendered by the server — free, no API key, **60+ voices in 27 languages**. The whole catalogue ships with the page (`web/js/voices.js`), so even GitHub Pages offers every voice, not just four: Indonesian (Gadis, Ardi), Javanese (Siti, Dimas), Sundanese (Tuti, Jajang), English US/UK/AU/IN, Malay, Filipino, Thai, Vietnamese, Hindi, Tamil, Japanese, Korean, Mandarin, Spanish, French, German, Italian, Portuguese, Dutch, Swedish, Danish, Norwegian, Finnish, Polish, Czech, Turkish, Russian, Ukrainian, Arabic, Hebrew, Greek, Romanian, Hungarian. The **[VT] James voice from EAS Tools** (50 requests/day) is still selectable. When a provider is unreachable, narration drops to the fallback voice in the same language. Narration follows the page (Now, Today, Tonight, Tomorrow, 7-Day, Radar, alerts) and the music ducks automatically while the narrator speaks. |
 | Light mode | Turns on automatically on older devices (≤ 4 cores, small RAM, `prefers-reduced-motion`, or Data Saver) and can be enabled by hand. It disables background animation, blur, large shadows, count-up numbers, and trims radar frames. |
 | Light on load | Leaflet (140 KB) is only fetched when the radar page first appears, the broadcast fonts use `font-display: swap`, and the 1080p background is not rendered while the setup screen is open. |
 | Demo mode | When the weather services are unreachable, realistic sample data is generated deterministically so every page can still play. |
@@ -129,7 +129,7 @@ enough.
    global. When several places match, a result list appears and **you** choose — the first hit is
    no longer picked silently. You can also click **My location**.
 3. Set the units, broadcast length, and music.
-4. Choose **Voice narration** if you want sound (Off / Indonesian / English US / English UK).
+4. Choose **Voice narration** if you want sound — 60+ voices in 27 languages, from Indonesian (Gadis, Ardi) to Japanese, Arabic, and Turkish.
 5. Click **Start broadcast**.
 
 > Browsers sometimes block geolocation when the page is embedded in an iframe (for example a
@@ -303,7 +303,8 @@ When no service has an active alert, the page is skipped.
 │   │   ├── perf.js            # light mode / device detection
 │   │   ├── music.js           # generative Web Audio music
 │   │   ├── places.js          # offline city list
-│   │   └── i18n.js            # Indonesian/English dictionary
+│   │   ├── i18n.js            # Indonesian/English dictionary
+│   │   └── voices.js          # narration catalogue (generated)
 │   ├── live.html              # live-stream player page
 │   ├── tests/                 # Node tests (weather logic, flavors, demo)
 │   ├── vendor/hls/            # hls.js 1.7.5 light (Apache-2.0)

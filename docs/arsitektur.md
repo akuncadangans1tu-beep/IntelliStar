@@ -372,6 +372,32 @@ id                (google) ─► selesai
   WebSocket, dan **satu handshake nyata** melawan server socket lokal, supaya
   protokolnya terverifikasi tanpa jaringan luar.
 
+### Katalog suara di sisi peramban
+
+Daftar suara dulu hanya datang dari `GET /api/tts/voices`. Dengan `server.py` itu
+cukup, tetapi situs statis (GitHub Pages) tidak punya `/api/*`, sehingga menu
+narasi tinggal empat pilihan — dan keempatnya menampilkan **kunci kamus**
+(`tts.enUS`, `tts.id`, …) karena entri bawaan menyimpan kunci, bukan nama.
+
+Sekarang katalognya ikut dikirim:
+
+- `tools/voices_js.py` menulis `web/js/voices.js` dari `intellistar/tts.py`
+  (`STATIC_VOICES`). Python tetap satu-satunya sumber kebenaran;
+  `tests/test_voices.py` menjalankan `--check` sehingga keduanya tidak bisa
+  berbeda tanpa uji merah.
+- `tts.js` memakai katalog itu sebagai isi awal `<select>`, lalu
+  `loadVoices()` menimpanya dengan jawaban server (server tahu suara neural mana
+  yang masih hidup hari ini).
+- `voiceLabel(voice, lang)` menerjemahkan label yang berbentuk kunci (`tts.*`)
+  dan membiarkan nama asli ("Gadis · Indonesia") apa adanya. Kunci yang tidak
+  ada di kamus jatuh ke id suara — layar tidak pernah menampilkan `tts.sesuatu`.
+- Suara neural (`edge`, `eas`) butuh proxy `/api/tts`; tanpa server, narasi turun
+  ke suara Google dalam bahasa yang sama, jadi pilihan bahasa tetap dihormati.
+
+Default instalasi baru adalah suara neural (`id-ID-GadisNeural`), bukan suara
+Google yang robotik. Id lama `en-US` (dulu [VT] James) dimigrasikan ke `james`
+di versi setelan 4, sehingga pengguna lama tidak kehilangan suaranya.
+
 ### Rekam tayangan
 
 Tayangan ini DOM + CSS, jadi tidak ada `<canvas>` yang bisa dibaca piksel per piksel tanpa
