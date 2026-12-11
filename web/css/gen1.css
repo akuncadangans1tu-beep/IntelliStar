@@ -39,11 +39,13 @@ body.visual-gen1 .scene-rain {
  * Product title — white on the scene, thin white rule underneath
  * ================================================================== */
 
+/* The header keeps its original 65px in total — 40px of title plus a 25px
+   place-name band — so no page body has to move or shrink its internals. */
 body.visual-gen1 .page-title-bar {
-  height: 60px;
-  line-height: 58px;
+  height: 40px;
+  line-height: 38px;
   padding-left: 10px;
-  font-size: 46px;
+  font-size: 34px;
   font-weight: bold;
   letter-spacing: 0.01em;
   color: #ffffff;
@@ -65,13 +67,13 @@ body.visual-gen1 #city-strip {
   position: absolute;
   left: 0;
   right: 0;
-  top: 60px;
-  height: 36px;
+  top: 40px;
+  height: 25px;
   padding-left: 14px;
   font-family: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
-  font-size: 26px;
+  font-size: 19px;
   font-weight: bold;
-  line-height: 35px;
+  line-height: 24px;
   letter-spacing: 0.02em;
   text-transform: uppercase;
   color: #171717;
@@ -92,8 +94,8 @@ body.visual-gen1 #city-strip {
  * ================================================================== */
 
 body.visual-gen1 #content-container.shown {
-  top: 321px;
-  height: 494px;
+  top: 290px;
+  height: 525px;
   background: none;
   border: none;
   border-radius: 0;
@@ -101,8 +103,7 @@ body.visual-gen1 #content-container.shown {
 }
 
 body.visual-gen1 .page-content-container {
-  height: 494px;
-  margin-top: 36px;
+  height: 525px;
   background-image: url("../images/gen1/current_box.png");
   background-repeat: no-repeat;
   /* The artwork carries its own header band at the top; the place name has its
@@ -143,6 +144,13 @@ body.visual-gen1 #multiple-alerts-page .page-content-container {
   background-size: 100% 100%;
   background-position: 0 0;
   box-shadow: 0 16px 44px rgba(6, 30, 56, 0.35);
+}
+
+/* The radar map fills the product body edge to edge, as in the reference. */
+body.visual-gen1 .radar-container,
+body.visual-gen1 .radar-fallback {
+  top: 0;
+  height: 100%;
 }
 
 /* The map pages are covered by the map itself; the banner is their title. */
@@ -295,7 +303,7 @@ body.visual-gen1 #ldl-city {
   display: block;
   position: absolute;
   left: 102px;
-  right: 800px;
+  right: 890px;
   top: 6px;
   height: 50px;
   line-height: 50px;
@@ -313,8 +321,8 @@ body.visual-gen1 #ldl-city {
 body.visual-gen1 #ldl-container {
   display: flex;
   position: absolute;
-  left: 470px;
-  right: 300px;
+  left: 360px;
+  right: 335px;
   top: 0;
   height: 62px;
   align-items: center;
@@ -361,7 +369,7 @@ body.visual-gen1 .ldl-value {
 body.visual-gen1 #ldl-plates {
   display: flex;
   position: absolute;
-  right: 152px;
+  right: 150px;
   top: 8px;
   gap: 6px;
   align-items: center;
@@ -394,10 +402,10 @@ body.visual-gen1 #ldl-temp {
 body.visual-gen1 #ldl-brand {
   display: block;
   position: absolute;
-  right: 8px;
-  top: 38px;
+  right: 4px;
+  top: 42px;
   font-family: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: bold;
   color: #ffffff;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
@@ -426,6 +434,12 @@ body.visual-gen1 #crawl-text {
 
 /* TWC mark in the bottom-right corner, above the bar; the top information bar
    is not used by this package. */
+/* The band belongs to the product frame: during the greeting and the ending
+   there is no panel under it, so it stays out of the way. */
+body.visual-gen1 #content-container:not(.shown) ~ #content-frame #city-strip {
+  display: none;
+}
+
 body.visual-gen1 #gen1-logo {
   display: block;
   position: absolute;

@@ -1483,7 +1483,9 @@ function ldlBlocks(vm) {
 function ldlField(el, field) {
   const label = document.createElement('span');
   label.className = 'ldl-label';
-  label.textContent = field.label;
+  // The trailing space keeps the plain-text reading ("Suhu 27°") intact for
+  // screen readers; the skins space the two with flex gap.
+  label.textContent = `${field.label} `;
   const value = document.createElement('span');
   value.className = 'ldl-value';
   value.textContent = field.value;
