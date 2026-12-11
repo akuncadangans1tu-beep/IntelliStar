@@ -31,6 +31,7 @@
   <link rel="stylesheet" href="css/infobar.css">
   <link rel="stylesheet" href="css/outlook.css">
   <link rel="stylesheet" href="css/radar.css">
+  <link rel="stylesheet" href="css/regional.css">
   <link rel="stylesheet" href="css/timeline.css">
   <link rel="stylesheet" href="css/amazing.css">
   <link rel="stylesheet" href="css/updated.css">
@@ -218,6 +219,22 @@
         </div>
         <div class="page-content-container">
           <div id="zoomed-radar-container" class="radar-container"></div>
+        </div>
+      </div>
+
+      <!-- Regional Map Page (IntelliStar 1 style) -->
+      <div id="regional-page" class="page-container regular-page-container">
+        <div class="page-title-bar regular-text">
+          <div style="display: inline-block" data-i18n="page.regional">Peta Regional</div>
+        </div>
+        <div class="page-content-container">
+          <div id="regional-container" class="regional-container"></div>
+          <div id="regional-fallback" class="radar-fallback regular-text" hidden>
+            <div class="radar-fallback-inner">
+              <div class="radar-crosshair"></div>
+              <div data-i18n="regional.unavailable">Peta regional membutuhkan koneksi internet.</div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -422,7 +439,13 @@
 
     <!-- Text Crawl -->
     <div id="crawler-container">
-      <div id="crawl-text" class="regular-text"></div>
+      <div id="crawl-viewport">
+        <div id="crawl-text" class="regular-text"></div>
+      </div>
+      <div id="ldl-container" class="regular-text" aria-hidden="true">
+        <span id="ldl-a" class="ldl-field"></span>
+        <span id="ldl-b" class="ldl-field"></span>
+      </div>
     </div>
 
     <!-- Timeline Container -->
@@ -524,6 +547,26 @@
               <option value="full" data-i18n="flavor.full">Lengkap</option>
               <option value="compact" data-i18n="flavor.compact">Ringkas</option>
               <option value="storm" data-i18n="flavor.storm">Fokus badai</option>
+            </select>
+          </fieldset>
+
+          <fieldset class="option">
+            <legend data-i18n="setup.duration">Panjang tayangan</legend>
+            <select id="duration-select" class="select-input">
+              <option value="auto" data-i18n="duration.auto">Bawaan</option>
+              <option value="60" data-i18n="duration.60">60 detik</option>
+              <option value="90" data-i18n="duration.90">90 detik</option>
+              <option value="120" data-i18n="duration.120">120 detik</option>
+            </select>
+          </fieldset>
+
+          <fieldset class="option">
+            <legend data-i18n="setup.ldl">Garis data bawah (LDL)</legend>
+            <select id="ldl-select" class="select-input">
+              <option value="both" data-i18n="ldl.both">Crawl + observasi</option>
+              <option value="obs" data-i18n="ldl.obs">Observasi saja</option>
+              <option value="crawl" data-i18n="ldl.crawl">Crawl saja</option>
+              <option value="off" data-i18n="ldl.off">Mati</option>
             </select>
           </fieldset>
 

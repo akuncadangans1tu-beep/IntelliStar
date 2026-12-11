@@ -1,0 +1,54 @@
+/* Regional map page: Esri dark basemap with DOM markers that show each
+   neighbouring town's current temperature and condition icon. */
+
+.regional-container {
+  height: 525px;
+  width: 100%;
+  overflow: hidden;
+  background-color: rgba(3, 10, 18, 0.55);
+}
+
+.regional-marker {
+  background: transparent;
+  border: 0;
+}
+
+.regional-pin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(3, 10, 18, 0.72);
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.regional-pin.is-center {
+  border-color: #6fc3ff;
+  box-shadow: 0 0 18px rgba(111, 195, 255, 0.55);
+}
+
+.regional-pin img {
+  width: 42px;
+  height: 42px;
+}
+
+.regional-temp {
+  font-family: akkoLight, sans-serif;
+  font-size: 34px;
+  line-height: 1;
+  color: #fff;
+}
+
+.regional-name {
+  display: block;
+  margin-top: 2px;
+  text-align: center;
+  font-family: akkoThin, sans-serif;
+  font-size: 22px;
+  color: #fff;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+  white-space: nowrap;
+}

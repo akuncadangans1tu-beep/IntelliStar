@@ -21,10 +21,52 @@
   overflow: hidden;
   transition: width 0.8s;
   background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: stretch;
 }
 
 #crawler-container.shown{
   width: 1235px;
+}
+
+/* The marquee gets the left-hand space; the LDL data block sits on the right,
+   exactly like the IntelliStar 1 lower display line. */
+#crawl-viewport{
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+#ldl-container{
+  flex: 0 0 auto;
+  display: none;
+  align-items: center;
+  justify-content: space-around;
+  gap: 24px;
+  padding: 0 22px;
+  background-color: rgba(0, 0, 0, 0.62);
+  border-left: 2px solid rgba(255, 255, 255, 0.22);
+  white-space: nowrap;
+}
+
+#crawler-container.ldl-both #ldl-container,
+#crawler-container.ldl-obs #ldl-container{
+  display: flex;
+}
+
+/* Observations only: the crawl text steps aside. */
+#crawler-container.ldl-obs #crawl-viewport{
+  display: none;
+}
+
+#crawler-container.ldl-crawl #ldl-container{
+  display: none;
+}
+
+.ldl-field{
+  font-size: 34px;
+  line-height: 50px;
+  opacity: 0.92;
 }
 
 #crawler-container.hidden{
@@ -33,7 +75,7 @@
 
 @keyframes marquee {
   0% {
-    transform: translateX(1250px);
+    transform: translateX(var(--crawl-start, 1250px));
   }
   100% {
     transform: translateX(-100%);

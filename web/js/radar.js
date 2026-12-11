@@ -45,7 +45,7 @@ let leafletPromise = null;
  * Leaflet is ~140 KB of JavaScript. It is only needed for the radar pages, so
  * it is injected on first use instead of blocking the setup screen.
  */
-function ensureLeaflet() {
+export function ensureLeaflet() {
   if (window.L) return Promise.resolve(window.L);
   if (!leafletPromise) {
     leafletPromise = new Promise((resolve, reject) => {
