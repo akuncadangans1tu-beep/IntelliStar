@@ -111,7 +111,7 @@ Front-end berupa modul ES, jadi perlu disajikan lewat HTTP. `file://` tidak didu
 4. Pilih **Narasi suara** bila ingin suara — 60+ suara dalam 27 bahasa, dari Indonesia (Gadis, Ardi) sampai Jepang, Arab, dan Turki.
 5. Klik **Mulai tayangan**.
 
-> Geolokasi bisa gagal walau izin sudah diberikan: halaman di dalam iframe (misalnya pratinjau di dalam aplikasi lain) diblokir peramban, dan di komputer tanpa layanan lokasi sistem Chrome melaporkan *denied* meski situsnya diizinkan. Tombol **Lokasi saya** akan menampilkan tautan **Buka di tab baru**, dan tombol **Peta** disorot — satu klik di peta sudah cukup, tanpa izin apa pun.
+> Geolokasi bisa gagal walau izin sudah diberikan: halaman di dalam iframe (misalnya pratinjau di dalam aplikasi lain) diblokir peramban, dan di komputer tanpa layanan lokasi sistem Chrome melaporkan *denied* meski situsnya diizinkan. Tombol **Lokasi saya** mencoba dua kali (perkiraan jaringan, lalu GPS), lalu **memperkirakan kota dari koneksi (IP)** tanpa izin apa pun dan memberi tahu bahwa itu perkiraan. Kalau jaringan juga tidak terjangkau, pesan galatnya menyertakan tombol **Peta** (satu klik) dan tautan **Buka di tab baru** untuk kasus iframe.
 
 Saat tayangan berjalan:
 

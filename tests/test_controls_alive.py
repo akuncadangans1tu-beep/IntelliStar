@@ -82,7 +82,9 @@ class InsecureOriginTest(unittest.TestCase):
 
     def test_geolocation_is_checked_before_the_permission(self):
         body = APP_JS[APP_JS.index("async function onGeolocate"):]
-        body = body[: body.index("navigator.geolocation.getCurrentPosition")]
+        # The request itself now lives in positionOnce(), because the flow asks
+        # twice with different providers before giving up.
+        body = body[: body.index("positionOnce(options)")]
         self.assertIn("isSecureContext", body)
         self.assertIn("setup.geoInsecure", body)
         # The map needs no permission at all, so it is offered as the way out.
@@ -180,6 +182,47 @@ class PreviewSwitchesTest(unittest.TestCase):
         # And it must reach the screen in the session it was flipped in, not only
         # after the next reload: that "nothing happened" is what looked broken.
         self.assertIn("applyAlertPreview();", APP_JS)
+
+
+class GeolocationFallbackTest(unittest.TestCase):
+    """An allowed-but-positionless device must still end somewhere useful.
+
+    The screen used to answer a granted permission with "this device did not
+    return a position ... pick the spot on the map instead" and stop there: one
+    attempt, no network estimate, and the status line sat below the fold on a
+    laptop. Each of those is pinned here.
+    """
+
+    API_JS = (WEB / "js" / "api.js").read_text(encoding="utf-8")
+    I18N = (WEB / "js" / "i18n.js").read_text(encoding="utf-8")
+
+    def test_the_network_estimate_sends_no_coordinates(self):
+        body = self.API_JS[self.API_JS.index("export async function networkPlace"):]
+        body = body[: body.index("\n}\n")]
+        self.assertIn("localityLanguage", body)
+        self.assertNotIn("latitude:", body)
+        self.assertNotIn("longitude:", body)
+        self.assertIn("approximate: true", body)
+
+    def test_the_position_is_asked_for_twice(self):
+        self.assertIn("for (const options of [", APP_JS)
+        self.assertIn("enableHighAccuracy: false", APP_JS)
+        self.assertRegex(APP_JS, r"enableHighAccuracy: true,\s*timeout: \d+,\s*maximumAge: 0")
+
+    def test_a_denied_permission_is_still_respected(self):
+        self.assertIn("const consentMissing = permission === 'denied';", APP_JS)
+        self.assertIn("if (!consentMissing)", APP_JS)
+
+    def test_the_map_is_a_button_in_the_message(self):
+        self.assertIn("status-action", APP_JS)
+        self.assertIn("onClick: onPickOnMap", APP_JS)
+        self.assertIn(".status-action", SETUP_CSS)
+        # And the line is visible on a laptop window, above the pinned button.
+        self.assertIn("body.setup-open #setup-status", SETUP_CSS)
+
+    def test_the_estimate_is_explained_in_both_languages(self):
+        for key in ("setup.geoApprox", "setup.geoBlocked"):
+            self.assertEqual(self.I18N.count(f"'{key}'"), 2, f"{key} needs both languages")
 
 
 if __name__ == "__main__":

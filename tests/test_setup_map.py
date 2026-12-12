@@ -170,9 +170,14 @@ class TranslationCoverageTest(unittest.TestCase):
         text = I18N.read_text(encoding="utf-8")
         self.assertNotIn("still blocking location for this site", text)
         self.assertNotIn("masih memblokir lokasi untuk situs ini", text)
-        # …and it names the real suspects plus the map.
-        self.assertIn("system location service is off", text)
+        # …and it names the real suspects. The message also says the network
+        # estimate failed, so the wording is "usually off" rather than "is off".
+        self.assertIn("system location service", text)
         self.assertIn("layanan lokasi sistem", text)
+        # A dead end is not allowed: the network estimate is tried first and the
+        # remaining failure points at the map.
+        self.assertIn("setup.geoApprox", text)
+        self.assertIn("estimated from your network", text)
 
 
 class LdlTabTest(unittest.TestCase):

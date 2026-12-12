@@ -503,6 +503,45 @@ export async function reversePlace(lat, lon, lang = 'id') {
   };
 }
 
+/**
+ * City from the connection itself, with no coordinates and no permission.
+ *
+ * The same BigDataCloud endpoint used for reverse geocoding answers without a
+ * `latitude`/`longitude` pair by estimating the position from the client IP.
+ * That is the only thing left when a device grants the site permission but has
+ * no location provider (desktop with the system location service off, a VM, a
+ * kiosk): the browser keeps returning "timeout" or "denied" no matter how often
+ * the user allows it.
+ *
+ * The estimate is deliberately labelled as such by the caller.
+ */
+export async function networkPlace(lang = 'id') {
+  const url = `${REVERSE_URL}?${new URLSearchParams({ localityLanguage: lang })}`;
+  const data = await fetchJson(url, DIRECT_TIMEOUT);
+  const lat = Number(data.latitude);
+  const lon = Number(data.longitude);
+  const name = data.city || data.locality || data.principalSubdivision || data.countryName;
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || !name) {
+    throw new ApiError('no network location');
+  }
+  const region = [data.locality, data.principalSubdivision]
+    .filter(Boolean)
+    .filter((value, i, arr) => value !== name && arr.indexOf(value) === i)
+    .join(', ');
+  return {
+    id: `net-${lat.toFixed(2)}-${lon.toFixed(2)}`,
+    name,
+    region,
+    country: data.countryName || '',
+    countryCode: data.countryCode || '',
+    lat,
+    lon,
+    timezone: '',
+    population: 0,
+    approximate: true,
+  };
+}
+
 /* ------------------------------------------------------------------ *
  * Alerts (US only; the server proxies api.weather.gov with a User-Agent)
  * ------------------------------------------------------------------ */

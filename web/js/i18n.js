@@ -104,7 +104,9 @@ const STRINGS = {
     'setup.geoIframe':
       'Pratinjau ini berjalan di dalam iframe, jadi peramban memblokir lokasi. Buka di tab baru untuk mengizinkannya, atau langsung pilih lokasi di peta.',
     'setup.geoBlocked':
-      'Izin lokasi sudah diberikan, tetapi perangkat ini tidak mengirim posisi — biasanya layanan lokasi sistem sedang mati, bukan situsnya yang diblokir. Pilih lokasi di peta, cukup satu klik.',
+      'Situsnya sudah diizinkan, tetapi perangkat ini tidak mengirim posisi (layanan lokasi sistem biasanya mati) dan perkiraan lewat jaringan juga gagal. Pilih lokasi di peta — tidak perlu izin apa pun.',
+    'setup.geoApprox':
+      'Lokasi diperkirakan dari jaringan (IP), bukan dari GPS: {place}. Ketuk “Peta” untuk menaruh pin tepat di tempat Anda.',
     'setup.openNewTab': 'Buka di tab baru',
     'setup.map': 'Peta',
     'setup.mapTitle': 'Pilih lokasi di peta',
@@ -481,7 +483,9 @@ const STRINGS = {
     'setup.geoIframe':
       'This preview runs inside an iframe, so the browser blocks location access. Open it in a new tab to allow it, or just pick the spot on the map.',
     'setup.geoBlocked':
-      'Permission is granted, but this device did not return a position — usually the system location service is off, so the site is not the one blocking it. Pick the spot on the map instead: it takes one click.',
+      'The site is allowed, but this device did not return a position (the system location service is usually off) and the network estimate failed too. Pick the spot on the map — it needs no permission at all.',
+    'setup.geoApprox':
+      'Location estimated from your network (IP), not from GPS: {place}. Use “Map” to drop the pin exactly where you are.',
     'setup.openNewTab': 'Open in a new tab',
     'setup.map': 'Map',
     'setup.mapTitle': 'Pick a location on the map',

@@ -9,7 +9,9 @@
 .map-picker {
   position: fixed;
   inset: 0;
-  z-index: 12;
+  /* Above the pinned start button and the pinned status line: it covered the
+     dialog's own "use this location" button on a 768px-tall window. */
+  z-index: 1300;
   display: flex;
   align-items: center;
   align-items: safe center;

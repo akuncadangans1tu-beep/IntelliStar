@@ -853,6 +853,25 @@ textarea.text-input {
   cursor: progress;
 }
 
+/* A failure whose fix is one click away carries that click in the message. */
+.status-action {
+  margin-left: 6px;
+  padding: 1px 8px;
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--amber);
+  background: rgba(255, 183, 3, 0.12);
+  border: 1px solid rgba(255, 183, 3, 0.55);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.status-action:hover {
+  background: rgba(255, 183, 3, 0.24);
+}
+
 .setup-status {
   min-height: 16px;
   margin: 10px 0 0;
@@ -943,6 +962,28 @@ textarea.text-input {
 
   .setup-card {
     padding-bottom: 86px;
+  }
+
+  /* The status line sits under every field, which on a laptop means under the
+     fold: the error that says "pick it on the map" and its button were both
+     invisible at 1366x768. It rides just above the pinned start button. */
+  body.setup-open #setup-status {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 92px;
+    width: min(806px, calc(100vw - 60px));
+    z-index: 100;
+    margin: 0;
+    padding: 7px 12px;
+    border-radius: 3px;
+    background: rgba(6, 18, 32, 0.94);
+    border: 1px solid var(--line);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  }
+
+  body.setup-open #setup-status:empty {
+    display: none;
   }
 
   /* A scrim under the pinned button, so the row it floats over fades out
