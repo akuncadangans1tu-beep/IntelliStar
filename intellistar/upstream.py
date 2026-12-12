@@ -18,6 +18,7 @@ import re
 import xml.etree.ElementTree as ElementTree
 from concurrent.futures import ThreadPoolExecutor
 import threading
+import ipaddress
 import time
 import urllib.error
 import urllib.parse
@@ -32,6 +33,18 @@ ALERTS_URL = "https://api.weather.gov/alerts/active"
 GEONAMES_URL = "https://secure.geonames.org/searchJSON"
 GDACS_URL = "https://www.gdacs.org/xml/rss.xml"
 ALERT_HUB_RSS = "https://cap-alerts.s3.amazonaws.com/unfiltered/rss.xml"
+# Where the city comes from when the device will not give a position. The page
+# used to call BigDataCloud itself, which dies with ERR_CERT_AUTHORITY_INVALID on
+# any machine behind a proxy that re-signs TLS: the browser has no reason to
+# trust that chain, while Python behind it usually still does. Doing the lookup
+# here also keeps the visitor's IP out of the page's own requests.
+IP_LOOKUP_URL = "https://ipapi.co/json/"
+IP_LOOKUP_WHOIS = "https://ipwho.is/"
+IP_LOOKUP_INFO = "https://ipinfo.io/json"
+# Last resort, plain HTTP on purpose: a broken certificate store cannot break it.
+IP_LOOKUP_PLAIN = "http://demo.ip-api.com/json/"
+REVERSE_URL = "https://api.bigdatacloud.net/data/reverse-geocode-client"
+NOMINATIM_REVERSE_URL = "https://nominatim.openstreetmap.org/reverse"
 TTS_URL = "https://wagspuzzle.space/tools/eas-tts/index.php?handler=toolkit"
 TTS_ASSET_BASE = "https://wagspuzzle.space/tools/eas-tts/"
 
@@ -551,6 +564,152 @@ class FetchResult:
     cached: bool = False
 
 
+def _is_public_ip(value: str | None) -> bool:
+    """A loopback or LAN address describes the server, not the visitor."""
+    if not value:
+        return False
+    try:
+        address = ipaddress.ip_address(value.strip())
+    except ValueError:
+        return False
+    return address.is_global and not address.is_multicast
+
+
+def _clean_region(name: str, region: str) -> str:
+    """Drop a region that only repeats the city it belongs to."""
+    parts = [part.strip() for part in (region or "").split(",") if part.strip()]
+    kept = [part for part in parts if part.casefold() != (name or "").casefold()]
+    return ", ".join(kept)
+
+
+def ip_place(data: dict[str, Any] | None, source: str = "ip") -> dict[str, Any] | None:
+    """Normalise one IP-lookup payload into the place shape the page expects.
+
+    Every provider names the same six facts differently, and each of them
+    reports a failure in its own dialect (``{"error": true}``, ``success:
+    false``, ``status: "fail"``), so this is the single place that has to know.
+    """
+    if not isinstance(data, dict) or not data:
+        return None
+    if data.get("success") is False or data.get("status") in {"fail", "error"}:
+        return None
+
+    lat = data.get("latitude", data.get("lat"))
+    lon = data.get("longitude", data.get("lon"))
+    if lat is None and isinstance(data.get("loc"), str):
+        # ipinfo: "lat,lon"
+        rec = str(data["loc"]).split(",")
+        if len(rec) == 2:
+            lat, lon = rec[0], rec[1]
+    try:
+        lat_f, lon_f = float(lat), float(lon)
+    except (TypeError, ValueError):
+        return None
+    if not (-90 <= lat_f <= 90 and -180 <= lon_f <= 180):
+        return None
+
+    name = (
+        data.get("city")
+        or data.get("town")
+        or data.get("locality")
+        or data.get("principalSubdivision")
+        or data.get("region")
+        or data.get("regionName")
+        or ""
+    )
+    if not name:
+        return None
+
+    country = data.get("country_name") or ""
+    code = data.get("country_code") or data.get("countryCode") or ""
+    if not country:
+        raw = data.get("country") or ""
+        # ipinfo puts the two-letter code in `country`, ipwho the country name.
+        if len(str(raw)) == 2:
+            code = code or str(raw)
+        else:
+            country = str(raw)
+    timezone_value = data.get("timezone")
+    timezone_name = ""
+    if isinstance(timezone_value, dict):
+        timezone_name = str(timezone_value.get("id") or "")
+    elif isinstance(timezone_value, str):
+        timezone_name = timezone_value
+
+    region = _clean_region(str(name), str(data.get("region") or data.get("regionName") or ""))
+    return {
+        "id": f"net-{lat_f:.2f}-{lon_f:.2f}",
+        "name": str(name),
+        "region": region,
+        "country": str(country),
+        "countryCode": str(code).upper(),
+        "lat": lat_f,
+        "lon": lon_f,
+        "timezone": timezone_name,
+        "population": 0,
+        "approximate": True,
+        "source": source,
+    }
+
+
+def reverse_place(data: dict[str, Any] | None, source: str = "reverse") -> dict[str, Any] | None:
+    """Normalise a reverse-geocoder answer (BigDataCloud or Nominatim)."""
+    if not isinstance(data, dict) or not data:
+        return None
+
+    def number(key: str) -> float | None:
+        try:
+            return float(data[key])
+        except (KeyError, TypeError, ValueError):
+            return None
+
+    lat, lon = number("latitude"), number("longitude")
+    address = data.get("address") if isinstance(data.get("address"), dict) else {}
+
+    name = (
+        data.get("city")
+        or data.get("locality")
+        or address.get("city")
+        or address.get("town")
+        or address.get("village")
+        or address.get("municipality")
+        or ""
+    )
+    if lat is None or lon is None:
+        return None
+    if not name:
+        # Without a settlement the pin still means something: the coordinates.
+        name = f"{lat:.2f}, {lon:.2f}"
+        return {
+            "id": f"pin-{lat:.3f}-{lon:.3f}",
+            "name": name,
+            "region": "",
+            "country": "",
+            "countryCode": "",
+            "lat": lat,
+            "lon": lon,
+            "timezone": "",
+            "population": 0,
+            "source": source,
+        }
+
+    region_raw = data.get("principalSubdivision") or address.get("state") or address.get("region") or ""
+    country = data.get("countryName") or address.get("country") or ""
+    code = data.get("countryCode") or address.get("country_code") or ""
+    return {
+        "id": f"rev-{lat:.3f}-{lon:.3f}",
+        "name": str(name),
+        "region": _clean_region(str(name), str(region_raw)),
+        "country": str(country),
+        "countryCode": str(code).upper(),
+        "lat": lat,
+        "lon": lon,
+        "timezone": "",
+        "population": 0,
+        "source": source,
+    }
+
+
 class OpenMeteoClient:
     """Client for Open-Meteo, the Open-Meteo geocoder and NWS alerts."""
 
@@ -627,6 +786,97 @@ class OpenMeteoClient:
         return FetchResult(data)
 
     # ------------------------------------------------------------------
+
+    # ------------------------------------------------------------------
+    # Where am I, when the device will not say
+    # ------------------------------------------------------------------
+
+    def ip_location_urls(self, lang: str = "id", client_ip: str | None = None) -> list[tuple[str, str]]:
+        """Provider URLs in the order they are tried, as (url, source) pairs.
+
+        The visitor's address is only forwarded when it is public; behind a
+        local server the client is 127.0.0.1, and asking "where is 127.0.0.1?"
+        would earn a useless answer — the provider's view of the server's own
+        egress address is exactly the visitor's network anyway.
+        """
+        ip = client_ip.strip() if _is_public_ip(client_ip) else None
+        pairs = [
+            (f"https://ipapi.co/{ip}/json/" if ip else IP_LOOKUP_URL, "ipapi"),
+            (
+                f"https://ipwho.is/{ip}?lang={lang}" if ip else f"{IP_LOOKUP_WHOIS}?lang={lang}",
+                "ipwho",
+            ),
+            (f"https://ipinfo.io/{ip}/json" if ip else IP_LOOKUP_INFO, "ipinfo"),
+        ]
+        fields = "status,message,country,countryCode,regionName,city,lat,lon,timezone"
+        pairs.append(
+            (
+                f"{IP_LOOKUP_PLAIN}{ip}?lang={lang}&fields={fields}"
+                if ip
+                else f"{IP_LOOKUP_PLAIN}?lang={lang}&fields={fields}",
+                "ip-api",
+            )
+        )
+        return pairs
+
+    def ip_location(self, lang: str = "id", client_ip: str | None = None) -> dict[str, Any]:
+        """City from the connection. Raises UpstreamError when every provider fails."""
+        errors: list[str] = []
+        for url, source in self.ip_location_urls(lang, client_ip):
+            try:
+                data = self._get_json(url)
+            except UpstreamError as exc:
+                errors.append(f"{source}: {exc}")
+                continue
+            place = ip_place(data, source)
+            if place:
+                return place
+            errors.append(f"{source}: payload had no city or coordinates")
+        raise UpstreamError("; ".join(errors) or "no IP lookup answered")
+
+    def reverse_urls(self, lat: float, lon: float, lang: str = "id") -> list[tuple[str, str]]:
+        return [
+            (
+                f"{REVERSE_URL}?"
+                + urllib.parse.urlencode(
+                    {
+                        "latitude": f"{lat:.5f}",
+                        "longitude": f"{lon:.5f}",
+                        "localityLanguage": lang,
+                    }
+                ),
+                "bigdatacloud",
+            ),
+            (
+                f"{NOMINATIM_REVERSE_URL}?"
+                + urllib.parse.urlencode(
+                    {
+                        "format": "jsonv2",
+                        "lat": f"{lat:.5f}",
+                        "lon": f"{lon:.5f}",
+                        "zoom": 10,
+                        "addressdetails": 1,
+                        "accept-language": lang,
+                    }
+                ),
+                "nominatim",
+            ),
+        ]
+
+    def reverse_location(self, lat: float, lon: float, lang: str = "id") -> dict[str, Any]:
+        """Place name for a point. Raises UpstreamError when every provider fails."""
+        errors: list[str] = []
+        for url, source in self.reverse_urls(lat, lon, lang):
+            try:
+                data = self._get_json(url)
+            except UpstreamError as exc:
+                errors.append(f"{source}: {exc}")
+                continue
+            place = reverse_place(data, source)
+            if place:
+                return place
+            errors.append(f"{source}: payload had no name")
+        raise UpstreamError("; ".join(errors) or "no reverse geocoder answered")
 
     def geocode_url(self, query: str, lang: str = "id") -> str:
         params = urllib.parse.urlencode(

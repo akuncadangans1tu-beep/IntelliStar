@@ -23,6 +23,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 import { networkPlace } from '../js/api.js';
+import { PLACES, placeFromTimezone } from '../js/places.js';
 
 const APP = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
 const I18N = (await readFile(new URL('../js/i18n.js', import.meta.url), 'utf8')).replace(
@@ -159,4 +160,118 @@ test('the estimate and the device failure are explained in both languages', () =
   // says what it did (an estimate) or that it tried everything.
   assert.match(I18N, /diperkirakan dari jaringan/);
   assert.match(I18N, /estimated from your network/);
+});
+
+/* ------------------- the same-origin route ------------------- */
+
+test('the lookup prefers the server, so a broken certificate store is not fatal', async () => {
+  // Reproduced from the field: the page called BigDataCloud itself and the
+  // console said net::ERR_CERT_AUTHORITY_INVALID (a proxy re-signing TLS, or a
+  // stale root store). Same-origin /api/iplocate asks the server, whose own
+  // trust store still works, and the browser never sees that host.
+  globalThis.location = { hostname: 'localhost', protocol: 'http:', href: 'http://localhost:8000/' };
+  const { networkPlace: proxied } = await import('../js/api.js?proxy=1');
+  const seen = [];
+  const place = await withFetch(
+    async (url) => {
+      seen.push(String(url));
+      return jsonResponse({
+        id: 'net--2.98-104.77',
+        name: 'Palembang',
+        region: 'Sumatera Selatan',
+        country: 'Indonesia',
+        countryCode: 'ID',
+        lat: -2.9803,
+        lon: 104.7701,
+        timezone: 'Asia/Jakarta',
+        approximate: true,
+        source: 'ipapi',
+      });
+    },
+    () => proxied('id'),
+  );
+  assert.deepEqual(seen, ['/api/iplocate?lang=id'], 'one same-origin request, no public host');
+  assert.equal(place.name, 'Palembang');
+  assert.equal(place.approximate, true);
+  assert.equal(place.approximateSource, 'ipapi');
+  delete globalThis.location;
+});
+
+test('a failing server proxy still falls back to the public service', async () => {
+  globalThis.location = { hostname: 'localhost', protocol: 'http:', href: 'http://localhost:8000/' };
+  const { networkPlace: proxied } = await import('../js/api.js?proxy=2');
+  const seen = [];
+  const place = await withFetch(
+    async (url) => {
+      seen.push(String(url));
+      if (String(url).startsWith('/api/iplocate')) return jsonResponse({ error: 'ip_lookup_unavailable' }, 502);
+      return jsonResponse({
+        latitude: -2.9803, longitude: 104.7701, city: 'Palembang',
+        principalSubdivision: 'Sumatera Selatan', countryName: 'Indonesia', countryCode: 'ID',
+      });
+    },
+    () => proxied('id'),
+  );
+  assert.equal(seen.length, 2, 'server first, then the direct call');
+  assert.equal(place.approximate, true);
+  assert.equal(place.name, 'Palembang');
+  delete globalThis.location;
+});
+
+test('the map pin also survives a broken certificate store', async () => {
+  // Same failure mode, different call: reverse geocoding a coordinate.
+  globalThis.location = { hostname: 'localhost', protocol: 'http:', href: 'http://localhost:8000/' };
+  const { reversePlace } = await import('../js/api.js?proxy=3');
+  const seen = [];
+  const place = await withFetch(
+    async (url) => {
+      seen.push(String(url));
+      if (String(url).includes('bigdatacloud')) throw new TypeError('Failed to fetch');
+      return jsonResponse({ name: 'Palembang', region: 'Sumatera Selatan', country: 'Indonesia',
+        countryCode: 'ID', lat: -2.99, lon: 104.75 });
+    },
+    () => reversePlace(-2.99, 104.75, 'id'),
+  );
+  assert.match(seen[1], /^\/api\/reverse\?/);
+  assert.equal(place.name, 'Palembang');
+  delete globalThis.location;
+});
+
+/* ------------------- the offline last resort ------------------- */
+
+test('a device with no network still lands on a real city', () => {
+  const place = placeFromTimezone('id-ID');
+  assert.equal(place.approximate, true);
+  assert.equal(place.approximateSource, 'timezone');
+  assert.ok(place.name && PLACES.some((entry) => entry.name === place.name));
+  assert.ok(Number.isFinite(place.lat) && Number.isFinite(place.lon));
+});
+
+test('a place built from the time zone raises no error and needs no fetch', async () => {
+  // It has to work with the network completely gone.
+  const place = await withFetch(
+    async () => {
+      throw new TypeError('Failed to fetch');
+    },
+    async () => placeFromTimezone('en-US'),
+  );
+  assert.ok(place.name);
+});
+
+test('the flow uses the time zone before it gives up', () => {
+  const flow = APP.slice(APP.indexOf('async function onGeolocate()'));
+  const networkAt = flow.indexOf('await networkPlace(state.lang)');
+  const tzAt = flow.indexOf('placeFromTimezone(');
+  const errorAt = flow.indexOf("setStatus(t(state.lang, key), 'error'");
+  assert.ok(networkAt > 0 && tzAt > networkAt, 'the time zone is tried after the network');
+  assert.ok(errorAt > tzAt, 'and only after that does the message appear');
+});
+
+test('the time-zone estimate says so in both languages', () => {
+  for (const lang of ['id', 'en']) {
+    assert.ok(I18N.includes(`'setup.geoApproxTz'`), 'the key exists');
+  }
+  assert.equal((I18N.match(/'setup\.geoApproxTz'/g) || []).length, 2);
+  assert.match(I18N, /zona waktu perangkat/);
+  assert.match(I18N, /device time zone/);
 });

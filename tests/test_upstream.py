@@ -310,6 +310,144 @@ class AlertTests(unittest.TestCase):
         self.assertEqual(client.alerts(40.7, -74.0), [])
 
 
+class IpLocationTest(unittest.TestCase):
+    """The lookup that runs when the device has no position of its own.
+
+    Reported from the field: the page called BigDataCloud directly and the
+    browser answered ERR_CERT_AUTHORITY_INVALID, so the last thing between the
+    user and a dead end was gone. The lookup now lives behind the server, tries
+    several providers, and never invents a place.
+    """
+
+    def test_a_payload_is_normalised_across_providers(self):
+        from intellistar.upstream import ip_place
+
+        ipapi = ip_place(
+            {
+                "city": "Palembang",
+                "region": "Sumatera Selatan",
+                "country_name": "Indonesia",
+                "country_code": "ID",
+                "latitude": -2.9803,
+                "longitude": 104.7701,
+                "timezone": "Asia/Jakarta",
+            }
+        )
+        self.assertEqual(ipapi["name"], "Palembang")
+        self.assertEqual(ipapi["countryCode"], "ID")
+        self.assertEqual(ipapi["timezone"], "Asia/Jakarta")
+        self.assertTrue(ipapi["approximate"])
+
+        ipinfo = ip_place({"city": "Palembang", "region": "Sumatera Selatan", "country": "ID", "loc": "-2.98,104.77"}, "ipinfo")
+        self.assertAlmostEqual(ipinfo["lat"], -2.98)
+        self.assertAlmostEqual(ipinfo["lon"], 104.77)
+        self.assertEqual(ipinfo["countryCode"], "ID")
+
+        ipwho = ip_place(
+            {"success": True, "city": "Palembang", "region": "Sumatera Selatan", "country": "Indonesia",
+             "country_code": "ID", "latitude": -2.98, "longitude": 104.77,
+             "timezone": {"id": "Asia/Jakarta"}},
+            "ipwho",
+        )
+        self.assertEqual(ipwho["country"], "Indonesia")
+        self.assertEqual(ipwho["timezone"], "Asia/Jakarta")
+
+    def test_a_failed_or_empty_payload_is_not_a_place(self):
+        from intellistar.upstream import ip_place
+
+        for payload in (
+            None,
+            {},
+            {"success": False, "message": "reserved range"},
+            {"status": "fail", "message": "private range"},
+            {"error": True, "reason": "RateLimited"},
+            {"city": "Nowhere"},  # no coordinates
+            {"latitude": 999, "longitude": 0, "city": "Nowhere"},
+            {"latitude": -2.98, "longitude": 104.77},  # no city
+        ):
+            self.assertIsNone(ip_place(payload), payload)
+
+    def test_the_region_does_not_repeat_the_city(self):
+        from intellistar.upstream import ip_place
+
+        place = ip_place({"city": "Palembang", "region": "Palembang, Sumatera Selatan",
+                          "latitude": -2.98, "longitude": 104.77})
+        self.assertEqual(place["region"], "Sumatera Selatan")
+
+    def test_a_private_address_is_not_forwarded_to_the_provider(self):
+        client = OpenMeteoClient()
+        # Asking "where is 127.0.0.1?" earns a useless answer; without the
+        # argument the provider reports the server's own egress, which behind a
+        # local server is the visitor's own network anyway.
+        urls = [url for url, _ in client.ip_location_urls("id", "127.0.0.1")]
+        self.assertTrue(all("127.0.0.1" not in url for url in urls))
+        self.assertTrue(all("10.0." not in url for url in client.ip_location_urls("id", "10.0.0.5")[0]))
+        public = [url for url, _ in client.ip_location_urls("id", "8.8.8.8")]
+        self.assertIn("https://ipapi.co/8.8.8.8/json/", public)
+        self.assertIn("https://ipinfo.io/8.8.8.8/json", public)
+
+    def test_both_languages_reach_the_provider(self):
+        client = OpenMeteoClient()
+        self.assertIn("lang=en", client.ip_location_urls("en")[1][0])
+        self.assertIn("localityLanguage=en", client.reverse_urls(-2.99, 104.75, "en")[0][0])
+
+    def test_the_providers_are_tried_in_order_until_one_answers(self):
+        failures = [urllib.error.URLError("certificate verify failed")] * 2
+        opener = FakeOpener(
+            failures
+            + [
+                json_response(
+                    {
+                        "city": "Palembang",
+                        "region": "Sumatera Selatan",
+                        "country": "ID",
+                        "loc": "-2.98,104.77",
+                        "timezone": "Asia/Jakarta",
+                    }
+                )
+            ]
+        )
+        client = OpenMeteoClient(opener=opener)
+        place = client.ip_location("id")
+        self.assertEqual(place["name"], "Palembang")
+        self.assertEqual(len(opener.calls), 3)
+        self.assertTrue(opener.calls[0].startswith("https://ipapi.co/"))
+
+    def test_no_provider_answering_is_an_error_not_a_guess(self):
+        opener = FakeOpener([urllib.error.URLError("certificate verify failed")] * 4)
+        client = OpenMeteoClient(opener=opener)
+        with self.assertRaises(UpstreamError) as context:
+            client.ip_location("id")
+        self.assertIn("certificate", str(context.exception))
+
+    def test_reverse_falls_back_to_the_second_geocoder(self):
+        opener = FakeOpener(
+            [
+                urllib.error.URLError("certificate verify failed"),
+                json_response(
+                    {
+                        "latitude": "-2.99",
+                        "longitude": "104.75",
+                        "address": {"city": "Palembang", "state": "Sumatera Selatan", "country": "Indonesia", "country_code": "id"},
+                    }
+                ),
+            ]
+        )
+        client = OpenMeteoClient(opener=opener)
+        place = client.reverse_location(-2.99, 104.75, "id")
+        self.assertEqual(place["name"], "Palembang")
+        self.assertEqual(place["region"], "Sumatera Selatan")
+        self.assertEqual(place["countryCode"], "ID")
+        self.assertIn("nominatim", opener.calls[1])
+
+    def test_a_pin_without_a_settlement_keeps_its_coordinates(self):
+        from intellistar.upstream import reverse_place
+
+        place = reverse_place({"latitude": -2.5, "longitude": 104.5})
+        self.assertEqual(place["name"], "-2.50, 104.50")
+        self.assertAlmostEqual(place["lat"], -2.5)
+
+
 if __name__ == "__main__":
     unittest.main()
 

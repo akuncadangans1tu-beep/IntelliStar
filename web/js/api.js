@@ -478,67 +478,141 @@ export async function fetchMultiPointCurrent(points) {
   }
 }
 
-export async function reversePlace(lat, lon, lang = 'id') {
-  const url = `${REVERSE_URL}?${new URLSearchParams({
-    latitude: String(lat),
-    longitude: String(lon),
-    localityLanguage: lang,
-  })}`;
-  const data = await fetchJson(url, DIRECT_TIMEOUT);
-  const name = data.city || data.locality || data.principalSubdivision || data.countryName;
+function placeFromReversePayload(data, lat, lon, prefix) {
+  // Two shapes reach here: BigDataCloud's (`city`, `principalSubdivision`,
+  // `countryName`) and our own server's already-normalised one (`name`,
+  // `region`, `country`). Both are accepted so the fallback is invisible.
+  const name = data.name || data.city || data.locality || data.principalSubdivision
+    || data.countryName;
   if (!name) throw new ApiError('no reverse geocode result');
-  return {
-    id: `geo-${lat.toFixed(3)}-${lon.toFixed(3)}`,
-    name,
-    region: [data.locality, data.principalSubdivision]
+  const region = data.region !== undefined
+    ? String(data.region)
+    : [data.locality, data.principalSubdivision]
       .filter(Boolean)
       .filter((value, i, arr) => value !== name && arr.indexOf(value) === i)
-      .join(', '),
-    country: data.countryName || '',
+      .join(', ');
+  return {
+    id: data.id || `${prefix}-${Number(data.lat ?? lat).toFixed(3)}-${Number(data.lon ?? lon).toFixed(3)}`,
+    name,
+    region,
+    country: data.country || data.countryName || '',
     countryCode: data.countryCode || '',
-    lat,
-    lon,
-    timezone: '',
+    lat: Number(data.lat ?? lat),
+    lon: Number(data.lon ?? lon),
+    timezone: data.timezone || '',
     population: 0,
   };
 }
 
 /**
+ * Place name for a point: the public service first, then our own server.
+ *
+ * The direct call is one request fewer when it works. It does not work on a
+ * machine whose certificate store does not trust the chain (a proxy that
+ * re-signs TLS, an outdated root store): the browser refuses with
+ * `ERR_CERT_AUTHORITY_INVALID` and there is no permission to fix. The server
+ * behind the page usually still trusts it, so the same lookup is repeated
+ * same-origin before giving up.
+ */
+export async function reversePlace(lat, lon, lang = 'id') {
+  const params = { latitude: String(lat), longitude: String(lon), localityLanguage: lang };
+  let directError = null;
+  try {
+    const data = await fetchJson(`${REVERSE_URL}?${new URLSearchParams(params)}`, DIRECT_TIMEOUT);
+    return placeFromReversePayload(data, lat, lon, 'geo');
+  } catch (error) {
+    directError = error;
+  }
+  if (!PROXY_ENABLED) throw directError;
+  try {
+    const query = new URLSearchParams({ lat: String(lat), lon: String(lon), lang });
+    const data = await fetchJson(`/api/reverse?${query}`, PROXY_TIMEOUT);
+    return placeFromReversePayload(data, lat, lon, 'geo');
+  } catch (proxyError) {
+    console.warn('[IntelliStar] reverse geocode unavailable', { directError, proxyError });
+    throw mergeApiError(proxyError, directError);
+  }
+}
+
+/** Keep whichever error explains more (the proxy one when it exists). */
+function mergeApiError(primary, secondary) {
+  if (primary instanceof ApiError) {
+    primary.cause = primary.cause || secondary;
+    return primary;
+  }
+  return new ApiError('reverse geocode unavailable', primary || secondary);
+}
+
+/**
  * City from the connection itself, with no coordinates and no permission.
  *
- * The same BigDataCloud endpoint used for reverse geocoding answers without a
- * `latitude`/`longitude` pair by estimating the position from the client IP.
- * That is the only thing left when a device grants the site permission but has
- * no location provider (desktop with the system location service off, a VM, a
+ * The only thing left when a device grants the site permission but has no
+ * location provider (desktop with the system location service off, a VM, a
  * kiosk): the browser keeps returning "timeout" or "denied" no matter how often
  * the user allows it.
+ *
+ * Two routes, in this order:
+ *   1. `/api/iplocate` on our own server. Same origin, so no CORS and — the
+ *      reason this exists — no certificate chain for the browser to trust. A
+ *      TLS-inspecting proxy makes every public host fail with
+ *      ERR_CERT_AUTHORITY_INVALID while the server behind it still gets through.
+ *   2. BigDataCloud's key-less lookup, in case the page is served statically.
  *
  * The estimate is deliberately labelled as such by the caller.
  */
 export async function networkPlace(lang = 'id') {
-  const url = `${REVERSE_URL}?${new URLSearchParams({ localityLanguage: lang })}`;
-  const data = await fetchJson(url, DIRECT_TIMEOUT);
-  const lat = Number(data.latitude);
-  const lon = Number(data.longitude);
-  const name = data.city || data.locality || data.principalSubdivision || data.countryName;
-  if (!Number.isFinite(lat) || !Number.isFinite(lon) || !name) {
-    throw new ApiError('no network location');
+  const errors = [];
+  if (PROXY_ENABLED) {
+    try {
+      const data = await fetchJson(
+        `/api/iplocate?${new URLSearchParams({ lang })}`,
+        PROXY_TIMEOUT,
+      );
+      const place = placeFromIpPayload(data, lang);
+      if (place) return place;
+    } catch (error) {
+      errors.push(error);
+    }
   }
-  const region = [data.locality, data.principalSubdivision]
-    .filter(Boolean)
-    .filter((value, i, arr) => value !== name && arr.indexOf(value) === i)
+  try {
+    const url = `${REVERSE_URL}?${new URLSearchParams({ localityLanguage: lang })}`;
+    const data = await fetchJson(url, DIRECT_TIMEOUT);
+    const place = placeFromIpPayload({ ...data, source: 'bigdatacloud' }, lang);
+    if (place) return place;
+  } catch (error) {
+    errors.push(error);
+  }
+  throw errors[0] instanceof ApiError
+    ? errors[0]
+    : new ApiError('no network location', errors[errors.length - 1]);
+}
+
+/** Normalise an IP-lookup payload (ours or BigDataCloud's) into a place. */
+function placeFromIpPayload(data, lang) {
+  if (!data || typeof data !== 'object') return null;
+  const lat = Number(data.lat ?? data.latitude);
+  const lon = Number(data.lon ?? data.longitude);
+  const name = data.name || data.city || data.locality || data.principalSubdivision;
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || !name) return null;
+  if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  const region = (data.region || [data.locality, data.principalSubdivision].filter(Boolean).join(', '))
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part) => part && part.toLowerCase() !== String(name).toLowerCase())
     .join(', ');
   return {
-    id: `net-${lat.toFixed(2)}-${lon.toFixed(2)}`,
-    name,
+    id: data.id || `net-${lat.toFixed(2)}-${lon.toFixed(2)}`,
+    name: String(name),
     region,
-    country: data.countryName || '',
+    country: data.country || data.countryName || '',
     countryCode: data.countryCode || '',
     lat,
     lon,
-    timezone: '',
+    timezone: data.timezone || '',
     population: 0,
     approximate: true,
+    approximateSource: data.source || 'ip',
+    lang,
   };
 }
 
