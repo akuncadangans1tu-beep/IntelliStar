@@ -26,6 +26,7 @@ import {
 } from './api.js';
 import { generateDemoForecast, sampleAlert } from './demo.js';
 import { applyScene, preloadScenePhotos, resetScene, sceneSubjectFor } from './scene.js';
+import { CustomTrack } from './customtrack.js';
 import { Music } from './music.js';
 import { Radar } from './radar.js';
 import {
@@ -107,6 +108,9 @@ const stage = {
 };
 
 const music = new Music();
+
+/* The listener's own soundtrack, if they left one on the console. */
+const customTrack = new CustomTrack({ music, getLang: () => state.lang });
 
 /* A voice that cannot be reached used to raise this toast on every page of the
    show, which looked like the whole broadcast was failing. The player already
@@ -324,6 +328,7 @@ function refreshI18n() {
   }
   updateSelectedPlaceLabel();
   syncLdlNowTab();
+  customTrack.relabel();
 }
 
 function updateSelectedPlaceLabel() {
@@ -2627,11 +2632,12 @@ function toggleMusic() {
   if (state.music) {
     music.arm().then(() => music.setEnabled(true));
   } else {
-    music.stop();
+    // setEnabled, not stop(): stop() leaves the engine armed, so anything that
+    // called start() afterwards brought the sound back while the switch said off.
+    music.setEnabled(false);
   }
-  toast(state.lang === 'en'
-    ? `Music ${state.music ? 'on' : 'off'}`
-    : `Musik ${state.music ? 'aktif' : 'nonaktif'}`);
+  // No toast: the switch itself shows the state, and the notice used to land
+  // on top of the line that explains the chosen track.
 }
 
 function toggleFullscreen() {
@@ -2677,7 +2683,7 @@ const BASE_CANVAS = { width: 1920, height: 1080 };
  * exactly what mangles the Generation 1 frame (scaled but no longer centred),
  * which reads as "the picture is broken".
  */
-const BUILD = '1.20.2';
+const BUILD = '1.21.0';
 
 /** Everything that takes part in a broadcast belongs to the scaled canvas. */
 const FRAME_CHILDREN = [
@@ -2797,6 +2803,9 @@ function init() {
   checkAssetBuild();
   initSetupEvents();
   initRecording();
+  // A track kept from the last visit is restored before anything starts, so
+  // the console tells the truth about what will play.
+  customTrack.restore().catch(() => {});
   // The voice list lives on the server (Edge neural voices come and go). The
   // bundled catalogue paints first; this call then replaces it with whatever
   // the server says, or leaves it alone on a static host.
@@ -2821,6 +2830,15 @@ function init() {
     toggleMusic,
     showSetup,
     fullscreen: toggleFullscreen,
+    // Music introspection, for tests and for the curious: which source the
+    // engine is on, and whether it is running.
+    musicState: () => ({
+      track: Boolean(music.trackUrl),
+      source: music.trackUrl ? 'custom' : 'generated',
+      playing: music.playing,
+      enabled: music.enabled,
+      audio: music.audio ? music.audio.getAttribute('src') : null,
+    }),
     state,
   };
 

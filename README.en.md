@@ -47,7 +47,7 @@ The project draws on two sources of inspiration:
 | Alerts | Three sources: NWS (US), GDACS (global hazards within 750 km), and **international CAP from the [Filtered Alert Hub](https://www.alert-hub.org/fah)** for other countries. Sorted by severity, complete with SAME event codes and `ZCZC` headers. |
 | Recording | The **Record** button (or `R`) saves the broadcast to a file: pick **quality** (1080p/720p/480p), **fps** (24/30/60), **video and sound** or **sound only**, **format** (automatic/WebM/MP4 — whatever the browser cannot write is disabled), and a **time limit** (none, 1–10 minutes). It records the tab through screen capture and crops the picture to the 16:9 canvas, so the file holds the broadcast and none of the app's buttons. The file name carries the city and the time, e.g. `IntelliStar-Palembang-20261211-134507.webm`. |
 | Live stream | `python3 stream.py` broadcasts the show as real **HLS**: a `live.m3u8` playlist plus `.ts` segments that play in VLC, ffplay, Safari, or the built-in player at `http://localhost:8090/`. It captures the canvas render, not the screen — see [Live stream](#live-stream-m3u8). |
-| Music | Background jazz and jingles synthesised with the Web Audio API — no large audio files. |
+| Music | Background jazz and jingles synthesised with the Web Audio API — no large audio files. Want your own song? Drop an audio file on the landing page (or click the **Your own music** box): it loops for the whole broadcast instead of the built-in track, and is kept on the device (IndexedDB) so the next show still has it — it is never uploaded anywhere. |
 | Units | Metric (default) or imperial. |
 | No dependencies | The server uses only the Python 3 standard library. |
 

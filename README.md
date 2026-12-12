@@ -41,7 +41,7 @@ Proyek ini menggabungkan dua sumber inspirasi:
 | Peringatan | Tiga sumber: NWS (AS), GDACS (bahaya sedunia dalam radius 750 km), dan **CAP international dari [Filtered Alert Hub](https://www.alert-hub.org/fah)** untuk negara lain. Diurutkan dari yang paling berat, lengkap dengan kode peristiwa SAME dan header `ZCZC`. |
 | Rekam tayangan | Tombol **Rekam** (atau tombol `R`) menyimpan tayangan ke berkas: pilih **kualitas** (1080p/720p/480p), **fps** (24/30/60), **video + suara** atau **suara saja**, **format** (otomatis/WebM/MP4 — yang tidak didukung peramban dinonaktifkan), dan **batas waktu** (tanpa batas, 1–10 menit). Perekaman memakai screen capture tab, lalu dipotong persis ke kanvas 16:9 — tanpa tombol aplikasi dan tanpa bingkai jendela. Nama berkas mengikuti kota + waktu, mis. `IntelliStar-Palembang-20261211-134507.webm`. |
 | Siaran langsung | `python3 stream.py` menyiarkan tayangan sebagai **HLS** sungguhan: playlist `live.m3u8` + segmen `.ts` yang bisa dibuka di VLC, ffplay, Safari, atau halaman pemutar bawaan `http://localhost:8090/`. Yang direkam adalah render kanvas, bukan layar — lihat [Siaran langsung](#siaran-langsung-m3u8). |
-| Musik | Musik latar jazz dan jingle disintesis dengan Web Audio API — tanpa file audio besar. |
+| Musik | Musik latar jazz dan jingle disintesis dengan Web Audio API — tanpa file audio besar. Ingin lagu sendiri? Tarik berkas audio ke halaman awal (atau klik kotak **Musik sendiri**): berkas itu diputar berulang selama tayangan, menggantikan musik bawaan, dan disimpan di perangkat (IndexedDB) supaya tetap ada pada tayangan berikutnya — tidak pernah diunggah ke mana pun. |
 | Satuan | Metrik (default) atau imperial. |
 | Tanpa dependensi | Server hanya memakai pustaka standar Python 3. |
 
