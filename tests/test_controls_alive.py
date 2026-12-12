@@ -99,5 +99,23 @@ class InsecureOriginTest(unittest.TestCase):
         self.assertIn("classList.remove('is-busy')", body)
 
 
+class BuildStampTest(unittest.TestCase):
+    """The start screen says which build it is, so a stale copy is visible."""
+
+    def test_the_stamp_matches_the_released_version(self):
+        version = re.search(
+            r'__version__\s*=\s*"([^"]+)"',
+            (WEB.parent / "intellistar" / "__init__.py").read_text(encoding="utf-8"),
+        )
+        stamp = re.search(r'id="build-stamp">v([^<]+)<', INDEX)
+        self.assertIsNotNone(version)
+        self.assertIsNotNone(stamp, "the console bar carries a build stamp")
+        self.assertEqual(stamp.group(1), version.group(1))
+
+    def test_assets_carry_the_same_build_tag(self):
+        tags = set(re.findall(r'\?v=([0-9.]+)', INDEX))
+        self.assertEqual(len(tags), 1, f"one build tag for every asset, got {tags}")
+
+
 if __name__ == "__main__":
     unittest.main()

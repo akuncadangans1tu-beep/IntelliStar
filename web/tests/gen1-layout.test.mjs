@@ -114,19 +114,21 @@ test('the segment strip is gone in this skin only', () => {
   assert.ok(!/body\.visual-(classic|xd)\s+#timeline-container[^{]*\{[^}]*display\s*:\s*none/.test(shared));
 });
 
-test('reading labels step down so the long translations fit', async () => {
-  // "JARAK PANDANG" and "HEMBUSAN" are wider than the column left next to the
-  // value at the 60px the shared stylesheet sets, and the browser cut them
-  // mid-word. The label column is pinned below the reading size instead.
+test('the readings are smaller than the shared type and keep off the edge', async () => {
+  // At the shared 60px the readings were the same size as the dial number and
+  // the long ones ran into the panel's border, which clipped the last glyph.
   const conditions = await readFile(new URL('../css/currentconditions.css', import.meta.url), 'utf8')
     .then(stripComments);
   const base = number(value(block(conditions, '.cc-text'), 'font-size'));
-  const label = number(value(block(GEN1, 'body.visual-gen1 #current-page .cc-text.cc-left'), 'font-size'));
+  const label = number(value(block(GEN1, 'body.visual-gen1 #current-page .cc-horizontal-group .cc-text.cc-left'), 'font-size'));
+  const reading = number(value(block(GEN1, 'body.visual-gen1 #current-page .cc-horizontal-group .cc-text:not(.cc-left)'), 'font-size'));
+  const column = block(GEN1, 'body.visual-gen1 #cc-container');
 
   assert.ok(base > 0, 'the shared stylesheet sizes the readings');
-  assert.ok(label > 0, 'generation 1 sizes the labels');
-  assert.ok(label < base, 'a label is set below its reading');
-  assert.ok(label >= 40, 'and stays legible');
+  assert.ok(label < reading, 'the label is set below its reading');
+  assert.ok(reading < base, 'and both are below the shared size');
+  assert.ok(label >= 30, 'still legible');
+  assert.ok(number(value(column, 'margin-right')) >= 20, 'values stop before the panel border');
 });
 
 test('the seven day header clears the place strip', () => {

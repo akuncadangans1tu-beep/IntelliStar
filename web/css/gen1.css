@@ -229,11 +229,28 @@ body.visual-gen1 #cc-temperature-text {
   fill: #171717;
 }
 
-/* Reading labels sit one size below the readings themselves. At 60px the longer
-   Indonesian labels ("JARAK PANDANG", "HEMBUSAN") are wider than the column that
-   is left next to the value, and the browser sliced them mid-word. */
-body.visual-gen1 #current-page .cc-text.cc-left {
-  font-size: 48px;
+/* The readings were set at the shared 60px — the same size as the temperature in
+   the circle — so the right half of the box read as one shout, and long values
+   ran into the panel's edge. In the reference the readings are clearly smaller
+   than the dial number and keep a margin from the edge of the box. */
+body.visual-gen1 #cc-container {
+  width: 700px;
+  /* Values are right-aligned; without this their last glyph sat on the panel
+     border and was clipped by it. */
+  margin-right: 26px;
+}
+
+body.visual-gen1 #current-page #cc-condition {
+  font-size: 52px;
+}
+
+body.visual-gen1 #current-page .cc-horizontal-group .cc-text.cc-left {
+  font-size: 34px;
+  letter-spacing: 0.02em;
+}
+
+body.visual-gen1 #current-page .cc-horizontal-group .cc-text:not(.cc-left) {
+  font-size: 44px;
 }
 
 body.visual-gen1 .page-container .shaded-page-content {
