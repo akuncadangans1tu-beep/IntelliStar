@@ -99,5 +99,64 @@ class InsecureOriginTest(unittest.TestCase):
         self.assertIn("classList.remove('is-busy')", body)
 
 
+class BuildStampTest(unittest.TestCase):
+    """The start screen says which build it is, so a stale copy is visible."""
+
+    def test_the_stamp_matches_the_released_version(self):
+        version = re.search(
+            r'__version__\s*=\s*"([^"]+)"',
+            (WEB.parent / "intellistar" / "__init__.py").read_text(encoding="utf-8"),
+        )
+        stamp = re.search(r'id="build-stamp">v([^<]+)<', INDEX)
+        self.assertIsNotNone(version)
+        self.assertIsNotNone(stamp, "the console bar carries a build stamp")
+        self.assertEqual(stamp.group(1), version.group(1))
+
+    def test_assets_carry_the_same_build_tag(self):
+        tags = set(re.findall(r'\?v=([0-9.]+)', INDEX))
+        self.assertEqual(len(tags), 1, f"one build tag for every asset, got {tags}")
+
+
+class PreviewSwitchesTest(unittest.TestCase):
+    """Demo mode and alert mode are chosen on the screen, not by a URL.
+
+    Both states used to be unreachable on a normal day: sample data only
+    appeared when the network failed, and the alert pages only existed when the
+    place really was under a warning. Each switch needs a label, a stored
+    setting, a handler and a visible hint, or it is another dead control.
+    """
+
+    def test_both_switches_are_on_the_screen_with_labels(self):
+        for control, key in (
+            ("demo-toggle", "setup.demoMode"),
+            ("alert-toggle", "setup.alertMode"),
+        ):
+            self.assertRegex(INDEX, rf'<input type="checkbox" id="{control}"\s*/>')
+            self.assertRegex(INDEX, rf'id="{control}"[\s\S]{{0,200}}data-i18n="{re.escape(key)}"')
+        self.assertIn('data-i18n="setup.previewHint"', INDEX)
+
+    def test_the_switches_are_not_hidden_in_the_advanced_disclosure(self):
+        start = INDEX.index('<details class="advanced">')
+        end = INDEX.index("</details>", start)
+        advanced = INDEX[start:end]
+        self.assertNotIn('id="demo-toggle"', advanced)
+        self.assertNotIn('id="alert-toggle"', advanced)
+
+    def test_the_switches_are_wired_and_persisted(self):
+        for control, field in (
+            ("demo-toggle", "forceDemo"),
+            ("alert-toggle", "forceAlert"),
+        ):
+            self.assertIn(f"state.{field} = event.target.checked", APP_JS)
+            self.assertIn(f"$('{control}').checked = state.{field}", APP_JS)
+            self.assertIn(f"{field}: state.{field}", APP_JS)          # saveSettings
+            self.assertIn(f"state.{field} = saved.{field} === true", APP_JS)  # loadSettings
+
+    def test_the_alert_switch_actually_injects_a_sample(self):
+        self.assertIn("sampleAlert(place, { lang: state.lang })", APP_JS)
+        self.assertIn("if (state.forceAlert)", APP_JS)
+        self.assertIn("state.forceDemo ? null : await fetchForecastRaw(", APP_JS)
+
+
 if __name__ == "__main__":
     unittest.main()

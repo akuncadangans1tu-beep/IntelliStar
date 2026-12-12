@@ -140,6 +140,15 @@
   white-space: nowrap;
 }
 
+/* Build stamp next to the ready light. */
+.console-build {
+  margin-left: 10px;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--dimmer);
+  font-variant-numeric: tabular-nums;
+}
+
 .console-state i {
   width: 7px;
   height: 7px;
@@ -720,6 +729,18 @@ textarea.text-input {
 .toggle-row input:checked + .toggle::after {
   transform: translateX(18px);
   background: var(--amber);
+}
+
+/* Two preview switches side by side; they wrap on narrow cards. */
+.toggle-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+}
+
+.toggle-pair .toggle-row {
+  flex: 1 1 220px;
+  min-width: 0;
 }
 
 .toggle-row input:focus-visible + .toggle {

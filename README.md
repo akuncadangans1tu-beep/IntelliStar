@@ -233,6 +233,16 @@ Setiap peringatan ditampilkan seperti produk EAS sungguhan: kode peristiwa tiga 
 `ZCZC-WXR-EEE-PSSCCC+TTTT-JJJHHMM-LLLLLLLL-` yang disusun dari waktu berlaku dan kode
 wilayah CAP. Bila layanan sedang tidak menyediakan peringatan, halaman ini dilewati.
 
+Dua keadaan itu sulit dilihat pada hari biasa, jadi layar setelan punya bagian **Pratinjau tayangan**:
+
+- **Mode demo · data contoh** — siaran memakai data contoh, tanpa menunggu jaringan. Badge
+  `MODE DEMO · DATA CONTOH` tetap tampil.
+- **Mode peringatan · satu contoh** — satu peringatan contoh disuntikkan ke tayangan, ditandai
+  `CONTOH` di judul, bar EAS, dan sumbernya (callsign `SAMPLE01`), sehingga halaman peringatan
+  dan bar EAS bisa diperiksa walaupun tidak ada peringatan sungguhan.
+
+Keduanya disimpan bersama setelan lain dan berlaku saat tayangan dimulai.
+
 ---
 
 ## Struktur repo

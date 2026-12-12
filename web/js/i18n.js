@@ -122,6 +122,15 @@ const STRINGS = {
     'setup.searchHint':
       'Ketik nama kota, kecamatan, kode pos, atau koordinat lat,lon — berlaku untuk seluruh dunia.',
     'setup.lite': 'Mode ringan',
+    'setup.preview': 'Pratinjau tayangan',
+    'setup.demoMode': 'Mode demo · data contoh',
+    'setup.alertMode': 'Mode peringatan · satu contoh',
+    'setup.previewHint':
+      'Untuk melihat tampilannya: siaran memakai data contoh, dan satu peringatan contoh yang ditandai jelas di mana-mana. Berlaku saat tayangan dimulai.',
+    'setup.demoOn': 'Mode demo aktif. Tayangan berikutnya memakai data contoh.',
+    'setup.demoOff': 'Mode demo mati. Tayangan berikutnya memakai data cuaca langsung.',
+    'setup.alertOn': 'Mode peringatan aktif. Tayangan berikutnya memuat satu peringatan contoh.',
+    'setup.alertOff': 'Mode peringatan mati. Hanya peringatan sungguhan yang tampil.',
     'setup.liteHint':
       'Matikan animasi latar, blur, dan bayangan agar tetap lancar di perangkat lama.',
     'setup.loading': 'Mengambil data cuaca…',
@@ -487,6 +496,15 @@ const STRINGS = {
     'setup.searchHint':
       'Type a city, district, postal code or lat,lon coordinates — works anywhere on Earth.',
     'setup.lite': 'Lite mode',
+    'setup.preview': 'Broadcast preview',
+    'setup.demoMode': 'Demo mode · sample data',
+    'setup.alertMode': 'Alert mode · one sample',
+    'setup.previewHint':
+      'To see how these look: the broadcast uses sample data, and one sample alert that is labelled as such everywhere. Applies when the broadcast starts.',
+    'setup.demoOn': 'Demo mode on. The next broadcast uses sample data.',
+    'setup.demoOff': 'Demo mode off. The next broadcast uses live weather data.',
+    'setup.alertOn': 'Alert mode on. The next broadcast carries one sample alert.',
+    'setup.alertOff': 'Alert mode off. Only real warnings are shown.',
     'setup.liteHint':
       'Disables background animation, blur and shadows so older devices stay smooth.',
     'setup.loading': 'Fetching weather data…',
