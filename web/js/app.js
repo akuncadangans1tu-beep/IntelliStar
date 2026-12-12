@@ -24,7 +24,7 @@ import {
   searchPlaces,
 } from './api.js';
 import { generateDemoForecast } from './demo.js';
-import { applyScene } from './scene.js';
+import { applyScene, preloadScenePhotos, resetScene, sceneSubjectFor } from './scene.js';
 import { Music } from './music.js';
 import { Radar } from './radar.js';
 import { QUICK_PLACES, haversineKm, nearbyPlaces, searchLocalPlaces, repairStoredPlace } from './places.js';
@@ -2006,6 +2006,7 @@ function resetStage() {
   $('source-badge').classList.remove('is-visible');
 
   resetPages();
+  resetScene();
   document.querySelectorAll('.cc-vertical-group').forEach((group) => {
     group.style.transform = '';
   });
@@ -2172,6 +2173,11 @@ async function runShow() {
   stage.index = 0;
   stage.pausedIndex = null;
 
+  // Warm the sky photographs while the greeting is on screen: a page change
+  // later on must never sit waiting for a 200 KB download. Lite mode skips it —
+  // there the data budget matters more than a smooth crossfade.
+  if (!document.documentElement.classList.contains('lite')) preloadScenePhotos();
+
   revealGreeting();
   let greetingSpeech = null;
   if (speech.enabled) {
@@ -2223,6 +2229,9 @@ async function playSegments(segments, startIndex, token) {
     stage.index = i;
     const segment = segments[i];
     const page = $(segment.page);
+    // The sky follows the page: a storm outlook does not sit over a clear
+    // valley, and "Tonight" is a night frame even at noon.
+    applyScene($('background-image'), state.vm, sceneSubjectFor(state.vm, segment.id));
     setTimelinePosition(i, segments);
     const script = scriptFor(segment.page);
     const holdMs = narrationHold(segment.dur, script);

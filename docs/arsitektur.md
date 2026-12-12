@@ -454,6 +454,42 @@ ali-alih menampilkan kontrol yang mati.
 browser bisa bercampur dengan markup baru dan membuat perbaikan tata letak terlihat tidak
 jalan.
 
+### Langit yang mengikuti kondisi (Visual Hitam & Putih)
+
+Dulu latar tayangan adalah **satu** foto (`landscape.jpg`) untuk semua keadaan,
+jadi halaman badai muncul di atas lembah yang cerah dan halaman "Malam Ini"
+tampil di bawah langit tengah hari. Sekarang langitnya foto yang mengikuti
+kondisi halaman yang sedang tampil (`web/js/scene.js`):
+
+| kondisi | siang | malam |
+| --- | --- | --- |
+| cerah | `clear-day` | `clear-night` |
+| berawan sebagian (kode 1–2) | `partly-day` | `overcast-night` |
+| mendung (kode 3) | `overcast-day` | `overcast-night` |
+| hujan / hujan es | `rain-day` | `overcast-night` + garis hujan |
+| badai | `storm-day` | `overcast-night` + garis hujan |
+| salju | `snow-day` | `snow-day` (digelapkan) |
+| kabut | `fog-day` | `overcast-night` |
+
+- `sceneSubjectFor(vm, segmentId)` memilih kondisi tiap halaman: produk siang
+  (`today`, `tomorrow`, `outlook`) tetap siang walau tayangan malam, sedangkan
+  `tonight`/`tomorrowNight` memakai frame malam — persis rundown aslinya.
+  `playSegments()` memanggil `applyScene()` sebelum halaman tampil.
+- Dua lapisan `.scene-photo` bergantian dengan transisi opasitas 900 ms; satu
+  lapisan saja akan berkedip karena `background-image` tidak bisa dianimasikan.
+  Gambar di-`decode()` dulu supaya frame setengah jadi tidak sempat terlihat.
+- Foto siang yang dipakai malam diberi `data-tone="dusk"` (brightness 0.5),
+  jadi tidak ada lagi "tengah hari" di belakang halaman malam.
+- Di atas foto ada **scrim** (`.scene-sky`) dan vignette: putihnya teks tetap
+  terbaca tanpa mengubur fotonya. Panel Visual Hitam dinaikkan ke 0.7 karena
+  foto cerah membuat panel 0.62 terasa pudar.
+- Lapisan matahari dan awan buatan CSS dibuang — fotonya sudah punya keduanya;
+  garis hujan tetap ada karena hanya itu yang memberi gerak.
+- Mode ringan mematikan transisi (potong langsung) tapi mempertahankan filter
+  nada, kalau tidak halaman malam akan berlatar foto siang.
+- Generasi 1 tidak tersentuh: `body.visual-gen1 .scene-photo { display: none }`
+  karena langitnya memang digambar sendiri (langit datar, bukan foto).
+
 ### Tiga visual (Hitam, Putih, Generasi 1)
 
 Ketiga visual memakai DOM, animasi, dan data yang sama; yang berbeda hanya lapisan CSS. Tiap skin

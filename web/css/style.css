@@ -40,8 +40,10 @@ body{
   left: 150px;
   overflow: hidden;
   /* A full-panel backdrop blur was the single most expensive thing on this
-     screen; a slightly darker flat panel looks the same and costs nothing. */
-  background-color: rgba(3, 10, 18, 0.62);
+     screen; a slightly darker flat panel looks the same and costs nothing.
+     0.7 rather than 0.62: the scene behind it is a photograph now, and a sunny
+     sky photograph lifts the panel enough to soften white type. */
+  background-color: rgba(3, 10, 18, 0.7);
   transition: top 300ms, height 300ms;
   transition-timing-function: linear;
 }

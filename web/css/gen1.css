@@ -52,7 +52,8 @@ body.visual-gen1 #background-image {
    muddy a daylight sky, so the Generation 1 frame drops it. */
 body.visual-gen1 .scene-sky,
 body.visual-gen1 .scene-vignette,
-body.visual-gen1 .scene-rain {
+body.visual-gen1 .scene-rain,
+body.visual-gen1 .scene-photo {
   display: none;
 }
 
