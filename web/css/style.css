@@ -12,6 +12,13 @@ body{
     background: #b7b7c8;
 }
 
+:root{
+  /* Kept in step with the app build: a browser holding an old copy of this
+     file while running a new app.js renders a mangled panel, and app.js turns
+     that mismatch into a visible notice instead of a mystery. */
+  --build: 1.20.0;
+}
+
 #render-frame{
   -webkit-touch-callout: none; /* iOS Safari */
   -webkit-user-select: none; /* Safari */

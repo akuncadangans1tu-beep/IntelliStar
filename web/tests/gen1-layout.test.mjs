@@ -52,9 +52,13 @@ function number(text) {
 function scaleOf(transform, css) {
   const literal = String(transform || '').match(/scale\(\s*(-?[\d.]+)\s*\)/);
   if (literal) return Number(literal[1]);
-  if (/scale\(\s*var\(--gen1-panel-scale\)\s*\)/.test(String(transform || ''))) {
-    const variable = value(block(css, 'body.visual-gen1'), '--gen1-panel-scale');
-    return number(variable);
+  // `var(--gen1-panel-scale, 1.5)`: the fallback matters, because a missing
+  // custom property makes the whole transform invalid and the panel then renders
+  // unscaled and off-centre — the mangled Generation 1 frame from the report.
+  const variable = String(transform || '').match(/scale\(\s*var\(--gen1-panel-scale(?:\s*,\s*(-?[\d.]+))?\)\s*\)/);
+  if (variable) {
+    const declared = value(block(css, 'body.visual-gen1'), '--gen1-panel-scale');
+    return number(declared) || (variable[1] ? Number(variable[1]) : null);
   }
   return null;
 }

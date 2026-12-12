@@ -349,6 +349,14 @@ test('flavors follow renderE-style presentation products', () => {
   // page are dropped, and the setup screen lists exactly that.
   assert.deepEqual(compact.map((s) => s.id), ['current', 'radar', 'today', 'outlook']);
   assert.ok(compact.some((s) => s.id === 'radar'), 'the map never disappears');
+
+  // A warning is not optional content: the short flavour used to drop the alert
+  // page, so the alert preview aired on "Otomatis" and silently vanished on
+  // "Ringkas" — exactly the "it does not appear" report.
+  const compactAlert = buildSegments('compact', { alerts: 1 });
+  assert.deepEqual(compactAlert.map((s) => s.id), ['singleAlert', 'current', 'radar', 'today', 'outlook']);
+  const compactMany = buildSegments('compact', { alerts: 2 });
+  assert.equal(compactMany[0].id, 'multipleAlerts');
   assert.ok(flavorDuration(compact) < flavorDuration(day));
 
   const storm = buildSegments('storm', {});

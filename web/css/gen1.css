@@ -33,12 +33,14 @@
    centre. 1.5 × 590 is 885px tall, so the bar below it still fits. */
 body.visual-gen1 {
   --gen1-panel-scale: 1.5;
+  /* Version of this stylesheet; app.js compares it with its own build. */
+  --build-gen1: 1.20.0;
 }
 
 body.visual-gen1 #content-frame {
   left: 50%;
   top: 30px;
-  transform: translateX(-50%) scale(var(--gen1-panel-scale));
+  transform: translateX(-50%) scale(var(--gen1-panel-scale, 1.5));
   transform-origin: 50% 0;
 }
 
@@ -240,6 +242,21 @@ body.visual-gen1 #cc-container {
   margin-right: 26px;
 }
 
+/* Forecast pages: the temperature and the rain chance are stacked in one
+   column, and at 130px + 42px the chance line ran under the lower display line
+   ("85% peluang hujan", second line cut). Trim the column so it fits the 525px
+   body. */
+body.visual-gen1 .narrative-temp {
+  font-size: 118px;
+  line-height: 1.05;
+}
+
+body.visual-gen1 .narrative-precip {
+  font-size: 34px;
+  margin-top: 0;
+  line-height: 1.2;
+}
+
 body.visual-gen1 #current-page #cc-condition {
   font-size: 52px;
 }
@@ -353,7 +370,7 @@ body.visual-gen1 #crawler-container {
   top: 884px;
   left: 50%;
   height: 96px;
-  transform: translateX(-50%) scale(var(--gen1-panel-scale));
+  transform: translateX(-50%) scale(var(--gen1-panel-scale, 1.5));
   transform-origin: 50% 0;
   display: block;
   background-image: url("../images/gen1/blueldl.png");
