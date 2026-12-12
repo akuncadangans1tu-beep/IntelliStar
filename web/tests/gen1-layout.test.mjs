@@ -1,10 +1,10 @@
 /**
- * Generation 1 layout: the panel is the picture.
+ * Generation 1 layout: a product box framed by sky, with the bar beneath it.
  *
- * The reference product fills its frame; here the 1235×590 box sat at left 150
- * inside a 1920 stage, leaving half the screen as empty sky, and the segment
- * strip sat under the crawl where the reference has nothing. These checks pin
- * the corrected geometry down without a browser: the arithmetic is done on the
+ * The 1235×590 box used to be scaled 1.5× (1852×885) — 96% of the stage, running
+ * into the lower display line — and the segment strip sat under the crawl where
+ * the reference has nothing. Reported from a screenshot: "still too big". These
+ * checks pin the geometry down without a browser: the arithmetic is done on the
  * numbers the stylesheet declares.
  */
 
@@ -48,6 +48,34 @@ function number(text) {
   return hit ? Number(hit[0]) : null;
 }
 
+/**
+ * Evaluate a `calc()` written with the skin's own custom properties, e.g.
+ * `calc(var(--gen1-top) + 590px * var(--gen1-panel-scale) + var(--gen1-gap))`.
+ * Falls back to a plain number when the declaration is literal.
+ */
+function resolveLength(text, css) {
+  const raw = String(text || '').trim();
+  const vars = block(css, 'body.visual-gen1') || '';
+  const expr = raw.startsWith('calc(') ? raw.slice(5, -1) : raw;
+  let ok = true;
+  const value_ = expr.replace(/var\(\s*(--[\w-]+)\s*\)/g, (_, name) => {
+    const declared = value(vars, name);
+    const n = number(declared);
+    if (n === null) { ok = false; return '0'; }
+    return String(n);
+  }).replace(/px/g, '').replace(/\s+/g, '');
+  if (!ok || !/^[\d.]+(?:[+*\-/][\d.]+)*$/.test(value_)) return null;
+  // The expressions here are additions and multiplications only.
+  const terms = value_.split('+');
+  let total = 0;
+  for (const term of terms) {
+    const product = term.split('*').map(Number).reduce((a, b) => a * b, 1);
+    if (Number.isNaN(product)) return null;
+    total += product;
+  }
+  return total;
+}
+
 /** A scale factor, either literal or through the custom property. */
 function scaleOf(transform, css) {
   const literal = String(transform || '').match(/scale\(\s*(-?[\d.]+)\s*\)/);
@@ -63,17 +91,22 @@ function scaleOf(transform, css) {
   return null;
 }
 
-test('the panel is scaled up to fill the stage', () => {
-  const scale = number(value(block(GEN1, 'body.visual-gen1'), '--gen1-panel-scale'));
-  assert.ok(scale >= 1.4 && scale <= 1.6, `a fill needs a real scale, got ${scale}`);
+test('the panel is framed by sky instead of bleeding to the edges', () => {
+  const skin = block(GEN1, 'body.visual-gen1');
+  const scale = number(value(skin, '--gen1-panel-scale'));
+  // Big enough to be the picture, small enough to leave a frame around it.
+  assert.ok(scale >= 1.2 && scale <= 1.4, `the box needs a framed scale, got ${scale}`);
 
   const width = FRAME.width * scale;
   const margin = (STAGE.width - width) / 2;
-  assert.ok(margin >= 8, `the panel must not touch the edge (${margin}px)`);
-  assert.ok(width / STAGE.width > 0.9, `the panel covers ${(100 * width) / STAGE.width}% of the width`);
+  assert.ok(margin >= 100, `the box must leave real sky either side (${margin}px)`);
+  const share = width / STAGE.width;
+  assert.ok(share > 0.8 && share <= 0.9, `the panel covers ${(100 * share).toFixed(1)}% of the width`);
 
-  const bottom = 30 + CONTENT_BOTTOM * scale;
+  const top = resolveLength(value(block(GEN1, 'body.visual-gen1 #content-frame'), 'top'), GEN1);
+  const bottom = top + CONTENT_BOTTOM * scale;
   assert.ok(bottom < STAGE.height, 'the panel still fits above the bar');
+  assert.ok(top > 40, `the panel no longer hangs off the top (${top}px)`);
 });
 
 test('the frame is centred rather than parked on the left', () => {
@@ -94,11 +127,13 @@ test('the crawl sits right under the panel, at the same width', () => {
   const frameScale = scaleOf(value(block(GEN1, 'body.visual-gen1 #content-frame'), 'transform'), GEN1);
   assert.equal(scaleOf(transform, GEN1), frameScale, 'both are scaled the same, so the widths match');
 
-  const frameTop = number(value(block(GEN1, 'body.visual-gen1 #content-frame'), 'top'));
-  const top = number(value(crawler, 'top'));
-  const panelBottom = frameTop + CONTENT_BOTTOM * frameScale;
+  const frameTop = resolveLength(value(block(GEN1, 'body.visual-gen1 #content-frame'), 'top'), GEN1);
+  const top = resolveLength(value(crawler, 'top'), GEN1);
+  assert.ok(top !== null, `the bar top must be resolvable, got ${value(crawler, 'top')}`);
+  const panelBottom = frameTop + FRAME.height * frameScale;
   assert.ok(top >= panelBottom, `the bar starts at ${top}, the panel ends at ${panelBottom}`);
   assert.ok(top - panelBottom < 24, `the bar is close under the panel (${top - panelBottom}px)`);
+  assert.ok(top - panelBottom > 4, `and clearly separated from it (${top - panelBottom}px)`);
 
   const height = number(value(crawler, 'height'));
   assert.ok(top + height * frameScale <= STAGE.height, 'the bar still fits on the stage');
