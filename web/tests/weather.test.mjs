@@ -334,7 +334,7 @@ test('geocoding degrades gracefully to the offline list', async () => {
 test('flavors follow renderE-style presentation products', () => {
   const day = buildSegments('auto', { isDay: true, alerts: 0 });
   assert.deepEqual(day.map((s) => s.id), [
-    'current', 'radar', 'regional', 'today', 'tonight', 'tomorrow', 'hourly', 'almanac', 'airQuality', 'outlook',
+    'current', 'radar', 'regional', 'today', 'tonight', 'tomorrow', 'hourly', 'lastYear', 'almanac', 'airQuality', 'outlook',
   ]);
   assert.equal(day[0].product, 'Local_CurrentConditions');
   assert.equal(day[day.length - 1].product, 'Local_7Day');
@@ -342,20 +342,20 @@ test('flavors follow renderE-style presentation products', () => {
 
   const night = buildSegments('auto', { isDay: false, alerts: 0 });
   assert.deepEqual(night.map((s) => s.id), [
-    'current', 'radar', 'regional', 'tonight', 'tomorrow', 'tomorrowNight', 'hourly', 'almanac', 'airQuality', 'outlook',
+    'current', 'radar', 'regional', 'tonight', 'tomorrow', 'tomorrowNight', 'hourly', 'lastYear', 'almanac', 'airQuality', 'outlook',
   ]);
 
   const compact = buildSegments('compact', {});
   // The short flavour keeps the map: only the regional map, almanac and air
   // page are dropped, and the setup screen lists exactly that.
-  assert.deepEqual(compact.map((s) => s.id), ['current', 'radar', 'today', 'hourly', 'outlook']);
+  assert.deepEqual(compact.map((s) => s.id), ['current', 'radar', 'today', 'hourly', 'lastYear', 'outlook']);
   assert.ok(compact.some((s) => s.id === 'radar'), 'the map never disappears');
 
   // A warning is not optional content: the short flavour used to drop the alert
   // page, so the alert preview aired on "Otomatis" and silently vanished on
   // "Ringkas" — exactly the "it does not appear" report.
   const compactAlert = buildSegments('compact', { alerts: 1 });
-  assert.deepEqual(compactAlert.map((s) => s.id), ['singleAlert', 'current', 'radar', 'today', 'hourly', 'outlook']);
+  assert.deepEqual(compactAlert.map((s) => s.id), ['singleAlert', 'current', 'radar', 'today', 'hourly', 'lastYear', 'outlook']);
   const compactMany = buildSegments('compact', { alerts: 2 });
   assert.equal(compactMany[0].id, 'multipleAlerts');
   assert.ok(flavorDuration(compact) < flavorDuration(day));

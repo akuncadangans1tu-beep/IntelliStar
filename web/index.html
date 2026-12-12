@@ -16,39 +16,47 @@
   <link rel="preload" href="assets/backgrounds/landscape.jpg" as="image">
   <meta name="description" content="IntelliStar — emulator prakiraan cuaca lokal (Local on the 8s) dengan dukungan bahasa Indonesia dan cuaca untuk lokasi mana pun.">
   <link rel="shortcut icon" type="image/png" href="assets/logos/favicon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#142c44">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="IntelliStar">
 
-  <link rel="stylesheet" href="css/text.css?v=1.23.0">
-  <link rel="stylesheet" href="css/style.css?v=1.23.0">
-  <link rel="stylesheet" href="css/page.css?v=1.23.0">
-  <link rel="stylesheet" href="css/alert.css?v=1.23.0">
-  <link rel="stylesheet" href="css/background.css?v=1.23.0">
-  <link rel="stylesheet" href="css/crawl.css?v=1.23.0">
-  <link rel="stylesheet" href="css/currentconditions.css?v=1.23.0">
-  <link rel="stylesheet" href="css/almanac.css?v=1.23.0">
-  <link rel="stylesheet" href="css/air.css?v=1.23.0">
-  <link rel="stylesheet" href="css/forecast.css?v=1.23.0">
-  <link rel="stylesheet" href="css/greeting.css?v=1.23.0">
-  <link rel="stylesheet" href="css/infobar.css?v=1.23.0">
-  <link rel="stylesheet" href="css/outlook.css?v=1.23.0">
-  <link rel="stylesheet" href="css/hourly.css?v=1.23.0">
-  <link rel="stylesheet" href="css/radar.css?v=1.23.0">
-  <link rel="stylesheet" href="css/regional.css?v=1.23.0">
-  <link rel="stylesheet" href="css/timeline.css?v=1.23.0">
-  <link rel="stylesheet" href="css/amazing.css?v=1.23.0">
-  <link rel="stylesheet" href="css/updated.css?v=1.23.0">
-  <link rel="stylesheet" href="css/scene.css?v=1.23.0">
-  <link rel="stylesheet" href="css/setup.css?v=1.23.0">
-  <link rel="stylesheet" href="css/mappicker.css?v=1.23.0">
-  <link rel="stylesheet" href="css/extras.css?v=1.23.0">
-  <link rel="stylesheet" href="css/record.css?v=1.23.0">
-  <link rel="stylesheet" href="css/studio.css?v=1.23.0">
-  <link rel="stylesheet" href="css/lite.css?v=1.23.0">
+  <link rel="stylesheet" href="css/text.css?v=1.24.0">
+  <link rel="stylesheet" href="css/style.css?v=1.24.0">
+  <link rel="stylesheet" href="css/page.css?v=1.24.0">
+  <link rel="stylesheet" href="css/alert.css?v=1.24.0">
+  <link rel="stylesheet" href="css/background.css?v=1.24.0">
+  <link rel="stylesheet" href="css/crawl.css?v=1.24.0">
+  <link rel="stylesheet" href="css/currentconditions.css?v=1.24.0">
+  <link rel="stylesheet" href="css/almanac.css?v=1.24.0">
+  <link rel="stylesheet" href="css/air.css?v=1.24.0">
+  <link rel="stylesheet" href="css/forecast.css?v=1.24.0">
+  <link rel="stylesheet" href="css/greeting.css?v=1.24.0">
+  <link rel="stylesheet" href="css/infobar.css?v=1.24.0">
+  <link rel="stylesheet" href="css/outlook.css?v=1.24.0">
+  <link rel="stylesheet" href="css/hourly.css?v=1.24.0">
+  <link rel="stylesheet" href="css/lastyear.css?v=1.24.0">
+  <link rel="stylesheet" href="css/radar.css?v=1.24.0">
+  <link rel="stylesheet" href="css/regional.css?v=1.24.0">
+  <link rel="stylesheet" href="css/timeline.css?v=1.24.0">
+  <link rel="stylesheet" href="css/amazing.css?v=1.24.0">
+  <link rel="stylesheet" href="css/updated.css?v=1.24.0">
+  <link rel="stylesheet" href="css/scene.css?v=1.24.0">
+  <link rel="stylesheet" href="css/setup.css?v=1.24.0">
+  <link rel="stylesheet" href="css/mappicker.css?v=1.24.0">
+  <link rel="stylesheet" href="css/extras.css?v=1.24.0">
+  <link rel="stylesheet" href="css/record.css?v=1.24.0">
+  <link rel="stylesheet" href="css/studio.css?v=1.24.0">
+  <link rel="stylesheet" href="css/rotation.css?v=1.24.0">
+  <link rel="stylesheet" href="css/overlay.css?v=1.24.0">
+  <link rel="stylesheet" href="css/lite.css?v=1.24.0">
   <!-- The IntelliStar 2 XD skin. Every rule is scoped to body.visual-xd, so the
        classic look is untouched when the other option is chosen. -->
-  <link rel="stylesheet" href="css/xd.css?v=1.23.0">
+  <link rel="stylesheet" href="css/xd.css?v=1.24.0">
   <!-- The IntelliStar 1 skin, also scoped to a body class. -->
-  <link rel="stylesheet" href="css/gen1.css?v=1.23.0">
-  <link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=1.23.0">
+  <link rel="stylesheet" href="css/gen1.css?v=1.24.0">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=1.24.0">
 
   <title>IntelliStar · Local on the 8s</title>
 </head>
@@ -281,6 +289,40 @@
         </div>
         <div class="page-content-container">
           <div id="hourly-strip" class="hourly-strip"></div>
+        </div>
+      </div>
+
+      <!-- A year ago today: the same date last year, from the Open-Meteo
+           archive. Filled in by app.js; says so plainly when the archive is
+           out of reach. -->
+      <div id="last-year-page" class="page-container regular-page-container">
+        <div>
+          <div class="page-title-bar regular-text" data-i18n="page.lastYear">Setahun yang Lalu</div>
+        </div>
+        <div class="page-content-container">
+          <div class="last-year-card">
+            <div class="last-year-head">
+              <div id="last-year-icon" class="last-year-icon"></div>
+              <div class="last-year-heading">
+                <div id="last-year-date" class="last-year-date regular-text">—</div>
+                <div id="last-year-condition" class="last-year-condition regular-text">—</div>
+              </div>
+            </div>
+            <div class="last-year-readings">
+              <div class="last-year-reading">
+                <div class="last-year-label regular-text" data-i18n="lastYear.high">Tertinggi</div>
+                <div id="last-year-high" class="last-year-value regular-text">—</div>
+              </div>
+              <div class="last-year-reading">
+                <div class="last-year-label regular-text" data-i18n="lastYear.low">Terendah</div>
+                <div id="last-year-low" class="last-year-value regular-text">—</div>
+              </div>
+              <div class="last-year-reading">
+                <div class="last-year-label regular-text" data-i18n="lastYear.precip">Curah hujan</div>
+                <div id="last-year-precip" class="last-year-value regular-text">—</div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -674,7 +716,7 @@
         <span class="console-state"><i aria-hidden="true"></i><span data-i18n="setup.ready">SIAP</span></span>
         <!-- Build stamp: a stale copy of the page is otherwise impossible to
              tell apart from a bug that was never fixed. -->
-        <span class="console-build" id="build-stamp">v1.23.0</span>
+        <span class="console-build" id="build-stamp">v1.24.0</span>
       </div>
 
       <header class="setup-header">
@@ -754,9 +796,14 @@
         <div class="option-grid">
           <fieldset class="option">
             <legend data-i18n="setup.language">Bahasa</legend>
-            <div class="segmented" id="lang-control">
+            <!-- Each language names itself in its own script, so nobody has to
+                 find their language written in a language they cannot read. -->
+            <div class="segmented segmented-wrap" id="lang-control">
               <button type="button" data-value="id" class="is-active">Indonesia</button>
               <button type="button" data-value="en">English</button>
+              <button type="button" data-value="es">Español</button>
+              <button type="button" data-value="pt">Português</button>
+              <button type="button" data-value="ja">日本語</button>
             </div>
           </fieldset>
 
@@ -883,6 +930,24 @@
           </fieldset>
         </div>
 
+        <!-- Rotation: a market with more than one town in it. The ring is
+             kept in the settings, so it is still there next time. -->
+        <div class="field rotation-field">
+          <label class="toggle-row">
+            <input type="checkbox" id="rotation-toggle" />
+            <span class="toggle"></span>
+            <span data-i18n="setup.rotation">Rotasi lokasi</span>
+          </label>
+          <p class="field-hint" data-i18n="setup.rotationHint">
+            Tayangan bergantian antar kota: satu putaran penuh per kota, lalu pindah ke kota berikutnya.
+          </p>
+          <div id="rotation-list" class="rotation-list"></div>
+          <p id="rotation-next" class="field-hint rotation-next" hidden></p>
+          <button type="button" id="rotation-add" class="ghost-btn" data-i18n="setup.rotationAdd">
+            Tambahkan lokasi ini
+          </button>
+        </div>
+
         <details class="advanced">
           <summary data-i18n="setup.advanced">Opsi lanjutan</summary>
           <div class="advanced-body">
@@ -964,7 +1029,7 @@
 
   <!-- Leaflet is injected by radar.js the first time a radar page is shown,
        so the setup screen stays light on old devices. -->
-  <script type="module" src="js/app.js?v=1.23.0"></script>
+  <script type="module" src="js/app.js?v=1.24.0"></script>
 </body>
 
 </html>

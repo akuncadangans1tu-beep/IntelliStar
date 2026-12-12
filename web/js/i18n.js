@@ -6,10 +6,16 @@
  * run in Bahasa Indonesia.
  */
 
-export const LANGS = ['id', 'en'];
+import { PACKS } from './lang-packs.js';
+
+/* Broadcast languages. `id` and `en` are complete dictionaries; `es`, `pt` and
+   `ja` carry everything that appears on air and fall back to English for the
+   settings screen's own furniture. */
+export const LANGS = ['id', 'en', 'es', 'pt', 'ja'];
 export const DEFAULT_LANG = 'id';
 
 const STRINGS = {
+  ...PACKS,
   id: {
     'app.title': 'IntelliStar · Local on the 8s',
 
@@ -95,6 +101,18 @@ const STRINGS = {
     'setup.greeting': 'Teks sapaan',
     'setup.crawl': 'Teks berjalan (crawl)',
     'setup.loop': 'Ulangi terus-menerus',
+    'setup.rotation': 'Rotasi lokasi',
+    'setup.rotationHint': 'Tayangan bergantian antar kota: satu putaran penuh per kota, lalu pindah ke kota berikutnya.',
+    'setup.rotationAdd': 'Tambahkan lokasi ini',
+    'rotation.empty': 'Belum ada kota di rotasi. Pilih lokasi, lalu tambahkan.',
+    'rotation.added': '{place} masuk rotasi.',
+    'rotation.full': 'Rotasi penuh (3 kota)',
+    'rotation.duplicate': 'Kota ini sudah ada di rotasi.',
+    'rotation.invalid': 'Lokasi ini belum punya koordinat.',
+    'rotation.next': 'Berikutnya: {place}',
+    'rotation.toast': 'Pindah ke {place}.',
+    'rotation.on': 'Rotasi menyala: {ring}',
+    'rotation.remove': 'Keluarkan dari rotasi',
     'setup.start': 'Mulai tayangan',
     'setup.dataCredit': 'Data cuaca oleh Open-Meteo',
     'setup.disclaimer': 'Proyek penggemar, tidak berafiliasi dengan The Weather Channel',
@@ -166,7 +184,7 @@ const STRINGS = {
     /* Flavors (renderE-style presentation products) */
     'flavor.auto': 'Otomatis (siang/malam)',
     'flavor.full': 'Lengkap',
-    'flavor.compact': 'Ringkas (4 halaman)',
+    'flavor.compact': 'Ringkas (6 halaman)',
     'flavor.storm': 'Fokus badai',
 
     /* Greeting */
@@ -196,6 +214,12 @@ const STRINGS = {
     'page.tomorrowNight': 'Besok Malam',
     'page.outlook': 'Prakiraan 7 Hari',
     'page.hourly': 'Prakiraan Per Jam',
+    'page.lastYear': 'Setahun yang Lalu',
+    'lastYear.high': 'Tertinggi',
+    'lastYear.low': 'Terendah',
+    'lastYear.precip': 'Curah hujan',
+    'lastYear.unavailable': 'Arsip cuaca tidak terjangkau',
+    'timeline.lastYear': 'Setahun lalu',
     'hourly.unavailable': 'Data per jam belum tersedia.',
     'page.regional': 'Peta Regional',
     'timeline.regional': 'Regional',
@@ -365,6 +389,9 @@ const STRINGS = {
     /* Crawl */
     'crawl.default':
       'Terima kasih telah menyaksikan prakiraan cuaca lokal Anda. Data cuaca bersumber dari Open-Meteo dan diperbarui setiap beberapa menit. Emulator ini dibuat untuk tujuan edukasi dan penggemar. Tekan tombol F untuk layar penuh, S untuk membuka pengaturan, dan M untuk menyalakan atau mematikan musik.',
+    'crawl.demoNotice': 'Data contoh sedang ditampilkan.',
+    'place.localTime': 'waktu lokal',
+    'place.myLocation': 'Lokasi saya',
 
     /* Conditions (WMO) */
     'wx.0': 'Cerah',
@@ -509,6 +536,18 @@ const STRINGS = {
     'setup.greeting': 'Greeting text',
     'setup.crawl': 'Crawl text',
     'setup.loop': 'Loop continuously',
+    'setup.rotation': 'Rotate locations',
+    'setup.rotationHint': 'Take turns between towns: one full loop per city, then the next one.',
+    'setup.rotationAdd': 'Add this location',
+    'rotation.empty': 'No towns in the rotation yet. Pick a location, then add it.',
+    'rotation.added': '{place} is in the rotation.',
+    'rotation.full': 'Rotation is full (3 towns)',
+    'rotation.duplicate': 'That town is already in the rotation.',
+    'rotation.invalid': 'That location has no coordinates yet.',
+    'rotation.next': 'Next up: {place}',
+    'rotation.toast': 'Moving to {place}.',
+    'rotation.on': 'Rotation on: {ring}',
+    'rotation.remove': 'Remove from rotation',
     'setup.start': 'Start broadcast',
     'setup.dataCredit': 'Weather data by Open-Meteo',
     'setup.disclaimer': 'Fan project, not affiliated with The Weather Channel',
@@ -579,7 +618,7 @@ const STRINGS = {
 
     'flavor.auto': 'Automatic (day/night)',
     'flavor.full': 'Full',
-    'flavor.compact': 'Compact (4 pages)',
+    'flavor.compact': 'Compact (6 pages)',
     'flavor.storm': 'Storm focus',
 
     'greeting.hello': 'HELLO',
@@ -606,6 +645,12 @@ const STRINGS = {
     'page.tomorrowNight': 'Tomorrow Night',
     'page.outlook': '7 Day Forecast',
     'page.hourly': 'Hourly Forecast',
+    'page.lastYear': 'A Year Ago Today',
+    'lastYear.high': 'High',
+    'lastYear.low': 'Low',
+    'lastYear.precip': 'Precipitation',
+    'lastYear.unavailable': 'The weather archive is out of reach',
+    'timeline.lastYear': 'A year ago',
     'hourly.unavailable': 'Hourly data is not available yet.',
     'page.regional': 'Regional Map',
     'timeline.regional': 'Regional',
@@ -765,6 +810,9 @@ const STRINGS = {
 
     'crawl.default':
       'Thank you for watching your local forecast. Weather data is provided by Open-Meteo and refreshed every few minutes. This emulator is a fan project for educational use. Press F for fullscreen, S for settings, and M to toggle music.',
+    'crawl.demoNotice': 'Sample data is being shown.',
+    'place.localTime': 'local time',
+    'place.myLocation': 'My location',
 
     'wx.0': 'Clear',
     'wx.1': 'Mostly Clear',
@@ -783,6 +831,9 @@ const STRINGS = {
     'wx.66': 'Freezing Rain',
     'wx.67': 'Heavy Freezing Rain',
     'wx.71': 'Light Snow',
+    'crawl.demoNotice': 'Sample data is being shown.',
+    'place.localTime': 'local time',
+    'place.myLocation': 'My location',
     'wx.73': 'Snow',
     'wx.75': 'Heavy Snow',
     'wx.77': 'Snow Grains',
@@ -836,6 +887,15 @@ export function t(lang, key, vars) {
     }
   }
   return text;
+}
+
+/* The tag `Intl` and `toLocaleDateString` want: `es` alone would let the
+   browser pick a region, and this project aims at one market per language. */
+export const LANG_TAGS = { id: 'id-ID', en: 'en-US', es: 'es-ES', pt: 'pt-BR', ja: 'ja-JP' };
+
+/** `es` → `es-ES`; anything unknown → the default market. */
+export function langTag(lang) {
+  return LANG_TAGS[lang] || LANG_TAGS[DEFAULT_LANG];
 }
 
 export function normalizeLang(lang) {

@@ -1,0 +1,33 @@
+{
+  "name": "IntelliStar · Local on the 8s",
+  "short_name": "IntelliStar",
+  "description": "Emulator siaran prakiraan cuaca lokal dengan data cuaca terkini untuk lokasi mana pun.",
+  "lang": "id",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0a1827",
+  "theme_color": "#142c44",
+  "categories": ["weather", "entertainment"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Mulai tayangan",
+      "short_name": "Tayang",
+      "url": "./?start=1",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Mode overlay (OBS)",
+      "short_name": "Overlay",
+      "url": "./?overlay=1",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

@@ -6,7 +6,7 @@
  * Keeping this module pure makes it unit-testable with `node --test`.
  */
 
-import { t } from './i18n.js';
+import { normalizeLang, t } from './i18n.js';
 
 /* ------------------------------------------------------------------ *
  * WMO weather codes → IntelliStar / TWC condition icons
@@ -289,7 +289,7 @@ function narrativeFor(kind, day, lang, placeName) {
  */
 export function buildRegionalModel(input, opts = {}) {
   const units = opts.units === 'imperial' ? 'imperial' : 'metric';
-  const lang = opts.lang === 'en' ? 'en' : 'id';
+  const lang = normalizeLang(opts.lang);
   const forecasts = opts.forecasts || [];
   const center = input?.center || {};
   const points = [];
@@ -353,7 +353,8 @@ export function formatDaylight(seconds, lang = 'id') {
   const totalMinutes = Math.round(seconds / 60);
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
-  return lang === 'en' ? `${hours} h ${minutes} min` : `${hours} j ${minutes} mnt`;
+  const unit = { en: ['h', 'min'], es: ['h', 'min'], pt: ['h', 'min'], ja: ['時間', '分'] }[lang] || ['j', 'mnt'];
+  return `${hours} ${unit[0]} ${minutes} ${unit[1]}`;
 }
 
 /** UV index band (WHO scale). */
@@ -474,6 +475,85 @@ export function buildHourly(raw, { lang = 'id', units = 'metric', count = 12, st
   return cells;
 }
 
+/* ------------------------------------------------------------------ *
+ * A year ago today
+ *
+ * Same calendar day, previous year — the date a viewer remembers, not a
+ * rolling 365 days. 29 February has no twin, so it borrows the 28th rather
+ * than pointing at a day that never existed.
+ * ------------------------------------------------------------------ */
+
+const MONTH_NAMES = {
+  id: ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'],
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  es: ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'],
+  pt: ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'],
+  ja: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+};
+
+/** `'2025-12-11'` for a show airing on 2026-12-11. */
+export function aYearAgo(date = new Date()) {
+  const year = date.getFullYear() - 1;
+  const month = date.getMonth();
+  const day = date.getDate();
+  const lastDay = new Date(year, month + 1, 0).getDate();
+  return `${year}-${String(month + 1).padStart(2, '0')}-${String(Math.min(day, lastDay)).padStart(2, '0')}`;
+}
+
+/** `'11 Desember 2025'` — the way a date is read out loud. */
+export function longDate(iso, lang = 'id') {
+  const match = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return iso || '';
+  const [, year, month, day] = match;
+  // Japanese writes the date largest unit first; the others put the day first.
+  if (lang === 'ja') return `${year}年${Number(month)}月${Number(day)}日`;
+  const names = MONTH_NAMES[lang] || MONTH_NAMES.en;
+  const name = names[Number(month) - 1] || month;
+  return `${Number(day)} ${name} ${year}`;
+}
+
+/**
+ * Turn an Open-Meteo archive payload into one page: how the same day felt a
+ * year ago.
+ *
+ * Archived data has no hourly "is_day" series, so the icon is the daytime one:
+ * the page reports the day's high and low, not a moment.
+ */
+export function buildLastYear(raw, { lang = 'id', units = 'metric', date = '' } = {}) {
+  const daily = raw?.daily || {};
+  const code = normalizeCode(daily.weather_code?.[0]);
+  const highC = daily.temperature_2m_max?.[0];
+  const lowC = daily.temperature_2m_min?.[0];
+  const precipMm = daily.precipitation_sum?.[0];
+  const hasReading = Number.isFinite(highC) && Number.isFinite(lowC);
+  return {
+    date: daily.time?.[0] || date || '',
+    label: longDate(daily.time?.[0] || date, lang),
+    available: hasReading,
+    code: code ?? null,
+    text: code === null ? '' : conditionText(code, lang),
+    icon: code === null ? 'na' : conditionIcon(code, true),
+    highC: Number.isFinite(highC) ? highC : null,
+    lowC: Number.isFinite(lowC) ? lowC : null,
+    high: formatTemp(highC, units),
+    low: formatTemp(lowC, units),
+    precip: Number.isFinite(precipMm)
+      ? formatPrecipitation(precipMm, units, lang)
+      : '--',
+  };
+}
+
+/** "12 mm" or "0.5 in", the same way the rest of the show writes it. */
+export function formatPrecipitation(mm, units = 'metric', lang = 'id') {
+  if (!Number.isFinite(mm)) return '--';
+  if (units === 'imperial') {
+    const inches = mm / 25.4;
+    const unit = { en: 'in', es: 'pulg', pt: 'pol', ja: 'インチ' }[lang] || 'in';
+    return `${inches < 0.1 ? inches.toFixed(2) : inches.toFixed(1)} ${unit}`;
+  }
+  return `${mm < 10 ? mm.toFixed(1) : Math.round(mm)} mm`;
+}
+
 /** "2 PM" in English, 24-hour elsewhere — how each market writes its hours. */
 export function hourLabel(hour, lang = 'id') {
   if (lang !== 'en') return String(hour).padStart(2, '0');
@@ -483,7 +563,7 @@ export function hourLabel(hour, lang = 'id') {
 }
 
 export function buildViewModel(raw, opts = {}) {
-  const lang = opts.lang === 'en' ? 'en' : 'id';
+  const lang = normalizeLang(opts.lang);
   const units = opts.units === 'imperial' ? 'imperial' : 'metric';
   const place = {
     name: opts.place?.name || raw?.place?.name || '—',

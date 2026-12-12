@@ -1,0 +1,42 @@
+/* Overlay mode: the frame as an OBS Browser Source.
+
+   `?bg=transparent&chrome=0` is what a streaming setup pastes into OBS. The
+   page then behaves like a graphic, not like a website: no page colour behind
+   the frame, no buttons, no setup screen — just panels and type, with alpha
+   where there is nothing to show. */
+
+body.overlay-bg {
+  background: transparent !important;
+}
+
+body.overlay-bg #render-frame,
+body.overlay-bg .frame-inner {
+  background: transparent !important;
+}
+
+/* The scenery photo is what makes it look like television; an overlay wants
+   the weather on top of *their* picture, so it steps aside. Panels keep their
+   own translucency, which is what sells the effect. */
+body.overlay-bg #background-image,
+body.overlay-bg .scene-photo,
+body.overlay-bg .scene-video,
+body.overlay-bg #scene-fallback {
+  display: none !important;
+}
+
+body.overlay-chrome-off #setup,
+body.overlay-chrome-off .studio-bar,
+body.overlay-chrome-off #record-btn,
+body.overlay-chrome-off #record-panel,
+body.overlay-chrome-off .run-hint,
+body.overlay-chrome-off .toast,
+body.overlay-chrome-off #boot-warning,
+body.overlay-chrome-off .build-badge {
+  display: none !important;
+}
+
+/* Anything the pointer could touch is a trap in a browser source. */
+body.overlay-chrome-off,
+body.overlay-chrome-off * {
+  cursor: none !important;
+}

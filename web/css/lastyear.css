@@ -1,0 +1,85 @@
+/* "A year ago today" — the same date last year, high, low, and how much rain.
+
+   The card is a single row of three readings under the condition, sized so it
+   fills the panel without any number coming near the edge. It borrows the
+   panels the rest of the show already draws, so it looks like a product and
+   not like a web widget. */
+
+.last-year-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 40px;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 34px 44px;
+}
+
+.last-year-head {
+  display: flex;
+  align-items: center;
+  gap: 30px;
+}
+
+.last-year-icon {
+  flex: 0 0 auto;
+  width: 118px;
+  height: 118px;
+}
+
+.last-year-icon svg,
+.last-year-icon img {
+  width: 100%;
+  height: 100%;
+}
+
+.last-year-heading {
+  min-width: 0;
+}
+
+.last-year-date {
+  font-size: 30px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.78;
+}
+
+.last-year-condition {
+  margin-top: 8px;
+  font-size: 52px;
+  line-height: 1.05;
+  /* A long condition name ("Hujan Petir dan Angin Kencang") shrinks instead of
+     spilling out of the panel. */
+  overflow-wrap: anywhere;
+}
+
+.last-year-readings {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+
+.last-year-reading {
+  padding: 20px 24px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.24);
+}
+
+.last-year-label {
+  font-size: 20px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+
+.last-year-value {
+  margin-top: 6px;
+  font-size: 46px;
+  line-height: 1.1;
+}
+
+/* No reading: the page still stands, it just says it has nothing. */
+.last-year-empty .last-year-icon,
+.last-year-empty .last-year-readings {
+  opacity: 0.35;
+}

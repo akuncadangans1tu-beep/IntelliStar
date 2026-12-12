@@ -175,7 +175,7 @@
 
 #setup-title {
   margin: 0;
-  font-family: akkoLight, "Segoe UI", system-ui, sans-serif;
+  font-family: akkoLight, "Segoe UI", system-ui, var(--cjk), sans-serif;
   font-size: clamp(34px, 4.4vw, 46px);
   font-weight: 300;
   line-height: 1;
@@ -631,6 +631,22 @@ textarea.text-input {
   letter-spacing: 0.03em;
   cursor: pointer;
   transition: color 0.15s ease, background 0.15s ease;
+}
+
+/* Five languages do not fit one strip of equal cells on a narrow card: let the
+   strip wrap and give each name its own width. */
+.segmented-wrap {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+.segmented-wrap button {
+  flex: 1 1 auto;
+  min-width: 92px;
+}
+
+.segmented-wrap button + button {
+  border-left: 1px solid var(--line-soft);
 }
 
 .segmented button + button {
