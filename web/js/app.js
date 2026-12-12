@@ -959,6 +959,11 @@ function initSetupEvents() {
   $('alert-toggle').addEventListener('change', (event) => {
     state.forceAlert = event.target.checked;
     saveSettings();
+    applyAlertPreview();
+    updateFlavorPreview();
+    // A switch that only works "next time" is the bug the user reported: turn it
+    // on during a broadcast and the alert page opens the loop immediately.
+    if (state.vm && stage.active) runShow();
     toast(t(state.lang, state.forceAlert ? 'setup.alertOn' : 'setup.alertOff'));
   });
 
@@ -1267,12 +1272,12 @@ async function loadWeatherData() {
   ]);
   // Most serious first: a Tornado Warning outranks a Flood Advisory no matter
   // which source or feed order it arrived in.
-  state.alerts = sortAlerts(alerts);
-  if (state.forceAlert) {
+  state.realAlerts = sortAlerts(alerts);
+  state.alerts = state.forceAlert
     // One clearly labelled sample alert, so the alert pages, the EAS bar and the
     // on-screen banner can be inspected on a day with no warnings anywhere.
-    state.alerts = [sampleAlert(place, { lang: state.lang })];
-  }
+    ? [sampleAlert(place, { lang: state.lang })]
+    : state.realAlerts;
   state.air = airPayload ? buildAirQuality(airPayload, { lang: state.lang }) : null;
   state.regional = regional;
   if (demo) {
@@ -1545,6 +1550,17 @@ export function showAlertBanner() {
 function hideAlertBanner() {
   const el = $('alert-message');
   if (el) el.classList.remove('shown');
+}
+
+/**
+ * Swap the alert list for the preview (or back to the real one) without
+ * refetching: the fetched list is kept in `state.realAlerts`.
+ */
+function applyAlertPreview() {
+  state.alerts = state.forceAlert
+    ? [sampleAlert(state.place, { lang: state.lang })]
+    : (state.realAlerts || []);
+  if (state.vm) renderAlerts();
 }
 
 export function renderAlerts() {
@@ -1870,8 +1886,11 @@ function animateNumber(el, from, to, duration, token, formatter = (v) => String(
 function animateCurrent(duration, token) {
   const c = state.vm.current;
   const target = Number(c.temp);
-  const groups = document.querySelectorAll('.cc-vertical-group');
-  groups.forEach((group) => { group.style.transform = 'translate3d(0, 80px, 0)'; });
+  const groups = document.querySelectorAll('#current-page .cc-vertical-group');
+  groups.forEach((group) => {
+    if (group.children.length < 2) return; // a one-row group has nothing to reveal
+    group.style.transform = 'translate3d(0, 80px, 0)';
+  });
   forceReflow($('current-page'));
   requestAnimationFrame(() => {
     groups.forEach((group) => { group.style.transform = 'translate3d(0, 0, 0)'; });
@@ -2536,6 +2555,15 @@ function onGlobalKey(event) {
 
 const BASE_CANVAS = { width: 1920, height: 1080 };
 
+/**
+ * Build of this bundle. `style.css` and `gen1.css` carry the same string in a
+ * custom property, so a browser that mixes a fresh script with a cached
+ * stylesheet can be told apart from a real layout bug: the mismatched sheet is
+ * exactly what mangles the Generation 1 frame (scaled but no longer centred),
+ * which reads as "the picture is broken".
+ */
+const BUILD = '1.20.0';
+
 /** Everything that takes part in a broadcast belongs to the scaled canvas. */
 const FRAME_CHILDREN = [
   'gen1-logo',
@@ -2592,7 +2620,8 @@ const VISUALS = ['classic', 'xd', 'gen1'];
 function updateFlavorPreview() {
   const el = $('flavor-pages');
   if (!el) return;
-  const segments = buildSegments(state.flavor, { alerts: 0, isDay: true });
+  const alerts = state.forceAlert ? 1 : (state.realAlerts?.length || 0);
+  const segments = buildSegments(state.flavor, { alerts, isDay: true });
   el.textContent = segments.map((segment) => t(state.lang, segment.label)).join(' · ');
 }
 
@@ -2602,6 +2631,33 @@ function applyVisual() {
   document.body.classList.toggle('visual-gen1', visual === 'gen1');
   document.body.dataset.visual = visual;
   syncLdlNowTab();
+}
+
+/**
+ * Compare the build in this script with the build each stylesheet declares.
+ * A mismatch is reported on screen with a reload button; silently rendering a
+ * half-old page is how the user ended up reporting a broken Generation 1.
+ */
+function checkAssetBuild() {
+  const root = getComputedStyle(document.documentElement).getPropertyValue('--build').trim();
+  const gen1 = getComputedStyle(document.body).getPropertyValue('--build-gen1').trim();
+  const stale = [root, gen1].filter((value) => value && value !== BUILD);
+  if (!stale.length) {
+    document.getElementById('build-mismatch')?.remove();
+    return;
+  }
+  if (document.getElementById('build-mismatch')) return;
+  const bar = document.createElement('div');
+  bar.id = 'build-mismatch';
+  bar.setAttribute('role', 'alert');
+  const text = document.createElement('span');
+  text.textContent = t(state.lang, 'build.mismatch', { app: BUILD, css: stale[0] });
+  const again = document.createElement('button');
+  again.type = 'button';
+  again.textContent = t(state.lang, 'build.reload');
+  again.addEventListener('click', () => location.reload());
+  bar.append(text, again);
+  document.body.appendChild(bar);
 }
 
 function init() {
@@ -2623,6 +2679,7 @@ function init() {
   syncControls();
   applyLiteMode();
   refreshI18n();
+  checkAssetBuild();
   initSetupEvents();
   initRecording();
   // The voice list lives on the server (Edge neural voices come and go). The
@@ -2642,7 +2699,7 @@ function init() {
   }
 
   window.IntelliStar = {
-    applyVisual,
+    applyVisual: () => { applyVisual(); checkAssetBuild(); },
     renderLdl,
     updateClock,
     toggleLoop,

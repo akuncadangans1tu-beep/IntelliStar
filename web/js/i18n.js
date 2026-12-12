@@ -123,6 +123,9 @@ const STRINGS = {
       'Ketik nama kota, kecamatan, kode pos, atau koordinat lat,lon — berlaku untuk seluruh dunia.',
     'setup.lite': 'Mode ringan',
     'setup.preview': 'Pratinjau tayangan',
+    'build.mismatch':
+      'Aset halaman ini campur-campur: skrip versi {app}, tetapi gaya versi {css}. Tata letak bisa salah karena itu. Muat ulang untuk memakai build terbaru.',
+    'build.reload': 'Muat ulang',
     'setup.demoMode': 'Mode demo · data contoh',
     'setup.alertMode': 'Mode peringatan · satu contoh',
     'setup.previewHint':
@@ -497,6 +500,9 @@ const STRINGS = {
       'Type a city, district, postal code or lat,lon coordinates — works anywhere on Earth.',
     'setup.lite': 'Lite mode',
     'setup.preview': 'Broadcast preview',
+    'build.mismatch':
+      'This page mixes builds: the script is {app} but the stylesheet is {css}, so the layout can be wrong. Reload to use the current build.',
+    'build.reload': 'Reload',
     'setup.demoMode': 'Demo mode · sample data',
     'setup.alertMode': 'Alert mode · one sample',
     'setup.previewHint':

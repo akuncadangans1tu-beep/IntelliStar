@@ -71,7 +71,7 @@ test('the switches persist in settings and restore on load', () => {
 
 test('flipping a switch saves the setting and says what happens next', () => {
   for (const [id, field] of [['demo-toggle', 'forceDemo'], ['alert-toggle', 'forceAlert']]) {
-    const re = new RegExp(`\\$\\('${id}'\\)\\.addEventListener\\('change'[\\s\\S]{0,320}?\\}\\);`);
+    const re = new RegExp(`\\$\\('${id}'\\)\\.addEventListener\\('change'[\\s\\S]{0,700}?\\}\\);`);
     const match = APP.match(re);
     assert.ok(match, `${id} needs a change handler`);
     assert.match(match[0], new RegExp(`state\\.${field} = event\\.target\\.checked;`));
@@ -87,7 +87,10 @@ test('demo mode skips the network instead of only relabelling live data', () => 
 
 test('alert mode replaces the real alert list with the sample one', () => {
   assert.match(APP, /import \{ generateDemoForecast, sampleAlert \} from '\.\/demo\.js';/);
-  assert.match(APP, /if \(state\.forceAlert\) \{[\s\S]{0,400}?state\.alerts = \[sampleAlert\(place, \{ lang: state\.lang \}\)\];/);
+  // The fetched list is kept, then swapped for the sample (and back).
+  assert.match(APP, /state\.realAlerts = sortAlerts\(alerts\);/);
+  assert.match(APP, /state\.alerts = state\.forceAlert[\s\S]{0,200}?sampleAlert\(place, \{ lang: state\.lang \}\)/);
+  assert.match(APP, /function applyAlertPreview\(\)[\s\S]{0,300}?sampleAlert\(state\.place, \{ lang: state\.lang \}\)/);
 });
 
 /* --------------------------- sample alert --------------------------- */

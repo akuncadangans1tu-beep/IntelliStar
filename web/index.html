@@ -17,36 +17,36 @@
   <meta name="description" content="IntelliStar — emulator prakiraan cuaca lokal (Local on the 8s) dengan dukungan bahasa Indonesia dan cuaca untuk lokasi mana pun.">
   <link rel="shortcut icon" type="image/png" href="assets/logos/favicon.png">
 
-  <link rel="stylesheet" href="css/text.css?v=1.19.0">
-  <link rel="stylesheet" href="css/style.css?v=1.19.0">
-  <link rel="stylesheet" href="css/page.css?v=1.19.0">
-  <link rel="stylesheet" href="css/alert.css?v=1.19.0">
-  <link rel="stylesheet" href="css/background.css?v=1.19.0">
-  <link rel="stylesheet" href="css/crawl.css?v=1.19.0">
-  <link rel="stylesheet" href="css/currentconditions.css?v=1.19.0">
-  <link rel="stylesheet" href="css/almanac.css?v=1.19.0">
-  <link rel="stylesheet" href="css/air.css?v=1.19.0">
-  <link rel="stylesheet" href="css/forecast.css?v=1.19.0">
-  <link rel="stylesheet" href="css/greeting.css?v=1.19.0">
-  <link rel="stylesheet" href="css/infobar.css?v=1.19.0">
-  <link rel="stylesheet" href="css/outlook.css?v=1.19.0">
-  <link rel="stylesheet" href="css/radar.css?v=1.19.0">
-  <link rel="stylesheet" href="css/regional.css?v=1.19.0">
-  <link rel="stylesheet" href="css/timeline.css?v=1.19.0">
-  <link rel="stylesheet" href="css/amazing.css?v=1.19.0">
-  <link rel="stylesheet" href="css/updated.css?v=1.19.0">
-  <link rel="stylesheet" href="css/scene.css?v=1.19.0">
-  <link rel="stylesheet" href="css/setup.css?v=1.19.0">
-  <link rel="stylesheet" href="css/mappicker.css?v=1.19.0">
-  <link rel="stylesheet" href="css/extras.css?v=1.19.0">
-  <link rel="stylesheet" href="css/record.css?v=1.19.0">
-  <link rel="stylesheet" href="css/lite.css?v=1.19.0">
+  <link rel="stylesheet" href="css/text.css?v=1.20.0">
+  <link rel="stylesheet" href="css/style.css?v=1.20.0">
+  <link rel="stylesheet" href="css/page.css?v=1.20.0">
+  <link rel="stylesheet" href="css/alert.css?v=1.20.0">
+  <link rel="stylesheet" href="css/background.css?v=1.20.0">
+  <link rel="stylesheet" href="css/crawl.css?v=1.20.0">
+  <link rel="stylesheet" href="css/currentconditions.css?v=1.20.0">
+  <link rel="stylesheet" href="css/almanac.css?v=1.20.0">
+  <link rel="stylesheet" href="css/air.css?v=1.20.0">
+  <link rel="stylesheet" href="css/forecast.css?v=1.20.0">
+  <link rel="stylesheet" href="css/greeting.css?v=1.20.0">
+  <link rel="stylesheet" href="css/infobar.css?v=1.20.0">
+  <link rel="stylesheet" href="css/outlook.css?v=1.20.0">
+  <link rel="stylesheet" href="css/radar.css?v=1.20.0">
+  <link rel="stylesheet" href="css/regional.css?v=1.20.0">
+  <link rel="stylesheet" href="css/timeline.css?v=1.20.0">
+  <link rel="stylesheet" href="css/amazing.css?v=1.20.0">
+  <link rel="stylesheet" href="css/updated.css?v=1.20.0">
+  <link rel="stylesheet" href="css/scene.css?v=1.20.0">
+  <link rel="stylesheet" href="css/setup.css?v=1.20.0">
+  <link rel="stylesheet" href="css/mappicker.css?v=1.20.0">
+  <link rel="stylesheet" href="css/extras.css?v=1.20.0">
+  <link rel="stylesheet" href="css/record.css?v=1.20.0">
+  <link rel="stylesheet" href="css/lite.css?v=1.20.0">
   <!-- The IntelliStar 2 XD skin. Every rule is scoped to body.visual-xd, so the
        classic look is untouched when the other option is chosen. -->
-  <link rel="stylesheet" href="css/xd.css?v=1.19.0">
+  <link rel="stylesheet" href="css/xd.css?v=1.20.0">
   <!-- The IntelliStar 1 skin, also scoped to a body class. -->
-  <link rel="stylesheet" href="css/gen1.css?v=1.19.0">
-  <link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=1.19.0">
+  <link rel="stylesheet" href="css/gen1.css?v=1.20.0">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=1.20.0">
 
   <title>IntelliStar · Local on the 8s</title>
 </head>
@@ -191,64 +191,74 @@
           <div class="page-title-bar regular-text" data-i18n="page.now">Sekarang</div>
         </div>
         <div class="page-content-container shaded-page-content">
-          <div class="cc-dial-wrapper">
-            <svg id="cc-dial" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 77.13 77.13" role="img" aria-label="Suhu saat ini">
-              <defs>
-                <style>
-                  .cls-1 { opacity: 0.0; }
-                  .cls-3 { opacity: 0.25; }
-                </style>
-              </defs>
-              <clipPath id="cut-off-bottom">
-                <circle class="cls-1" cx="38.56" cy="38.56" r="38.56" />
-              </clipPath>
-              <circle class="cls-3" cx="38.56" cy="38.56" r="38.56" />
-              <image id="ccicon" x="35%" y="18%" style="width:24px;height:24px;" href="assets/icons/conditions/na.svg" clip-path="url(#cut-off-bottom)" />
-              <text id="cc-temperature-text" class="regular-text" x="50%" y="75%" text-anchor="middle" style="font-size: 24px !important;" fill="#ffffff">--</text>
-              <path id="cc-dial-color" d="M18,59.45a29.34,29.34,0,1,1,41.26,0h0l5.62,4.75a36.68,36.68,0,1,0-52.32.24Z" />
-            </svg>
-          </div>
+          <!-- A flex row, not two floats: the dial is wider than the wrapper it
+               used to float in, so on a narrower panel it slid under the panel's
+               own edge and the temperature was clipped. -->
+          <div class="cc-row">
+            <div class="cc-dial-wrapper">
+              <svg id="cc-dial" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 77.13 77.13" role="img" aria-label="Suhu saat ini">
+                <defs>
+                  <style>
+                    .cls-1 { opacity: 0.0; }
+                    .cls-3 { opacity: 0.25; }
+                  </style>
+                </defs>
+                <clipPath id="cut-off-bottom">
+                  <circle class="cls-1" cx="38.56" cy="38.56" r="38.56" />
+                </clipPath>
+                <circle class="cls-3" cx="38.56" cy="38.56" r="38.56" />
+                <image id="ccicon" x="35%" y="18%" style="width:24px;height:24px;" href="assets/icons/conditions/na.svg" clip-path="url(#cut-off-bottom)" />
+                <text id="cc-temperature-text" class="regular-text" x="50%" y="75%" text-anchor="middle" style="font-size: 24px !important;" fill="#ffffff">--</text>
+                <path id="cc-dial-color" d="M18,59.45a29.34,29.34,0,1,1,41.26,0h0l5.62,4.75a36.68,36.68,0,1,0-52.32.24Z" />
+              </svg>
+            </div>
 
-          <div id="cc-container">
-            <div class="cc-line-container">
-              <div class="cc-vertical-group">
-                <div id="cc-condition" class="regular-text cc-text">--</div>
-                <div class="cc-horizontal-group">
-                  <div class="regular-text cc-text cc-left" data-i18n="cc.visibility">JARAK PANDANG</div>
-                  <div class="regular-text cc-text"><span id="cc-visibility">0</span> <span id="cc-visibility-unit-imperial">mil</span><span id="cc-visibility-unit-metric">km</span></div>
+            <div id="cc-container">
+              <!-- The condition used to live inside the scrolling group, so it
+                   flew off the panel halfway through the page and the product
+                   looked half-empty. It stays put now. -->
+              <div id="cc-condition" class="regular-text cc-text">--</div>
+
+              <div class="cc-line-container">
+                <div class="cc-vertical-group cc-line1">
+                  <div class="cc-horizontal-group">
+                    <div class="regular-text cc-text cc-left" data-i18n="cc.visibility">JARAK PANDANG</div>
+                    <div class="regular-text cc-text"><span id="cc-visibility">0</span> <span id="cc-visibility-unit-imperial">mil</span><span id="cc-visibility-unit-metric">km</span></div>
+                  </div>
+                  <div class="cc-horizontal-group">
+                    <div class="regular-text cc-text cc-left" data-i18n="cc.wind">ANGIN</div>
+                    <div id="cc-wind" class="regular-text cc-text">--</div>
+                  </div>
                 </div>
               </div>
-            </div>
-            <div class="cc-line-container">
-              <div class="cc-vertical-group cc-line2">
-                <div class="cc-horizontal-group">
-                  <div class="regular-text cc-text cc-left" data-i18n="cc.wind">ANGIN</div>
-                  <div id="cc-wind" class="regular-text cc-text">--</div>
-                </div>
-                <div class="cc-horizontal-group">
-                  <div class="regular-text cc-text cc-left" data-i18n="cc.humidity">KELEMBAPAN</div>
-                  <div class="regular-text cc-text"><span id="cc-humidity">0</span>%</div>
-                </div>
-              </div>
-            </div>
-            <div class="cc-line-container">
-              <div class="cc-vertical-group cc-line3">
-                <div class="cc-horizontal-group">
-                  <div class="regular-text cc-text cc-left" data-i18n="cc.gusts">HEMBUSAN</div>
-                  <div id="cc-gusts" class="regular-text cc-text">--</div>
-                </div>
-                <div class="cc-horizontal-group">
-                  <div class="regular-text cc-text cc-left" data-i18n="cc.dewpoint">TITIK EMBUN</div>
-                  <div class="regular-text cc-text"><span id="cc-dewpoint">0</span>°</div>
+
+              <div class="cc-line-container">
+                <div class="cc-vertical-group cc-line2">
+                  <div class="cc-horizontal-group">
+                    <div class="regular-text cc-text cc-left" data-i18n="cc.humidity">KELEMBAPAN</div>
+                    <div class="regular-text cc-text"><span id="cc-humidity">0</span>%</div>
+                  </div>
+                  <div class="cc-horizontal-group">
+                    <div class="regular-text cc-text cc-left" data-i18n="cc.gusts">HEMBUSAN</div>
+                    <div id="cc-gusts" class="regular-text cc-text">--</div>
+                  </div>
                 </div>
               </div>
-            </div>
-            <div class="cc-line-container">
-              <div class="cc-vertical-group cc-line4">
-                <div class="cc-horizontal-group">
-                  <div class="regular-text cc-text cc-left" data-i18n="cc.feelslike">TERASA</div>
-                  <div class="regular-text cc-text"><span id="cc-feelslike">0</span>°</div>
+
+              <div class="cc-line-container">
+                <div class="cc-vertical-group cc-line3">
+                  <div class="cc-horizontal-group">
+                    <div class="regular-text cc-text cc-left" data-i18n="cc.dewpoint">TITIK EMBUN</div>
+                    <div class="regular-text cc-text"><span id="cc-dewpoint">0</span>°</div>
+                  </div>
+                  <div class="cc-horizontal-group">
+                    <div class="regular-text cc-text cc-left" data-i18n="cc.feelslike">TERASA</div>
+                    <div class="regular-text cc-text"><span id="cc-feelslike">0</span>°</div>
+                  </div>
                 </div>
+              </div>
+
+              <div class="cc-line-container">
                 <div class="cc-horizontal-group">
                   <div class="regular-text cc-text cc-left" data-i18n="cc.pressure">TEKANAN</div>
                   <div class="regular-text cc-text"><span id="cc-pressure1">--</span><span id="cc-pressure-decimal">.</span><span id="cc-pressure2">--</span><span id="cc-pressure-metric"> hPa</span><span id="cc-pressuretrend"></span></div>
@@ -632,7 +642,7 @@
         <span class="console-state"><i aria-hidden="true"></i><span data-i18n="setup.ready">SIAP</span></span>
         <!-- Build stamp: a stale copy of the page is otherwise impossible to
              tell apart from a bug that was never fixed. -->
-        <span class="console-build" id="build-stamp">v1.19.0</span>
+        <span class="console-build" id="build-stamp">v1.20.0</span>
       </div>
 
       <header class="setup-header">
@@ -887,7 +897,7 @@
 
   <!-- Leaflet is injected by radar.js the first time a radar page is shown,
        so the setup screen stays light on old devices. -->
-  <script type="module" src="js/app.js?v=1.19.0"></script>
+  <script type="module" src="js/app.js?v=1.20.0"></script>
 </body>
 
 </html>

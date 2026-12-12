@@ -74,9 +74,11 @@ export function buildSegments(flavor, { alerts = 0, isDay = true } = {}) {
 
   let ids;
   if (flavor === 'compact') {
-    // "Ringkas" is a shorter show, not a show without a map: the local radar
-    // stays so the screen never loses its map section.
-    ids = ['current', 'radar', 'today', 'outlook'];
+    // "Ringkas" is a shorter show, not a show without a map or without its
+    // warnings: the local radar stays, and an active alert still opens the
+    // broadcast. Dropping the alert page here made the preview switch look
+    // broken — the sample alert aired on "Otomatis" and vanished on "Ringkas".
+    ids = [...alertSegments, 'current', 'radar', 'today', 'outlook'];
   } else if (flavor === 'storm') {
     ids = [...alertSegments, 'current', 'radar', 'zoomedRadar', 'today', 'outlook'];
   } else if (flavor === 'full') {
