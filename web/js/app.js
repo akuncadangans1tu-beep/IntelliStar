@@ -2719,11 +2719,12 @@ const BASE_CANVAS = { width: 1920, height: 1080 };
  * exactly what mangles the Generation 1 frame (scaled but no longer centred),
  * which reads as "the picture is broken".
  */
-const BUILD = '1.21.3';
+const BUILD = '1.21.4';
 
 /** Everything that takes part in a broadcast belongs to the scaled canvas. */
 const FRAME_CHILDREN = [
-  'gen1-logo',
+  // #gen1-logo is not here on purpose: it belongs to the lower display line, so
+  // it scales and clips with the bar instead of being glued to the corner.
   'crawler-container',
   'timeline-container',
   'alert-message',

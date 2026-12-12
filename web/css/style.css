@@ -16,7 +16,7 @@ body{
   /* Kept in step with the app build: a browser holding an old copy of this
      file while running a new app.js renders a mangled panel, and app.js turns
      that mismatch into a visible notice instead of a mystery. */
-  --build: 1.21.3;
+  --build: 1.21.4;
 }
 
 #render-frame{
