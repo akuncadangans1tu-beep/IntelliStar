@@ -20,6 +20,7 @@ import {
   fetchForecastRaw,
   fetchMultiPointCurrent,
   fetchNearbyCities,
+  networkPlace,
   reversePlace,
   searchPlaces,
 } from './api.js';
@@ -245,11 +246,22 @@ function saveSettings() {
  * Small UI helpers
  * ================================================================== */
 
-function setStatus(message, type = 'info') {
+function setStatus(message, type = 'info', action = null) {
   const el = $('setup-status');
   if (!el) return;
   el.textContent = message || '';
   el.style.color = type === 'error' ? '#ff9d8a' : type === 'ok' ? '#8fe0b5' : '#f0c674';
+  // Some failures are not fixable by retrying: the useful next step is one
+  // click away, so put that click in the message itself instead of describing
+  // where the button is.
+  if (action && action.label && typeof action.onClick === 'function') {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'status-action';
+    button.textContent = action.label;
+    button.addEventListener('click', action.onClick);
+    el.append(' ', button);
+  }
 }
 
 function toast(message, ms = 2600) {
@@ -430,6 +442,9 @@ function setPlace(place) {
     lat: Number(place.lat),
     lon: Number(place.lon),
     timezone: place.timezone || '',
+    // Estimated from the connection, not the device: worth keeping so the UI can
+    // say so instead of presenting a guess as a measurement.
+    approximate: place.approximate === true,
   };
   updateSelectedPlaceLabel();
   syncRecorderPlace();
@@ -1060,6 +1075,40 @@ function showGeolocateHelp(inFrame) {
   if (inFrame) link.href = window.location.href;
 }
 
+/**
+ * One geolocation attempt, as a promise that keeps the browser's error.
+ *
+ * Two attempts are worth making: a browser with no GPS answers a high-accuracy
+ * request with a timeout but can still serve a coarse network fix (and the
+ * other way round), so the second call uses the opposite provider and a fresh
+ * fix instead of a cached one.
+ */
+function positionOnce(options) {
+  return new Promise((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(resolve, reject, options);
+  });
+}
+
+function positionErrorCode(error) {
+  if (error && typeof error.code === 'number') return error.code;
+  if (error && error.name === 'TimeoutError') return 3;
+  if (error && error.name === 'PermissionDeniedError') return 1;
+  return 2;
+}
+
+/** Apply a place that came from the connection instead of the device. */
+function applyApproximatePlace(place) {
+  setPlace(place);
+  $('place-input').value = place.name;
+  const label = [place.name, place.region].filter(Boolean).join(', ');
+  setStatus(
+    t(state.lang, 'setup.geoApprox', { place: label }),
+    'ok',
+    { label: t(state.lang, 'setup.map'), onClick: onPickOnMap },
+  );
+  $('map-btn').classList.add('is-hinted');
+}
+
 async function onGeolocate() {
   const button = $('geo-btn');
   if (!navigator.geolocation) {
@@ -1076,46 +1125,86 @@ async function onGeolocate() {
   }
   button.classList.add('is-busy');
   setStatus(t(state.lang, 'setup.geoBusy'));
-  navigator.geolocation.getCurrentPosition(
-    async (position) => {
-      const { latitude, longitude } = position.coords;
-      let place;
-      try {
-        place = await reversePlace(latitude, longitude, state.lang);
-      } catch {
-        place = {
-          id: 'geo',
-          name: state.lang === 'en' ? 'My location' : 'Lokasi saya',
-          region: `${latitude.toFixed(2)}, ${longitude.toFixed(2)}`,
-          country: '',
-          countryCode: '',
-          lat: latitude,
-          lon: longitude,
-        };
-      }
-      setPlace(place);
-      $('place-input').value = place.name;
-      button.classList.remove('is-busy');
-      showGeolocateHelp(false);
-      setStatus('', 'ok');
-    },
-    async (error) => {
-      button.classList.remove('is-busy');
-      if (error.code !== 1) {
-        setStatus(t(state.lang, 'setup.geoError'), 'error');
-        return;
-      }
-      // "Permission denied" also happens when the page is embedded in an
-      // iframe without allow="geolocation" — the user did nothing wrong.
-      const { inFrame, permission } = await geolocationContext();
-      const key = inFrame ? 'setup.geoIframe' : permission === 'granted' ? 'setup.geoBlocked' : 'setup.geoDenied';
-      setStatus(t(state.lang, key), 'error');
+
+  let position = null;
+  let failure = null;
+  for (const options of [
+    { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
+    { enableHighAccuracy: true, timeout: 9000, maximumAge: 0 },
+  ]) {
+    try {
+      position = await positionOnce(options);
+      break;
+    } catch (error) {
+      failure = error;
+    }
+  }
+
+  if (position) {
+    const { latitude, longitude } = position.coords;
+    let place;
+    try {
+      place = await reversePlace(latitude, longitude, state.lang);
+    } catch {
+      place = {
+        id: 'geo',
+        name: state.lang === 'en' ? 'My location' : 'Lokasi saya',
+        region: `${latitude.toFixed(2)}, ${longitude.toFixed(2)}`,
+        country: '',
+        countryCode: '',
+        lat: latitude,
+        lon: longitude,
+      };
+    }
+    setPlace(place);
+    $('place-input').value = place.name;
+    button.classList.remove('is-busy');
+    showGeolocateHelp(false);
+    setStatus('', 'ok');
+    return;
+  }
+
+  button.classList.remove('is-busy');
+  const { inFrame, permission } = await geolocationContext();
+  const code = positionErrorCode(failure);
+
+  if (inFrame) {
+    // An iframe without allow="geolocation" reports "denied"; the user did
+    // nothing wrong and a network estimate is still useful.
+    showGeolocateHelp(true);
+  }
+
+  // A real "no" from the user is respected: nobody's position is estimated
+  // behind their back. Every other failure is about the device, not consent, so
+  // the connection itself can answer.
+  const consentMissing = permission === 'denied';
+  if (!consentMissing) {
+    try {
+      const place = await networkPlace(state.lang);
+      applyApproximatePlace(place);
       showGeolocateHelp(inFrame);
-      // Whatever the reason, the map needs no permission at all — point at it.
-      $('map-btn').classList.add('is-hinted');
-    },
-    { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 },
-  );
+      return;
+    } catch {
+      /* Offline, blocked by a proxy, or the service is down: fall through. */
+    }
+  }
+
+  // An allowed site with no position (codes 1, 2 and 3 all arrive here on a
+  // machine without a location service) is a device problem, not a consent
+  // problem: "could not determine your location, try again" was both wrong and
+  // useless, since the two attempts had just failed. Only a real "no" — or a
+  // permission that never reached "granted" — is reported as a refusal.
+  const key =
+    consentMissing || (code === 1 && permission !== 'granted')
+      ? 'setup.geoDenied'
+      : 'setup.geoBlocked';
+  setStatus(t(state.lang, key), 'error', {
+    label: t(state.lang, 'setup.map'),
+    onClick: onPickOnMap,
+  });
+  showGeolocateHelp(inFrame);
+  // Whatever the reason, the map needs no permission at all — point at it.
+  $('map-btn').classList.add('is-hinted');
 }
 
 /**
@@ -2562,7 +2651,7 @@ const BASE_CANVAS = { width: 1920, height: 1080 };
  * exactly what mangles the Generation 1 frame (scaled but no longer centred),
  * which reads as "the picture is broken".
  */
-const BUILD = '1.20.0';
+const BUILD = '1.20.1';
 
 /** Everything that takes part in a broadcast belongs to the scaled canvas. */
 const FRAME_CHILDREN = [

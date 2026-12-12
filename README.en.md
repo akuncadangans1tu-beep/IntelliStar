@@ -136,9 +136,10 @@ enough.
 
 > Geolocation can fail even with permission granted: the browser blocks it when the page is
 > embedded in an iframe (for example a preview inside another app), and a computer with no system
-> location service reports *denied* even for an allowed site. The **My location** button then
-> offers an **Open in a new tab** link and the **Map** button is highlighted — one click on the map
-> is enough, with no permission involved.
+> location service reports *denied* even for an allowed site. **My location** now tries twice (a
+> coarse network fix, then a fresh accurate one), then **estimates the city from the connection
+> (IP)** with no permission at all and says so. If the network is unreachable too, the error carries
+> a **Map** button (one click) plus an **Open in a new tab** link for the iframe case.
 
 While the broadcast is running:
 
