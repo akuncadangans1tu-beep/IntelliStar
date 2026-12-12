@@ -42,6 +42,14 @@ export const TTS_VOICES = [
 
 export const OFF_VOICE = TTS_VOICES[0];
 
+/**
+ * How long the player waits before asking a voice service that just failed for
+ * audio again. Without it every page of the show fired its own request, so an
+ * offline device or a blocked endpoint produced a failure — and an error notice
+ * — on all twelve pages of the loop instead of once.
+ */
+export const VOICE_RETRY_MS = 120000;
+
 export function voiceById(id) {
   return catalog.find((voice) => voice.id === id) || OFF_VOICE;
 }
@@ -482,6 +490,8 @@ export class Speech {
     this.rateCharsPerSecond = null;
     this.latencyMs = null;
     this.chunkTimeoutMs = 20000;
+    /* Set when a script fails outright; speak() stays quiet until it passes. */
+    this.retryAt = 0;
     this.onStart = onStart || (() => {});
     this.onEnd = onEnd || (() => {});
     this.onError = onError || (() => {});
@@ -509,6 +519,7 @@ export class Speech {
    */
   speak(text) {
     if (!this.enabled) return Promise.resolve(false);
+    if (Date.now() < this.retryAt) return Promise.resolve(false);
     const chunks = chunkText(text, chunkLimitFor(this.voice));
     if (!chunks.length) return Promise.resolve(false);
     this.cancel();
@@ -658,7 +669,7 @@ export class Speech {
    * started while the current chunk is still playing.
    */
   prefetch(text) {
-    if (!text) return;
+    if (!text || Date.now() < this.retryAt) return;
     const chunks = chunkText(text, chunkLimitFor(this.voice));
     if (!chunks.length) return;
     if (this.voice.cloud) {
@@ -717,10 +728,11 @@ export class Speech {
         this.learn(chunk.length, stats);
       } catch (error) {
         failed = true;
-        this.onError(error);
         // The very first chunk failing means the service is unreachable, so
         // there is no point in going on. A later chunk failing (a 403 or a
         // dropped connection) should not swallow the rest of the script.
+        if (index === 0) this.retryAt = Date.now() + VOICE_RETRY_MS;
+        this.onError(error);
         if (index === 0) break;
       }
       if (token !== this.token) return;

@@ -73,7 +73,7 @@ const STRINGS = {
     'perf.autoLite':
       'Mode ringan diaktifkan otomatis karena perangkat ini tersendat. Bisa dimatikan di Opsi lanjutan.',
     'tts.unavailable':
-      'Narasi suara tidak tersedia saat ini. Layanan suara tidak merespons.',
+      'Narasi suara tidak dapat diputar: layanan suara tidak terjangkau (jaringan diblokir?). Siaran tetap berjalan tanpa narasi dan akan mencoba lagi nanti.',
     'setup.advanced': 'Opsi lanjutan',
     'setup.greeting': 'Teks sapaan',
     'setup.crawl': 'Teks berjalan (crawl)',
@@ -302,6 +302,8 @@ const STRINGS = {
     'run.loopOn': 'Pengulangan diaktifkan',
     'run.loopOff': 'Pengulangan dimatikan',
     'run.demoBadge': 'MODE DEMO · DATA CONTOH',
+    'run.demoHint':
+      'Data cuaca langsung tidak dapat diambil, jadi siaran memakai contoh. Periksa koneksi internet atau pemblokir iklan, lalu muat ulang halaman.',
     'run.liveBadge': 'DATA LANGSUNG',
     'run.paused': 'Tayangan dijeda',
     'run.resumed': 'Tayangan dilanjutkan',
@@ -431,7 +433,7 @@ const STRINGS = {
     'tts.airUnavailable': 'Air quality data is not available for this location yet.',
     'perf.autoLite':
       'Lite mode turned itself on because this device was dropping frames. You can switch it off in Advanced options.',
-    'tts.unavailable': 'Voice narration is unavailable right now. The voice service did not respond.',
+    'tts.unavailable': 'Voice narration could not play: the voice service is unreachable (blocked network?). The broadcast keeps going without it and will try again later.',
     'setup.advanced': 'Advanced options',
     'setup.greeting': 'Greeting text',
     'setup.crawl': 'Crawl text',
@@ -647,6 +649,8 @@ const STRINGS = {
     'run.loopOn': 'Looping enabled',
     'run.loopOff': 'Looping disabled',
     'run.demoBadge': 'DEMO MODE · SAMPLE DATA',
+    'run.demoHint':
+      'Live weather data could not be fetched, so the broadcast is using sample data. Check the internet connection or an ad blocker, then reload the page.',
     'run.liveBadge': 'LIVE DATA',
     'run.paused': 'Playback paused',
     'run.resumed': 'Playback resumed',

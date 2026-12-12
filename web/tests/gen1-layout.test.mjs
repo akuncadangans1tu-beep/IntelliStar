@@ -114,18 +114,48 @@ test('the segment strip is gone in this skin only', () => {
   assert.ok(!/body\.visual-(classic|xd)\s+#timeline-container[^{]*\{[^}]*display\s*:\s*none/.test(shared));
 });
 
-test('the network mark stays inside the panel', () => {
+test('reading labels step down so the long translations fit', async () => {
+  // "JARAK PANDANG" and "HEMBUSAN" are wider than the column left next to the
+  // value at the 60px the shared stylesheet sets, and the browser cut them
+  // mid-word. The label column is pinned below the reading size instead.
+  const conditions = await readFile(new URL('../css/currentconditions.css', import.meta.url), 'utf8')
+    .then(stripComments);
+  const base = number(value(block(conditions, '.cc-text'), 'font-size'));
+  const label = number(value(block(GEN1, 'body.visual-gen1 #current-page .cc-text.cc-left'), 'font-size'));
+
+  assert.ok(base > 0, 'the shared stylesheet sizes the readings');
+  assert.ok(label > 0, 'generation 1 sizes the labels');
+  assert.ok(label < base, 'a label is set below its reading');
+  assert.ok(label >= 40, 'and stays legible');
+});
+
+test('the seven day header clears the place strip', () => {
+  // An id may not start with a digit: the old `#7day-page` rule was dropped by
+  // every browser, so the page kept the generic box and the strip sliced the
+  // tops off the day names.
+  assert.ok(!/#7day-page/.test(GEN1), 'no selector starts with a digit');
+  const rule = block(GEN1, 'body.visual-gen1 [id="7day-page"] .page-content-container');
+  assert.ok(rule, 'the seven day box is styled');
+  assert.match(value(rule, 'background-image'), /7_day_box\.png/, 'with its own artwork');
+  assert.ok(number(value(rule, 'padding-top')) >= 20, 'and the cards start below the strip');
+});
+
+test('the network mark sits in the lower display line', () => {
+  // It used to hang at the bottom right of the picture, which was empty sky
+  // while the box was 1235px wide. With the box filling the frame that corner
+  // is product, so the mark moved into the blue lower display line.
   const logo = block(GEN1, 'body.visual-gen1 #gen1-logo');
-  const scale = number(value(block(GEN1, 'body.visual-gen1'), '--gen1-panel-scale'));
-  const frame = block(GEN1, 'body.visual-gen1 #content-frame');
-  const frameTop = number(value(frame, 'top'));
+  const bar = block(GEN1, 'body.visual-gen1 #crawler-container');
+  const barTop = number(value(bar, 'top'));
+  const barHeight = number(value(bar, 'height'));
 
   const top = number(value(logo, 'top'));
   const size = number(value(logo, 'height'));
   const right = number(value(logo, 'right'));
 
-  assert.ok(top >= frameTop, 'inside the panel vertically');
-  assert.ok(top + size <= frameTop + CONTENT_BOTTOM * scale + 1, 'and above the panel bottom');
+  assert.ok(top >= barTop, 'inside the lower display line');
+  assert.ok(top + size <= barTop + barHeight, 'and inside its blue band');
   assert.ok(right + size < STAGE.width / 2, 'near the right edge');
-  assert.ok(size > 90, 'it grows with the panel');
+  assert.ok(size <= 60, 'small enough not to cover the product');
+  assert.ok(Number(value(logo, 'z-index')) > 0, 'painted over the line');
 });

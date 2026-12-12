@@ -150,8 +150,13 @@ body.visual-gen1 #tomorrow-night-page .page-content-container {
   background-image: url("../images/gen1/daypart_box.png");
 }
 
-body.visual-gen1 #7day-page .page-content-container {
+/* An id may not start with a digit in a CSS selector, so this rule used to be
+   dropped by the browser and the page kept the generic box. */
+body.visual-gen1 [id="7day-page"] .page-content-container {
   background-image: url("../images/gen1/7_day_box.png");
+  /* The place-name strip is drawn over the top of the box, so the day row has
+     to start below it — otherwise the strip cut the tops off SAB/MIN/SEN. */
+  padding-top: 27px;
 }
 
 body.visual-gen1 #almanac-page .page-content-container {
@@ -222,6 +227,13 @@ body.visual-gen1 .page-container .page-content-container .cc-text {
 
 body.visual-gen1 #cc-temperature-text {
   fill: #171717;
+}
+
+/* Reading labels sit one size below the readings themselves. At 60px the longer
+   Indonesian labels ("JARAK PANDANG", "HEMBUSAN") are wider than the column that
+   is left next to the value, and the browser sliced them mid-word. */
+body.visual-gen1 #current-page .cc-text.cc-left {
+  font-size: 48px;
 }
 
 body.visual-gen1 .page-container .shaded-page-content {
@@ -377,6 +389,29 @@ body.visual-gen1 #ldl-container.ldl-compact {
   gap: 18px;
 }
 
+/* Two steps down. The readings are set as label+value pairs at their own sizes,
+   so the generic `.ldl-compact .ldl-field` type does not reach them; without
+   these the bar kept its full type and "HEMBUSAN 20 km/jam" was cut to "20 k". */
+body.visual-gen1 #ldl-container.ldl-compact .ldl-label {
+  font-size: 17px;
+}
+
+body.visual-gen1 #ldl-container.ldl-compact .ldl-value {
+  font-size: 21px;
+}
+
+body.visual-gen1 #ldl-container.ldl-tight {
+  gap: 12px;
+}
+
+body.visual-gen1 #ldl-container.ldl-tight .ldl-label {
+  font-size: 15px;
+}
+
+body.visual-gen1 #ldl-container.ldl-tight .ldl-value {
+  font-size: 18px;
+}
+
 body.visual-gen1 .ldl-field {
   flex-direction: row;
   align-items: baseline;
@@ -483,14 +518,21 @@ body.visual-gen1 #content-container:not(.shown) ~ #content-frame #city-strip {
 /* The mark sits inside the panel's bottom-right corner, so it moves with the
    scaled box — 90 × 1.5 = 135px, ending just above the scaled panel's 877px
    bottom edge, 54px in from the right. */
+/* The mark sits at the right end of the lower display line, in the dark blue
+   band, next to the clock and temperature. It used to hang at the bottom right
+   of the picture, where it landed on top of the product (the air-quality source
+   line and the seven-day cards) once the box was widened to fill the frame. */
 body.visual-gen1 #gen1-logo {
   display: block;
   position: absolute;
   left: auto;
-  right: 54px;
-  top: 740px;
-  width: 135px;
-  height: 135px;
+  right: 46px;
+  top: 892px;
+  width: 46px;
+  height: 46px;
+  /* The lower display line comes later in the document, so the mark needs a
+     stacking order of its own to sit on top of it. */
+  z-index: 12;
   filter: drop-shadow(0 6px 14px rgba(4, 22, 40, 0.45));
 }
 

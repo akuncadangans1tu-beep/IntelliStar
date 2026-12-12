@@ -877,6 +877,11 @@ textarea.text-input {
   color: var(--ink);
   font-size: 12.5px;
   letter-spacing: 0.02em;
+  /* A notice that explains a failure is a sentence, not a label: let it wrap
+     instead of running off both sides of the screen. */
+  max-width: min(760px, calc(100vw - 48px));
+  line-height: 1.5;
+  text-align: center;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s ease, transform 0.2s ease;

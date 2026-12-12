@@ -96,11 +96,19 @@ const stage = {
 
 const music = new Music();
 
+/* A voice that cannot be reached used to raise this toast on every page of the
+   show, which looked like the whole broadcast was failing. The player already
+   stops asking for two minutes after the first failure (see tts.js), so one
+   notice per outage is enough. */
+let voiceWarningShown = false;
+
 const speech = new Speech({
   onStart: () => music.duck(true),
   onEnd: () => music.duck(false),
   onError: () => {
     music.duck(false);
+    if (voiceWarningShown) return;
+    voiceWarningShown = true;
     toast(t(state.lang, 'tts.unavailable'));
   },
 });
@@ -1530,13 +1538,23 @@ function buildCrawlText() {
   return parts.join('   •   ');
 }
 
+let demoNoticeShown = false;
+
 function showSourceBadge() {
   const badge = $('source-badge');
   if (!badge) return;
   badge.textContent = t(state.lang, state.demo ? 'run.demoBadge' : 'run.liveBadge');
+  // The badge only names the state; the notice says why it is showing and what
+  // to do about it. Once per session — the badge stays up for the whole show.
+  badge.title = state.demo ? t(state.lang, 'run.demoHint') : '';
   badge.classList.add('is-visible');
   if (!state.demo) {
     setTimeout(() => badge.classList.remove('is-visible'), 8000);
+    return;
+  }
+  if (!demoNoticeShown) {
+    demoNoticeShown = true;
+    toast(t(state.lang, 'run.demoHint'), 7000);
   }
 }
 
@@ -1562,11 +1580,42 @@ function updateGen1Labels() {
     const el = $(id);
     if (el && el.textContent !== label) el.textContent = label;
   }
+  fitLdlCity();
   const tempEl = $('ldl-temp');
   const temp = state.vm?.current?.temp;
   if (tempEl && temp !== undefined && temp !== null) {
     const text = `${temp}°`;
     if (tempEl.textContent !== text) tempEl.textContent = text;
+  }
+}
+
+/* Last name/width pair the place-name slot was fitted to. */
+let ldlCityFitted = null;
+
+/**
+ * The place name in the lower display line has a fixed slot. A long name was
+ * simply cut ("PALEMBA..."), which reads as a broken word rather than a name, so
+ * the type steps down until the whole name fits — down to a floor where it is
+ * still legible next to the "NOW" tab.
+ */
+function fitLdlCity() {
+  const city = $('ldl-city');
+  // The bar slides in and out by shrinking to zero width, so a measurement taken
+  // mid-transition reads 0 and would shrink the name to the floor. Wait for a
+  // real box instead of fitting against nothing.
+  if (!city || !city.clientWidth) return;
+  const text = city.textContent;
+  // Called from the one-second clock tick: only measure when the name or the
+  // slot width changed, otherwise this would force a reflow every second.
+  if (ldlCityFitted && ldlCityFitted.text === text && ldlCityFitted.width === city.clientWidth) return;
+  ldlCityFitted = { text, width: city.clientWidth };
+  city.style.fontSize = '';
+  if (city.scrollWidth <= city.clientWidth + 1) return;
+  const base = parseFloat(getComputedStyle(city).fontSize) || 34;
+  let size = base;
+  while (size > 20 && city.scrollWidth > city.clientWidth + 1) {
+    size -= 1;
+    city.style.fontSize = `${size}px`;
   }
 }
 
@@ -1779,14 +1828,14 @@ function animateCurrent(duration, token) {
   if (state.lite) {
     // Old GPUs spend the whole segment repainting text and SVG fills; show the
     // final values straight away instead of counting up frame by frame.
-    $('cc-temperature-text').textContent = String(Math.round(target));
+    $('cc-temperature-text').textContent = `${Math.round(target)}°`;
     $('cc-humidity').textContent = String(Math.round(Number(c.humidity)));
     $('cc-dewpoint').textContent = String(Math.round(Number(c.dew)));
     $('cc-visibility').textContent = formatVisibilityValue(visibilityTarget);
     $('cc-dial-color').style.fill = temperatureColor(target);
   } else {
     const start = Math.min(target - 15, target < 0 ? target : 0);
-    animateNumber($('cc-temperature-text'), start, target, 2400, token, (v) => String(Math.round(v)));
+    animateNumber($('cc-temperature-text'), start, target, 2400, token, (v) => `${Math.round(v)}°`);
 
     const dial = $('cc-dial-color');
     const dialStart = performance.now();
@@ -1860,10 +1909,17 @@ function renderLdl() {
 
   // Belt and braces: a very long translation could still overrun the bar, so if
   // the readings do not fit, step the type down instead of letting them clip.
+  // Both steps are measured from the full size: measuring while a step is still
+  // applied made the class flip back and forth on every rotation.
   const container = $('ldl-container');
   if (!container) return;
-  const overflows = container.scrollWidth > container.clientWidth + 2;
-  container.classList.toggle('ldl-compact', overflows);
+  container.classList.remove('ldl-compact', 'ldl-tight');
+  if (container.scrollWidth > container.clientWidth + 2) {
+    container.classList.add('ldl-compact');
+    if (container.scrollWidth > container.clientWidth + 2) {
+      container.classList.add('ldl-tight');
+    }
+  }
 }
 
 function startLdl() {
