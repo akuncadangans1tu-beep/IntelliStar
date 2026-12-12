@@ -1506,6 +1506,7 @@ function applyViewModel() {
   renderCurrent(vm);
   renderForecastPages(vm);
   renderOutlook(vm);
+  renderHourly(vm);
   renderAlmanac(vm);
   renderAir();
   renderAlerts();
@@ -1586,6 +1587,59 @@ function renderOutlook(vm) {
     const weekend = !Number.isNaN(date.getTime()) && (date.getDay() === 0 || date.getDay() === 6);
     container.style.backgroundColor = weekend ? 'transparent' : '';
   });
+}
+
+/**
+ * The hourly strip: hour, condition icon, temperature, chance of precipitation.
+ *
+ * The cells are built here rather than written into index.html so the count
+ * follows the data (a short forecast still fills the strip with what it has).
+ */
+function renderHourly(vm) {
+  const strip = $('hourly-strip');
+  if (!strip) return;
+  const cells = Array.isArray(vm.hourly) ? vm.hourly : [];
+  strip.textContent = '';
+  if (!cells.length) {
+    const empty = document.createElement('div');
+    empty.className = 'hourly-empty regular-text';
+    empty.textContent = t(state.lang, 'hourly.unavailable');
+    strip.appendChild(empty);
+    return;
+  }
+  for (const cell of cells) {
+    const item = document.createElement('div');
+    item.className = 'hourly-cell';
+
+    const hour = document.createElement('div');
+    hour.className = 'hourly-hour regular-text';
+    hour.textContent = cell.label;
+
+    const icon = document.createElement('div');
+    icon.className = 'hourly-icon';
+    icon.appendChild(pageIcon(cell.icon));
+
+    const temp = document.createElement('div');
+    temp.className = 'hourly-temp regular-text';
+    temp.textContent = cell.temp === '--' ? '--' : `${cell.temp}°`;
+
+    const pop = document.createElement('div');
+    pop.className = 'hourly-pop';
+    const bar = document.createElement('div');
+    bar.className = 'hourly-pop-bar';
+    const fill = document.createElement('div');
+    fill.className = 'hourly-pop-fill';
+    // The column grows out of the floor: height, not width.
+    fill.style.height = `${cell.pop}%`;
+    bar.appendChild(fill);
+    const label = document.createElement('div');
+    label.className = 'hourly-pop-text';
+    label.textContent = `${cell.pop}%`;
+    pop.append(bar, label);
+
+    item.append(hour, icon, temp, pop);
+    strip.appendChild(item);
+  }
 }
 
 function renderAlmanac(vm) {
@@ -2719,7 +2773,7 @@ const BASE_CANVAS = { width: 1920, height: 1080 };
  * exactly what mangles the Generation 1 frame (scaled but no longer centred),
  * which reads as "the picture is broken".
  */
-const BUILD = '1.21.5';
+const BUILD = '1.22.0';
 
 /** Everything that takes part in a broadcast belongs to the scaled canvas. */
 const FRAME_CHILDREN = [

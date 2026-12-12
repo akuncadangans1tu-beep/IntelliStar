@@ -430,6 +430,58 @@ export function buildAirQuality(payload, { lang = 'id' } = {}) {
   };
 }
 
+/* ------------------------------------------------------------------ *
+ * Hourly strip
+ * ------------------------------------------------------------------ */
+
+/**
+ * The next `count` hours, ready for the on-air "Hourly" product.
+ *
+ * Open-Meteo already returns the whole series; the emulator only ever used the
+ * single entry nearest "now". This turns the rest into the strip the reference
+ * package airs: hour, icon, temperature and chance of precipitation.
+ *
+ * @param {object} raw Open-Meteo forecast payload (or the demo equivalent)
+ * @param {{lang?: string, units?: string, count?: number, start?: number}} opts
+ */
+export function buildHourly(raw, { lang = 'id', units = 'metric', count = 12, start = null } = {}) {
+  const times = raw?.hourly?.time;
+  if (!Array.isArray(times) || times.length === 0) return [];
+  const from = Number.isFinite(start) ? start : Math.max(hourIndex(raw), 0);
+  const cells = [];
+  for (let i = from; i < times.length && cells.length < count; i += 1) {
+    const stamp = String(times[i]);
+    const hour = Number(stamp.slice(11, 13));
+    if (!Number.isFinite(hour)) continue;
+    const code = normalizeCode(raw?.hourly?.weather_code?.[i]) ?? 3;
+    const tempC = hourlyAt(raw, 'temperature_2m', i);
+    const pop = Math.round(hourlyAt(raw, 'precipitation_probability', i) ?? 0);
+    const dayFlag = raw?.hourly?.is_day?.[i];
+    const isDay = dayFlag === undefined ? true : Boolean(dayFlag);
+    cells.push({
+      time: stamp,
+      hour,
+      label: hourLabel(hour, lang),
+      code,
+      text: conditionText(code, lang),
+      icon: conditionIcon(code, isDay),
+      isDay,
+      tempC: Number.isFinite(tempC) ? tempC : null,
+      temp: Number.isFinite(tempC) ? formatTemp(tempC, units, { withDegree: false }) : '--',
+      pop: Math.min(100, Math.max(0, pop)),
+    });
+  }
+  return cells;
+}
+
+/** "2 PM" in English, 24-hour elsewhere — how each market writes its hours. */
+export function hourLabel(hour, lang = 'id') {
+  if (lang !== 'en') return String(hour).padStart(2, '0');
+  const suffix = hour < 12 ? 'AM' : 'PM';
+  const twelve = hour % 12 === 0 ? 12 : hour % 12;
+  return `${twelve} ${suffix}`;
+}
+
 export function buildViewModel(raw, opts = {}) {
   const lang = opts.lang === 'en' ? 'en' : 'id';
   const units = opts.units === 'imperial' ? 'imperial' : 'metric';
@@ -617,6 +669,7 @@ export function buildViewModel(raw, opts = {}) {
     tomorrow: tomorrowModel,
     tomorrowNight: tomorrowNightModel,
     almanac: buildAlmanac(raw, { lang, units }),
+    hourly: buildHourly(raw, { lang, units, count: 12 }),
     updated: new Date(),
     timezone: place.timezone,
     offsetSeconds: place.offsetSeconds,

@@ -17,36 +17,37 @@
   <meta name="description" content="IntelliStar — emulator prakiraan cuaca lokal (Local on the 8s) dengan dukungan bahasa Indonesia dan cuaca untuk lokasi mana pun.">
   <link rel="shortcut icon" type="image/png" href="assets/logos/favicon.png">
 
-  <link rel="stylesheet" href="css/text.css?v=1.21.5">
-  <link rel="stylesheet" href="css/style.css?v=1.21.5">
-  <link rel="stylesheet" href="css/page.css?v=1.21.5">
-  <link rel="stylesheet" href="css/alert.css?v=1.21.5">
-  <link rel="stylesheet" href="css/background.css?v=1.21.5">
-  <link rel="stylesheet" href="css/crawl.css?v=1.21.5">
-  <link rel="stylesheet" href="css/currentconditions.css?v=1.21.5">
-  <link rel="stylesheet" href="css/almanac.css?v=1.21.5">
-  <link rel="stylesheet" href="css/air.css?v=1.21.5">
-  <link rel="stylesheet" href="css/forecast.css?v=1.21.5">
-  <link rel="stylesheet" href="css/greeting.css?v=1.21.5">
-  <link rel="stylesheet" href="css/infobar.css?v=1.21.5">
-  <link rel="stylesheet" href="css/outlook.css?v=1.21.5">
-  <link rel="stylesheet" href="css/radar.css?v=1.21.5">
-  <link rel="stylesheet" href="css/regional.css?v=1.21.5">
-  <link rel="stylesheet" href="css/timeline.css?v=1.21.5">
-  <link rel="stylesheet" href="css/amazing.css?v=1.21.5">
-  <link rel="stylesheet" href="css/updated.css?v=1.21.5">
-  <link rel="stylesheet" href="css/scene.css?v=1.21.5">
-  <link rel="stylesheet" href="css/setup.css?v=1.21.5">
-  <link rel="stylesheet" href="css/mappicker.css?v=1.21.5">
-  <link rel="stylesheet" href="css/extras.css?v=1.21.5">
-  <link rel="stylesheet" href="css/record.css?v=1.21.5">
-  <link rel="stylesheet" href="css/lite.css?v=1.21.5">
+  <link rel="stylesheet" href="css/text.css?v=1.22.0">
+  <link rel="stylesheet" href="css/style.css?v=1.22.0">
+  <link rel="stylesheet" href="css/page.css?v=1.22.0">
+  <link rel="stylesheet" href="css/alert.css?v=1.22.0">
+  <link rel="stylesheet" href="css/background.css?v=1.22.0">
+  <link rel="stylesheet" href="css/crawl.css?v=1.22.0">
+  <link rel="stylesheet" href="css/currentconditions.css?v=1.22.0">
+  <link rel="stylesheet" href="css/almanac.css?v=1.22.0">
+  <link rel="stylesheet" href="css/air.css?v=1.22.0">
+  <link rel="stylesheet" href="css/forecast.css?v=1.22.0">
+  <link rel="stylesheet" href="css/greeting.css?v=1.22.0">
+  <link rel="stylesheet" href="css/infobar.css?v=1.22.0">
+  <link rel="stylesheet" href="css/outlook.css?v=1.22.0">
+  <link rel="stylesheet" href="css/hourly.css?v=1.22.0">
+  <link rel="stylesheet" href="css/radar.css?v=1.22.0">
+  <link rel="stylesheet" href="css/regional.css?v=1.22.0">
+  <link rel="stylesheet" href="css/timeline.css?v=1.22.0">
+  <link rel="stylesheet" href="css/amazing.css?v=1.22.0">
+  <link rel="stylesheet" href="css/updated.css?v=1.22.0">
+  <link rel="stylesheet" href="css/scene.css?v=1.22.0">
+  <link rel="stylesheet" href="css/setup.css?v=1.22.0">
+  <link rel="stylesheet" href="css/mappicker.css?v=1.22.0">
+  <link rel="stylesheet" href="css/extras.css?v=1.22.0">
+  <link rel="stylesheet" href="css/record.css?v=1.22.0">
+  <link rel="stylesheet" href="css/lite.css?v=1.22.0">
   <!-- The IntelliStar 2 XD skin. Every rule is scoped to body.visual-xd, so the
        classic look is untouched when the other option is chosen. -->
-  <link rel="stylesheet" href="css/xd.css?v=1.21.5">
+  <link rel="stylesheet" href="css/xd.css?v=1.22.0">
   <!-- The IntelliStar 1 skin, also scoped to a body class. -->
-  <link rel="stylesheet" href="css/gen1.css?v=1.21.5">
-  <link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=1.21.5">
+  <link rel="stylesheet" href="css/gen1.css?v=1.22.0">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=1.22.0">
 
   <title>IntelliStar · Local on the 8s</title>
 </head>
@@ -270,6 +271,18 @@
       </div>
 
       <!-- Radar Page -->
+      <!-- Hourly strip: the classic "next 12 hours" product. The cells are
+           built in app.js from vm.hourly, so the count can change without
+           touching the markup. -->
+      <div id="hourly-page" class="page-container regular-page-container">
+        <div>
+          <div class="page-title-bar regular-text" data-i18n="page.hourly">Prakiraan Per Jam</div>
+        </div>
+        <div class="page-content-container">
+          <div id="hourly-strip" class="hourly-strip"></div>
+        </div>
+      </div>
+
       <div id="radar-page" class="page-container regular-page-container">
         <div class="page-title-bar regular-text">
           <div style="display: inline-block" data-i18n="page.radar">Radar 2 Jam</div>
@@ -647,7 +660,7 @@
         <span class="console-state"><i aria-hidden="true"></i><span data-i18n="setup.ready">SIAP</span></span>
         <!-- Build stamp: a stale copy of the page is otherwise impossible to
              tell apart from a bug that was never fixed. -->
-        <span class="console-build" id="build-stamp">v1.21.5</span>
+        <span class="console-build" id="build-stamp">v1.22.0</span>
       </div>
 
       <header class="setup-header">
@@ -924,7 +937,7 @@
 
   <!-- Leaflet is injected by radar.js the first time a radar page is shown,
        so the setup screen stays light on old devices. -->
-  <script type="module" src="js/app.js?v=1.21.5"></script>
+  <script type="module" src="js/app.js?v=1.22.0"></script>
 </body>
 
 </html>

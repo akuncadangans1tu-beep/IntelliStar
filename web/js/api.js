@@ -44,6 +44,8 @@ const FORECAST_FIELDS = {
     'precipitation_probability',
     'precipitation',
     'weather_code',
+    // Without this the hourly strip cannot tell a 6 AM icon from a 10 PM one.
+    'is_day',
     'visibility',
     'wind_speed_10m',
     'wind_gusts_10m',
