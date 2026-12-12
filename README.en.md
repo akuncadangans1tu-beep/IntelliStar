@@ -384,6 +384,12 @@ What the tests cover:
 - Recording uses the browser's screen capture: current Chrome/Edge/Firefox support it, and audio
   only comes through when "Share tab audio" is ticked in the picker. Safari's MediaRecorder is
   limited to MP4. When a browser supports none of it, the record button is hidden.
+- Chrome leaves **the tab you are on** out of the picker unless it is asked for; the app now asks
+  (`selfBrowserSurface: "include"`, `preferCurrentTab`), so the IntelliStar tab is listed and
+  pre-selected.
+- A page inside an **iframe** may not use screen capture at all unless the embedder sets
+  `allow="display-capture"`; without it the picker **never opens**. The record panel says so and
+  offers a one-click **Open in a new tab** instead of a button that looks dead.
 - The live stream needs **ffmpeg** and **Chromium/Chrome** on the machine running `stream.py`. Neither is a Python dependency, so the plain `Dockerfile` image does not include them (use `Dockerfile.stream`). The stream carries video only — narration audio is not broadcast.
 - Voice narration uses three public keyless services. The main one, Microsoft Edge's neural
   voices, is an internal Microsoft service (not an official API) and can change at any time, so

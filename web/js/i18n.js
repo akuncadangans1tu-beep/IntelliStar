@@ -332,6 +332,12 @@ const STRINGS = {
     'record.errCancelled': 'Perekaman dibatalkan.',
     'record.errEmpty': 'Rekaman kosong; tidak ada berkas yang disimpan.',
     'record.errGeneric': 'Perekaman gagal: {reason}',
+    'record.errOwnTab':
+      'Perekaman layar diblokir karena IntelliStar berjalan di dalam iframe (pratinjau). Buka di tab sendiri, lalu rekam dari sana — di tab sendiri pemilih tab muncul normal.',
+    'record.errNoSource':
+      'Peramban tidak memberikan sumber gambar. Pilih jendela atau tab, lalu coba lagi.',
+    'record.blockedNote': 'Terkunci di dalam iframe: buka di tab baru untuk merekam.',
+    'record.openTab': 'Buka di tab baru',
     'run.loopOn': 'Pengulangan diaktifkan',
     'run.loopOff': 'Pengulangan dimatikan',
     'run.demoBadge': 'MODE DEMO · DATA CONTOH',
@@ -712,6 +718,12 @@ const STRINGS = {
     'record.errCancelled': 'Recording cancelled.',
     'record.errEmpty': 'The recording was empty, so nothing was saved.',
     'record.errGeneric': 'Recording failed: {reason}',
+    'record.errOwnTab':
+      'Screen recording is blocked because IntelliStar is running inside an iframe (a preview). Open it in its own tab and record from there — the tab picker opens normally on a real tab.',
+    'record.errNoSource':
+      'The browser gave no picture source. Pick a window or a tab, then try again.',
+    'record.blockedNote': 'Locked inside an iframe: open it in a new tab to record.',
+    'record.openTab': 'Open in a new tab',
     'run.loopOn': 'Looping enabled',
     'run.loopOff': 'Looping disabled',
     'run.demoBadge': 'DEMO MODE · SAMPLE DATA',

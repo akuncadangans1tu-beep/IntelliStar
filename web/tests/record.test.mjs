@@ -9,7 +9,10 @@ import assert from 'node:assert/strict';
 import {
   BroadcastRecorder,
   RECORD_QUALITIES,
+  captureBlockedHere,
   captureConstraints,
+  describeCaptureFailure,
+  displayCaptureAllowed,
   cropBox,
   formatBytes,
   formatDuration,
@@ -75,6 +78,74 @@ test('the capture asks for the pixels the crop needs', () => {
   assert.ok(constraints.video.width.ideal >= 1280, 'never capture smaller than the preset');
   assert.equal(constraints.audio.echoCancellation, false, 'music must not be processed');
   assert.equal(constraints.audio.autoGainControl, false);
+});
+
+test('the picker is told to list this tab, not to hide it', () => {
+  // Chrome excludes the current tab from the picker unless asked, so the one
+  // surface a viewer wants to record was the one missing from the list.
+  const constraints = captureConstraints('1080', 30);
+  assert.equal(constraints.selfBrowserSurface, 'include');
+  assert.equal(constraints.preferCurrentTab, true);
+  assert.equal(constraints.surfaceSwitching, 'include');
+  assert.equal(constraints.systemAudio, 'include', 'or "share tab audio" never appears');
+});
+
+/* ---------------- embedded pages may not capture at all ---------------- */
+
+test('the permissions policy is asked before the picker', () => {
+  const allowed = { document: { featurePolicy: { allowsFeature: () => true } } };
+  const denied = { document: { featurePolicy: { allowsFeature: () => false } } };
+  assert.equal(displayCaptureAllowed(allowed), true);
+  assert.equal(displayCaptureAllowed(denied), false);
+  // No policy object (Node, old browsers): let the API decide.
+  assert.equal(displayCaptureAllowed({}), true);
+  assert.equal(displayCaptureAllowed({ document: {} }), true);
+});
+
+test('a blocked embedder is recognised as such', () => {
+  const frame = { self: {}, top: {}, document: { featurePolicy: { allowsFeature: () => false } } };
+  assert.notEqual(frame.self, frame.top);
+  assert.equal(captureBlockedHere(frame), true);
+  // A top-level page is never "blocked by an embedder", whatever the policy says.
+  const top = { self: frame.self, top: frame.self, document: frame.document };
+  assert.equal(captureBlockedHere(top), false);
+});
+
+test('a refused capture says which kind of refusal it was', () => {
+  const embedded = { self: {}, top: {} };
+  const top = { self: {}, top: null };
+  top.top = top.self;
+  assert.equal(
+    describeCaptureFailure({ name: 'NotAllowedError' }, embedded),
+    'needs-own-tab',
+    'no picker ever opened inside a blocked iframe',
+  );
+  assert.match(
+    describeCaptureFailure({ name: 'NotAllowedError', message: 'Permission denied' }, top),
+    /^cancelled/,
+    'a dismissed picker is a cancel, not a broken browser',
+  );
+  assert.equal(describeCaptureFailure({ name: 'NotReadableError' }, top), 'no-source');
+  assert.equal(describeCaptureFailure({ name: 'SecurityError' }, top), 'insecure');
+  assert.equal(describeCaptureFailure({ name: 'NotSupportedError' }, top), 'unsupported');
+});
+
+test('a blocked page never even calls getDisplayMedia', async () => {
+  let called = 0;
+  const rec = new BroadcastRecorder({
+    env: {
+      MediaRecorder: function MediaRecorder() {},
+      MediaStream: function MediaStream() {},
+      self: {},
+      top: {},
+      document: { featurePolicy: { allowsFeature: () => false } },
+      navigator: { mediaDevices: { getDisplayMedia: async () => { called += 1; } } },
+      setInterval: globalThis.setInterval,
+      clearInterval: globalThis.clearInterval,
+    },
+  });
+  await assert.rejects(() => rec.start({ mode: 'video' }), /needs-own-tab/);
+  assert.equal(called, 0);
 });
 
 test('the crop maps the broadcast frame onto the captured picture', () => {
