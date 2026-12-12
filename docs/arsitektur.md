@@ -454,6 +454,45 @@ ali-alih menampilkan kontrol yang mati.
 browser bisa bercampur dengan markup baru dan membuat perbaikan tata letak terlihat tidak
 jalan.
 
+### Langit yang mengikuti kondisi (Visual Hitam & Putih)
+
+Dulu latar tayangan adalah **satu** foto (`landscape.jpg`) untuk semua keadaan,
+jadi halaman badai muncul di atas lembah yang cerah dan halaman "Malam Ini"
+tampil di bawah langit tengah hari. Sekarang langitnya foto yang mengikuti
+kondisi halaman yang sedang tampil (`web/js/scene.js`):
+
+| kondisi | siang | malam |
+| --- | --- | --- |
+| cerah | `clear-day` | `clear-night` |
+| berawan sebagian (kode 1–2) | `partly-day` | `overcast-night` |
+| mendung (kode 3) | `overcast-day` | `overcast-night` |
+| hujan / hujan es | `rain-day` | `overcast-night` + garis hujan |
+| badai | `storm-day` | `overcast-night` + garis hujan |
+| salju | `snow-day` | `snow-day` (digelapkan) |
+| kabut | `fog-day` | `overcast-night` |
+
+![Sembilan foto langit](../docs/scene-photos.jpg)
+
+
+- `sceneSubjectFor(vm, segmentId)` memilih kondisi tiap halaman: produk siang
+  (`today`, `tomorrow`, `outlook`) tetap siang walau tayangan malam, sedangkan
+  `tonight`/`tomorrowNight` memakai frame malam — persis rundown aslinya.
+  `playSegments()` memanggil `applyScene()` sebelum halaman tampil.
+- Dua lapisan `.scene-photo` bergantian dengan transisi opasitas 900 ms; satu
+  lapisan saja akan berkedip karena `background-image` tidak bisa dianimasikan.
+  Gambar di-`decode()` dulu supaya frame setengah jadi tidak sempat terlihat.
+- Foto siang yang dipakai malam diberi `data-tone="dusk"` (brightness 0.5),
+  jadi tidak ada lagi "tengah hari" di belakang halaman malam.
+- Di atas foto ada **scrim** (`.scene-sky`) dan vignette: putihnya teks tetap
+  terbaca tanpa mengubur fotonya. Panel Visual Hitam dinaikkan ke 0.7 karena
+  foto cerah membuat panel 0.62 terasa pudar.
+- Lapisan matahari dan awan buatan CSS dibuang — fotonya sudah punya keduanya;
+  garis hujan tetap ada karena hanya itu yang memberi gerak.
+- Mode ringan mematikan transisi (potong langsung) tapi mempertahankan filter
+  nada, kalau tidak halaman malam akan berlatar foto siang.
+- Generasi 1 tidak tersentuh: `body.visual-gen1 .scene-photo { display: none }`
+  karena langitnya memang digambar sendiri (langit datar, bukan foto).
+
 ### Tiga visual (Hitam, Putih, Generasi 1)
 
 Ketiga visual memakai DOM, animasi, dan data yang sama; yang berbeda hanya lapisan CSS. Tiap skin
@@ -467,11 +506,9 @@ mengubah yang lain:
 - **Generasi 1** (`body.visual-gen1`, paket `intellistar-32` / IntelliStar 1): urutannya mengikuti
   frame siaran aslinya — langit terang (`assets/backgrounds/gen1-sky.jpg`), judul produk putih di
   atas foto dengan garis putih di bawahnya, **strip nama kota** (`#city-strip`, kaca biru muda
-  bertulisan gelap), lalu panel produk dari gambar asli repo rujukan. Kepala tetap **65 px** seperti
-  aslinya — 40 px judul + 25 px strip kota — supaya tinggi isi halaman (525 px) tidak berubah dan
-  tata letak di dalam setiap produk (`.radar-container` 525 px, `.regional-container` 525 px) tetap
-  pas. Panel
-    `nws_headlines_box`), dengan band bawaan gambar digeser keluar
+  bertulisan gelap), lalu panel produk dari gambar asli repo rujukan (kotak per produk: `current_box`,
+  `text_forecast_box`, `daypart_box`, `7_day_box`, `alm_climo_box`, `aq_1_box`,
+  `nws_headlines_box`), dengan band bawaan gambar digeser keluar
   (`background-position: 0 -60px`) karena nama kota sudah punya strip sendiri; peta radar/regional
   dibuat mengisi seluruh badan produk (`top: 0; height: 100%`). Teks isi `#171717` dengan Helvetica bold.
   Baris bawah: LDL biru (`blueldl.png`) berisi tab **NOW**, nama kota, bacaan sebaris
@@ -481,6 +518,16 @@ mengubah yang lain:
   (latar langit buatan sendiri, tetap MIT); kodenya tetap MIT. Warna dan geometri diambil dari `webroot/css/intellistar-32-2009.css` dan
   `webroot/images/boxes/*.png` milik [MistWeatherMedia/intellistar-1](https://github.com/MistWeatherMedia/intellistar-1).
 
+  **Panel mengisi layar.** Kotak produk 1235×590 dulu diletakkan di `left: 150px` pada panggung
+  1920 — sisa 535 px langit kosong di kanan, dan isinya terlihat berat ke kiri. Sekarang
+  `#content-frame` diskalakan `1.5` (`--gen1-panel-scale`) dan dipusatkan (`left: 50%` +
+  `translateX(-50%)`, origin `50% 0`): 1852 px lebar (96%), 885 px tinggi, mulai 30 px dari atas.
+  Yang berubah hanya faktor skala; setiap offset di dalam produk — lingkaran kondisi, kartu tujuh
+  hari, peta — tetap di tempat yang dirancang, hanya ikut membesar. Baris crawl memakai skala yang
+  sama lalu diletakkan tepat di bawah panel (`top: 884px`), jadi lebarnya selalu sama dengan panel
+  dan logo TWC duduk di sudut kanan bawahnya. Strip segmen (`#timeline-container`, tab
+  *Radar / Regional / Tonight* berikut progress bar) **disembunyikan** di skin ini: frame rujukan
+  hanya punya judul, strip kota, panel, dan LDL — dan strip itu dulu menutupi slogan penutup.
 LDL dipakai bersama ketiga visual: `renderLdl()` menulis tiap bacaan sebagai
 `.ldl-label` + `.ldl-value`, jadi skin bisa menumpuk label kecil di atas angka besar (Generasi 1)
 atau menaruhnya sebaris (Hitam/Putih). Blok bacaan tidak boleh menyusut — dulu `max-width: 62%`
@@ -543,6 +590,43 @@ diganti tanpa memuat ulang, bahkan saat siaran berjalan. Styling kartu pemilih t
 - Blok observasi berganti tiap 4,2 s: suhu/terasa → lembap/titik embun →
   angin/hembusan → tekanan/jarak pandang. Timer dimatikan di `hideCrawl()` dan
   `resetStage()`.
+
+### Memilih lokasi: pencarian, geolokasi, peta
+
+Tiga jalan menuju tempat yang sama, karena masing-masing gagal di situasi yang
+berbeda:
+
+- **Pencarian** (`setup.locationPlaceholder`) — GeoNames/Open-Meteo/Photon, plus
+  daftar hasil kalau namanya ambigu. Butuh ejaan yang benar dan koneksi.
+- **Lokasi saya** (`#geo-btn`) — geolokasi peramban + reverse geocoding. Bisa
+  gagal karena izin, iframe, atau perangkat yang tidak punya posisi sama sekali
+  (layanan lokasi sistem mati: Chrome melaporkan *denied* walau situs sudah
+  diizinkan). Karena itu pesan `setup.geoBlocked` tidak lagi menyalahkan izin
+  situs, dan tombol peta diberi sorotan.
+- **Peta** (`#map-btn` → `js/mappicker.js`) — tidak butuh izin, tidak butuh
+  papan tombol. Klik peta atau geser pin; `describePoint()` mengubah titik itu
+  jadi nama: reverse geocoder dulu, lalu kota terdekat dari daftar bawaan
+  `places.js` bila jaraknya ≤ 45 km, dan kalau tidak ada, koordinatnya sendiri
+  (`2.991°S 104.757°E`) — prakiraan cuaca hanya perlu lat/lon, jadi pemilihan
+  tidak boleh gagal hanya karena geocoder mati.
+
+Leaflet dipakai bersama halaman radar (`ensureLeaflet()`) dan basemap-nya sama
+(Esri dark canvas tanpa kunci), jadi tidak ada muatan baru di layar awal:
+`vendor/leaflet` baru diunduh saat peta atau radar pertama kali diminta.
+Dialog hidup di dalam `#setup` supaya mewarisi palet konsol (variabel
+`--panel`, `--ink`, …) tanpa mendefinisikan ulang tema.
+
+### Tab "SEKARANG" di LDL Generasi 1
+
+Tab kiri LDL adalah kotak 76 px di frame rujukan — pas untuk "NOW", tidak untuk
+"Sekarang", apalagi "Maintenant". Dulu label diterjemahkan lalu melimpah keluar
+plat, dan karena warnanya `#00133a` di atas bar biru tua, yang terlihat hanya
+potongan kata: **"SEKAR"**. Sekarang plat memakai `width: auto` +
+`min-width: 76px` (padding 12 px, `overflow: hidden`), dan
+`syncLdlNowTab()` di `app.js` mengecilkan huruf bila label lebih lebar dari
+108 px lalu menggeser `#ldl-city` sejauh lebar plat + 14 px. Fungsi itu
+dipanggil dari `refreshI18n()` (ganti bahasa) dan `applyVisual()` (ganti skin),
+jadi tab selalu pas di bahasa mana pun.
 
 ### `js/tts.js`
 

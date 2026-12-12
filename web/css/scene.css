@@ -1,11 +1,20 @@
 /* ============================================================
-   Scene backgrounds — pure CSS, no external image needed.
-   A condition class is applied to #background-image:
-   scene-clear-day | scene-cloudy-day | scene-rain-day |
-   scene-storm | scene-night | scene-clear-night | scene-snow
+   Scene backgrounds — a photograph of the sky, plus the weather
+   that is happening in it.
+
+   Two stacked .scene-photo layers crossfade whenever the
+   conditions on screen change (scene.js decides which picture);
+   a scrim above them keeps white type readable over a bright sky,
+   and rain/snow particles add motion the photo cannot.
+
+   A condition class is applied to #background-image as well:
+   scene-clear-day | scene-cloudy-day | scene-rain-day | scene-storm |
+   scene-night | scene-snow | scene-rain-on
    ============================================================ */
 
 #background-image {
+  /* The landscape photograph stays underneath as the fallback for a device
+     that cannot load the per-condition frames. */
   background: #0d1a2b url(../assets/backgrounds/landscape.jpg) center center / cover no-repeat;
   overflow: hidden;
 }
@@ -16,31 +25,51 @@
   pointer-events: none;
 }
 
+/* ---------- The photographs ---------- */
+
+.scene-photo {
+  background-position: center center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+
+.scene-photo.is-live {
+  opacity: 1;
+}
+
+.scene-photo[data-tone="day"] {
+  filter: saturate(1.04);
+}
+
+/* Night pictures are graded already; a daytime frame standing in at night is
+   not, and would read as noon behind a "Tonight" page. */
+.scene-photo[data-tone="dusk"] {
+  filter: brightness(0.5) saturate(0.8) hue-rotate(-10deg);
+}
+
+.scene-photo[data-tone="night"] {
+  filter: saturate(0.95);
+}
+
+/* ---------- Scrim: readability over any photograph ---------- */
+
 .scene-sky {
-  background: linear-gradient(180deg, rgba(8, 20, 34, 0.58) 0%, rgba(18, 48, 78, 0.28) 50%, rgba(120, 160, 190, 0.14) 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(4, 11, 20, 0.66) 0%,
+    rgba(4, 11, 20, 0.3) 34%,
+    rgba(3, 9, 16, 0.34) 68%,
+    rgba(2, 6, 11, 0.64) 100%
+  );
   transition: background 1.2s ease;
 }
 
-/* Sun / moon glow */
-.scene-sun {
-  opacity: 0;
-  transition: opacity 1.2s ease, background 1.2s ease;
+.scene-vignette {
   background:
-    radial-gradient(circle at 76% 16%, rgba(255, 244, 214, 0.95) 0 2.2%, rgba(255, 236, 180, 0.55) 3.2%, rgba(255, 200, 120, 0.18) 9%, transparent 22%);
-}
-
-/* Soft cloud bank built from layered radial gradients */
-.scene-clouds {
-  opacity: 0;
-  transition: opacity 1.2s ease;
-  background-image:
-    radial-gradient(ellipse 38% 18% at 18% 24%, rgba(255, 255, 255, 0.20), transparent 70%),
-    radial-gradient(ellipse 30% 14% at 34% 18%, rgba(255, 255, 255, 0.16), transparent 72%),
-    radial-gradient(ellipse 45% 20% at 68% 30%, rgba(255, 255, 255, 0.14), transparent 74%),
-    radial-gradient(ellipse 34% 16% at 88% 20%, rgba(255, 255, 255, 0.10), transparent 72%),
-    radial-gradient(ellipse 60% 24% at 52% 48%, rgba(255, 255, 255, 0.06), transparent 76%);
-  animation: scene-drift 90s linear infinite alternate;
-  filter: blur(2px);
+    radial-gradient(ellipse at center, transparent 46%, rgba(3, 8, 15, 0.5) 100%),
+    linear-gradient(180deg, rgba(4, 10, 18, 0.22), transparent 30%, rgba(3, 7, 12, 0.4));
 }
 
 /* Rain streaks */
@@ -58,95 +87,90 @@
   transform: scale(1.05);
 }
 
-.scene-vignette {
-  background:
-    radial-gradient(ellipse at center, transparent 40%, rgba(3, 8, 15, 0.55) 100%),
-    linear-gradient(180deg, rgba(4, 10, 18, 0.35), transparent 35%, rgba(3, 7, 12, 0.55));
-}
-
 /* ---------- Day, clear ---------- */
 .scene-clear-day .scene-sky {
-  background: linear-gradient(180deg, rgba(8, 38, 74, 0.5) 0%, rgba(30, 92, 146, 0.22) 45%, rgba(150, 196, 228, 0.1) 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(3, 14, 30, 0.6) 0%,
+    rgba(4, 12, 22, 0.24) 36%,
+    rgba(3, 9, 16, 0.3) 70%,
+    rgba(2, 6, 11, 0.62) 100%
+  );
 }
-.scene-clear-day .scene-sun { opacity: 1; }
-.scene-clear-day .scene-clouds { opacity: 0.55; }
 
 /* ---------- Day, cloudy ---------- */
 .scene-cloudy-day .scene-sky {
-  background: linear-gradient(180deg, rgba(24, 38, 54, 0.72) 0%, rgba(75, 100, 124, 0.5) 50%, rgba(160, 180, 196, 0.38) 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(12, 20, 30, 0.7) 0%,
+    rgba(10, 20, 30, 0.42) 38%,
+    rgba(6, 13, 21, 0.42) 70%,
+    rgba(3, 8, 14, 0.66) 100%
+  );
 }
-.scene-cloudy-day .scene-clouds { opacity: 0.95; }
-.scene-cloudy-day .scene-sun { opacity: 0.25; }
 
 /* ---------- Day, rain ---------- */
 .scene-rain-day .scene-sky {
-  background: linear-gradient(180deg, rgba(10, 20, 28, 0.86) 0%, rgba(42, 66, 80, 0.68) 50%, rgba(86, 110, 120, 0.56) 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(6, 11, 17, 0.78) 0%,
+    rgba(9, 17, 25, 0.56) 40%,
+    rgba(7, 14, 22, 0.5) 72%,
+    rgba(3, 7, 12, 0.72) 100%
+  );
 }
-.scene-rain-day .scene-clouds { opacity: 1; filter: blur(3px) brightness(0.8); }
-.scene-rain-day .scene-rain { opacity: 0.75; }
+.scene-rain-day .scene-rain {
+  opacity: 0.7;
+}
 
 /* ---------- Storm ---------- */
 .scene-storm .scene-sky {
-  background: linear-gradient(180deg, rgba(5, 5, 9, 0.9) 0%, rgba(27, 22, 40, 0.78) 45%, rgba(50, 44, 62, 0.7) 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(4, 4, 8, 0.82) 0%,
+    rgba(10, 8, 16, 0.62) 42%,
+    rgba(8, 10, 16, 0.58) 74%,
+    rgba(2, 4, 8, 0.8) 100%
+  );
 }
-.scene-storm .scene-clouds {
-  opacity: 1;
-  filter: blur(4px) brightness(0.55);
-  animation-duration: 32s;
+.scene-storm .scene-rain {
+  opacity: 0.9;
 }
-.scene-storm .scene-rain { opacity: 0.95; }
-.scene-storm .scene-vignette { background: radial-gradient(ellipse at center, transparent 30%, rgba(0, 0, 0, 0.75) 100%); }
+.scene-storm .scene-vignette {
+  background: radial-gradient(ellipse at center, transparent 32%, rgba(0, 0, 0, 0.72) 100%);
+}
 
 /* ---------- Night ---------- */
 .scene-night .scene-sky,
 .scene-clear-night .scene-sky {
-  background: linear-gradient(180deg, rgba(2, 5, 10, 0.9) 0%, rgba(5, 14, 30, 0.82) 42%, rgba(14, 32, 54, 0.74) 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(2, 5, 11, 0.72) 0%,
+    rgba(3, 8, 16, 0.44) 42%,
+    rgba(3, 9, 18, 0.5) 74%,
+    rgba(1, 4, 9, 0.78) 100%
+  );
 }
-.scene-night .scene-sun,
-.scene-clear-night .scene-sun {
-  opacity: 1;
-  background:
-    radial-gradient(circle at 78% 15%, rgba(238, 244, 255, 0.95) 0 1.6%, rgba(210, 226, 255, 0.35) 2.6%, transparent 9%),
-    radial-gradient(ellipse 60% 40% at 78% 15%, rgba(120, 160, 220, 0.13), transparent 70%);
+.scene-night.scene-rain-on .scene-rain {
+  opacity: 0.55;
 }
-.scene-night .scene-clouds,
-.scene-clear-night .scene-clouds { opacity: 0.35; }
-.scene-night.scene-rain-on .scene-rain { opacity: 0.55; }
 
 /* ---------- Snow ---------- */
 .scene-snow .scene-sky {
-  background: linear-gradient(180deg, rgba(24, 36, 48, 0.78) 0%, rgba(70, 92, 108, 0.62) 50%, rgba(170, 190, 202, 0.5) 100%);
-}
-.scene-snow .scene-clouds { opacity: 1; }
-.scene-night.scene-snow .scene-sky {
-  background: linear-gradient(180deg, rgba(4, 8, 14, 0.9) 0%, rgba(18, 34, 50, 0.82) 55%, rgba(54, 74, 92, 0.72) 100%);
-}
-.scene-night.scene-snow .scene-clouds { opacity: 0.4; }
-.scene-snow .scene-rain {
-  opacity: 0.35;
-  background-image:
-    radial-gradient(circle, rgba(255, 255, 255, 0.8) 0 1.5px, transparent 2px),
-    radial-gradient(circle, rgba(255, 255, 255, 0.55) 0 1px, transparent 1.5px);
-  background-size: 140px 140px, 90px 90px;
-  animation: scene-snow-fall 12s linear infinite;
-}
-
-@keyframes scene-drift {
-  from { transform: translate3d(-2%, 0, 0); }
-  to { transform: translate3d(2%, 0, 0); }
+  background: linear-gradient(
+    180deg,
+    rgba(16, 24, 34, 0.6) 0%,
+    rgba(20, 28, 38, 0.34) 40%,
+    rgba(14, 22, 32, 0.36) 72%,
+    rgba(4, 9, 15, 0.66) 100%
+  );
 }
 
 @keyframes scene-rain-fall {
-  from { background-position: 0 0; }
-  to { background-position: 32px 220px; }
-}
-
-@keyframes scene-snow-fall {
-  from { background-position: 0 0, 0 0; }
-  to { background-position: 30px 280px, -20px 180px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .scene-clouds,
-  .scene-rain { animation: none; }
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: -60px 220px;
+  }
 }

@@ -73,7 +73,7 @@ const STRINGS = {
     'perf.autoLite':
       'Mode ringan diaktifkan otomatis karena perangkat ini tersendat. Bisa dimatikan di Opsi lanjutan.',
     'tts.unavailable':
-      'Narasi suara tidak tersedia saat ini. Layanan suara tidak merespons.',
+      'Narasi suara tidak dapat diputar: layanan suara tidak terjangkau (jaringan diblokir?). Siaran tetap berjalan tanpa narasi dan akan mencoba lagi nanti.',
     'setup.advanced': 'Opsi lanjutan',
     'setup.greeting': 'Teks sapaan',
     'setup.crawl': 'Teks berjalan (crawl)',
@@ -95,14 +95,28 @@ const STRINGS = {
     'setup.noResults': 'Lokasi tidak ditemukan. Coba nama kota lain atau "lat,lon".',
     'setup.searchError': 'Pencarian gagal. Periksa koneksi internet Anda.',
     'setup.geoBusy': 'Mendapatkan lokasi Anda…',
-    'setup.geoDenied': 'Izin lokasi ditolak. Silakan cari kota secara manual.',
+    'setup.geoDenied': 'Izin lokasi ditolak. Pilih kota lewat pencarian atau peta.',
+    'setup.geoInsecure':
+      'Lokasi perangkat hanya bisa dibaca lewat https:// atau http://localhost — alamat IP biasa diblokir peramban. Pilih lokasi lewat Peta atau pencarian.',
+    'setup.mapFailed': 'Peta tidak dapat dibuka. Ketik nama kota atau coba lagi.',
     'setup.geoUnsupported': 'Perangkat ini tidak mendukung geolokasi.',
     'setup.geoError': 'Lokasi tidak dapat ditentukan. Coba lagi.',
     'setup.geoIframe':
-      'Pratinjau ini berjalan di dalam iframe, jadi peramban memblokir lokasi. Buka di tab baru untuk mengizinkannya, atau cari kota secara manual.',
+      'Pratinjau ini berjalan di dalam iframe, jadi peramban memblokir lokasi. Buka di tab baru untuk mengizinkannya, atau langsung pilih lokasi di peta.',
     'setup.geoBlocked':
-      'Peramban masih memblokir lokasi untuk situs ini. Izinkan akses lokasi di pengaturan situs, lalu coba lagi.',
+      'Izin lokasi sudah diberikan, tetapi perangkat ini tidak mengirim posisi — biasanya layanan lokasi sistem sedang mati, bukan situsnya yang diblokir. Pilih lokasi di peta, cukup satu klik.',
     'setup.openNewTab': 'Buka di tab baru',
+    'setup.map': 'Peta',
+    'setup.mapTitle': 'Pilih lokasi di peta',
+    'setup.mapHint':
+      'Klik peta untuk menaruh pin, atau geser pin-nya. Nama tempat diisi otomatis dari koordinat.',
+    'setup.mapUse': 'Pakai lokasi ini',
+    'setup.mapCancel': 'Batal',
+    'setup.mapClose': 'Tutup peta',
+    'setup.mapLooking': 'Mencari nama tempat…',
+    'setup.mapNoLeaflet':
+      'Peta tidak bisa dimuat di perangkat ini. Coba pencarian nama kota atau tombol “Lokasi saya”.',
+    'setup.mapPicked': 'Lokasi dipakai: {place}. Tekan “Mulai tayangan”.',
     'setup.selected': 'Lokasi dipilih',
     'setup.ready': 'SIAP',
     'setup.searchHint':
@@ -282,6 +296,8 @@ const STRINGS = {
     'record.close': 'Tutup',
     'record.saved': 'Rekaman disimpan: {file}',
     'record.errUnsupported': 'Peramban ini tidak mendukung perekaman layar.',
+    'record.errInsecure':
+      'Perekaman layar hanya berjalan lewat https:// atau http://localhost — alamat IP biasa diblokir peramban.',
     'record.errNoFormat': 'Format rekaman tidak didukung peramban ini.',
     'record.errNoAudio': 'Audio tab tidak ikut terbawa. Pilih tab ini, lalu centang "Bagikan audio tab".',
     'record.errNoComposite': 'Peramban ini tidak bisa menyalin kanvas ke rekaman.',
@@ -291,6 +307,8 @@ const STRINGS = {
     'run.loopOn': 'Pengulangan diaktifkan',
     'run.loopOff': 'Pengulangan dimatikan',
     'run.demoBadge': 'MODE DEMO · DATA CONTOH',
+    'run.demoHint':
+      'Data cuaca langsung tidak dapat diambil, jadi siaran memakai contoh. Periksa koneksi internet atau pemblokir iklan, lalu muat ulang halaman.',
     'run.liveBadge': 'DATA LANGSUNG',
     'run.paused': 'Tayangan dijeda',
     'run.resumed': 'Tayangan dilanjutkan',
@@ -420,7 +438,7 @@ const STRINGS = {
     'tts.airUnavailable': 'Air quality data is not available for this location yet.',
     'perf.autoLite':
       'Lite mode turned itself on because this device was dropping frames. You can switch it off in Advanced options.',
-    'tts.unavailable': 'Voice narration is unavailable right now. The voice service did not respond.',
+    'tts.unavailable': 'Voice narration could not play: the voice service is unreachable (blocked network?). The broadcast keeps going without it and will try again later.',
     'setup.advanced': 'Advanced options',
     'setup.greeting': 'Greeting text',
     'setup.crawl': 'Crawl text',
@@ -442,14 +460,28 @@ const STRINGS = {
     'setup.noResults': 'Location not found. Try another city name or "lat,lon".',
     'setup.searchError': 'Search failed. Check your internet connection.',
     'setup.geoBusy': 'Getting your location…',
-    'setup.geoDenied': 'Location permission denied. Search for a city instead.',
+    'setup.geoDenied': 'Location permission denied. Pick a city by search or on the map.',
+    'setup.geoInsecure':
+      'The device location can only be read over https:// or http://localhost — a plain IP address is blocked by the browser. Pick the place on the map or search for it.',
+    'setup.mapFailed': 'The map could not be opened. Type the city name or try again.',
     'setup.geoUnsupported': 'This device does not support geolocation.',
     'setup.geoError': 'Could not determine your location. Please try again.',
     'setup.geoIframe':
-      'This preview runs inside an iframe, so the browser blocks location access. Open it in a new tab to allow it, or search for a city instead.',
+      'This preview runs inside an iframe, so the browser blocks location access. Open it in a new tab to allow it, or just pick the spot on the map.',
     'setup.geoBlocked':
-      'The browser is still blocking location for this site. Allow location access in the site settings, then try again.',
+      'Permission is granted, but this device did not return a position — usually the system location service is off, so the site is not the one blocking it. Pick the spot on the map instead: it takes one click.',
     'setup.openNewTab': 'Open in a new tab',
+    'setup.map': 'Map',
+    'setup.mapTitle': 'Pick a location on the map',
+    'setup.mapHint':
+      'Click the map to drop the pin, or drag it. The place name is filled in from the coordinates.',
+    'setup.mapUse': 'Use this location',
+    'setup.mapCancel': 'Cancel',
+    'setup.mapClose': 'Close map',
+    'setup.mapLooking': 'Looking up the place name…',
+    'setup.mapNoLeaflet':
+      'The map could not load on this device. Try searching for a city, or use “My location”.',
+    'setup.mapPicked': 'Using {place}. Press “Start broadcast”.',
     'setup.selected': 'Selected location',
     'setup.ready': 'READY',
     'setup.searchHint':
@@ -616,6 +648,8 @@ const STRINGS = {
     'record.close': 'Close',
     'record.saved': 'Recording saved: {file}',
     'record.errUnsupported': 'This browser cannot record the screen.',
+    'record.errInsecure':
+      'Screen recording only works over https:// or http://localhost — a plain IP address is blocked by the browser.',
     'record.errNoFormat': 'This browser supports none of the recording formats.',
     'record.errNoAudio': 'No tab audio came through. Pick this tab and tick "Share tab audio".',
     'record.errNoComposite': 'This browser cannot turn the canvas into a video.',
@@ -625,6 +659,8 @@ const STRINGS = {
     'run.loopOn': 'Looping enabled',
     'run.loopOff': 'Looping disabled',
     'run.demoBadge': 'DEMO MODE · SAMPLE DATA',
+    'run.demoHint':
+      'Live weather data could not be fetched, so the broadcast is using sample data. Check the internet connection or an ad blocker, then reload the page.',
     'run.liveBadge': 'LIVE DATA',
     'run.paused': 'Playback paused',
     'run.resumed': 'Playback resumed',

@@ -21,6 +21,27 @@
  * Scene: bright daytime sky
  * ================================================================== */
 
+/* ================================================================== *
+ * The panel is the picture: centred and scaled to fill the stage
+ * ================================================================== */
+
+/* The reference product is drawn on a 4:3 frame and fills it almost edge to
+   edge; the 1235×590 box inside a 16:9 stage left 535px of empty sky on the
+   right. Scaling the whole frame keeps every internal offset — the current
+   conditions circle, the seven day cards, the radar map — exactly where they
+   were designed, while the panel itself becomes 1852px wide and sits dead
+   centre. 1.5 × 590 is 885px tall, so the bar below it still fits. */
+body.visual-gen1 {
+  --gen1-panel-scale: 1.5;
+}
+
+body.visual-gen1 #content-frame {
+  left: 50%;
+  top: 30px;
+  transform: translateX(-50%) scale(var(--gen1-panel-scale));
+  transform-origin: 50% 0;
+}
+
 body.visual-gen1 #background-image {
   background-image: url("../assets/backgrounds/gen1-sky.jpg");
   background-position: center center;
@@ -31,7 +52,8 @@ body.visual-gen1 #background-image {
    muddy a daylight sky, so the Generation 1 frame drops it. */
 body.visual-gen1 .scene-sky,
 body.visual-gen1 .scene-vignette,
-body.visual-gen1 .scene-rain {
+body.visual-gen1 .scene-rain,
+body.visual-gen1 .scene-photo {
   display: none;
 }
 
@@ -102,6 +124,9 @@ body.visual-gen1 #content-container.shown {
   box-shadow: none;
 }
 
+/* The dim backdrop is invisible in this skin, but the expanded state (the
+   ending slogan) still uses it, so it must cover the scaled stage. */
+
 body.visual-gen1 .page-content-container {
   height: 525px;
   background-image: url("../images/gen1/current_box.png");
@@ -125,8 +150,13 @@ body.visual-gen1 #tomorrow-night-page .page-content-container {
   background-image: url("../images/gen1/daypart_box.png");
 }
 
-body.visual-gen1 #7day-page .page-content-container {
+/* An id may not start with a digit in a CSS selector, so this rule used to be
+   dropped by the browser and the page kept the generic box. */
+body.visual-gen1 [id="7day-page"] .page-content-container {
   background-image: url("../images/gen1/7_day_box.png");
+  /* The place-name strip is drawn over the top of the box, so the day row has
+     to start below it — otherwise the strip cut the tops off SAB/MIN/SEN. */
+  padding-top: 27px;
 }
 
 body.visual-gen1 #almanac-page .page-content-container {
@@ -199,6 +229,13 @@ body.visual-gen1 #cc-temperature-text {
   fill: #171717;
 }
 
+/* Reading labels sit one size below the readings themselves. At 60px the longer
+   Indonesian labels ("JARAK PANDANG", "HEMBUSAN") are wider than the column that
+   is left next to the value, and the browser sliced them mid-word. */
+body.visual-gen1 #current-page .cc-text.cc-left {
+  font-size: 48px;
+}
+
 body.visual-gen1 .page-container .shaded-page-content {
   background-color: transparent;
 }
@@ -262,8 +299,13 @@ body.visual-gen1 .alert-empty {
  * ================================================================== */
 
 body.visual-gen1 #crawler-container {
-  top: 820px;
+  /* 30 + 565 × 1.5 = 877.5: the crawl sits right under the panel, at the same
+     width as the panel because it is scaled by the same factor. */
+  top: 884px;
+  left: 50%;
   height: 96px;
+  transform: translateX(-50%) scale(var(--gen1-panel-scale));
+  transform-origin: 50% 0;
   display: block;
   background-image: url("../images/gen1/blueldl.png");
   background-repeat: no-repeat;
@@ -278,13 +320,23 @@ body.visual-gen1 #crawler-container.ldl-crawl {
   height: 62px;
 }
 
-/* The NOW tab at the left end of the bar. */
+/* The NOW tab at the left end of the bar. The reference box is 76px wide,
+   which fits "NOW" and nothing else: translated, the label ran straight out of
+   the plate, and dark type on the dark bar read as a truncated word ("SEKAR").
+   The tab now grows to fit its label, and app.js pushes the place name along
+   with it (syncLdlNowTab). */
 body.visual-gen1 #ldl-now {
   display: block;
   position: absolute;
   left: 12px;
   top: 9px;
-  width: 76px;
+  width: auto;
+  min-width: 76px;
+  max-width: 260px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  white-space: nowrap;
+  overflow: hidden;
   height: 30px;
   line-height: 30px;
   text-align: center;
@@ -335,6 +387,29 @@ body.visual-gen1 #ldl-container {
 
 body.visual-gen1 #ldl-container.ldl-compact {
   gap: 18px;
+}
+
+/* Two steps down. The readings are set as label+value pairs at their own sizes,
+   so the generic `.ldl-compact .ldl-field` type does not reach them; without
+   these the bar kept its full type and "HEMBUSAN 20 km/jam" was cut to "20 k". */
+body.visual-gen1 #ldl-container.ldl-compact .ldl-label {
+  font-size: 17px;
+}
+
+body.visual-gen1 #ldl-container.ldl-compact .ldl-value {
+  font-size: 21px;
+}
+
+body.visual-gen1 #ldl-container.ldl-tight {
+  gap: 12px;
+}
+
+body.visual-gen1 #ldl-container.ldl-tight .ldl-label {
+  font-size: 15px;
+}
+
+body.visual-gen1 #ldl-container.ldl-tight .ldl-value {
+  font-size: 18px;
 }
 
 body.visual-gen1 .ldl-field {
@@ -440,13 +515,24 @@ body.visual-gen1 #content-container:not(.shown) ~ #content-frame #city-strip {
   display: none;
 }
 
+/* The mark sits inside the panel's bottom-right corner, so it moves with the
+   scaled box — 90 × 1.5 = 135px, ending just above the scaled panel's 877px
+   bottom edge, 54px in from the right. */
+/* The mark sits at the right end of the lower display line, in the dark blue
+   band, next to the clock and temperature. It used to hang at the bottom right
+   of the picture, where it landed on top of the product (the air-quality source
+   line and the seven-day cards) once the box was widened to fill the frame. */
 body.visual-gen1 #gen1-logo {
   display: block;
   position: absolute;
-  left: 1282px;
-  top: 726px;
-  width: 90px;
-  height: 90px;
+  left: auto;
+  right: 46px;
+  top: 892px;
+  width: 46px;
+  height: 46px;
+  /* The lower display line comes later in the document, so the mark needs a
+     stacking order of its own to sit on top of it. */
+  z-index: 12;
   filter: drop-shadow(0 6px 14px rgba(4, 22, 40, 0.45));
 }
 
@@ -458,9 +544,11 @@ body.visual-gen1 #infobar-container {
  * Timeline and map furniture
  * ================================================================== */
 
+/* The reference has no segment strip: the product, the city strip and the blue
+   LDL are the whole lower third. The tabs sat under the crawl and only ever
+   covered the ending slogan. */
 body.visual-gen1 #timeline-container {
-  background-color: rgba(0, 18, 57, 0.55);
-  border-bottom: 3px solid rgba(0, 130, 234, 0.65);
+  display: none;
 }
 
 body.visual-gen1 .timeline-item {

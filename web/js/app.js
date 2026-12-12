@@ -24,7 +24,7 @@ import {
   searchPlaces,
 } from './api.js';
 import { generateDemoForecast } from './demo.js';
-import { applyScene } from './scene.js';
+import { applyScene, preloadScenePhotos, resetScene, sceneSubjectFor } from './scene.js';
 import { Music } from './music.js';
 import { Radar } from './radar.js';
 import { QUICK_PLACES, haversineKm, nearbyPlaces, searchLocalPlaces, repairStoredPlace } from './places.js';
@@ -44,6 +44,7 @@ import {
   supportedFormats,
 } from './record.js';
 import { Regional } from './regional.js';
+import { openMapPicker } from './mappicker.js';
 import {
   eventCode,
   formatAlertTime,
@@ -95,11 +96,19 @@ const stage = {
 
 const music = new Music();
 
+/* A voice that cannot be reached used to raise this toast on every page of the
+   show, which looked like the whole broadcast was failing. The player already
+   stops asking for two minutes after the first failure (see tts.js), so one
+   notice per outage is enough. */
+let voiceWarningShown = false;
+
 const speech = new Speech({
   onStart: () => music.duck(true),
   onEnd: () => music.duck(false),
   onError: () => {
     music.duck(false);
+    if (voiceWarningShown) return;
+    voiceWarningShown = true;
     toast(t(state.lang, 'tts.unavailable'));
   },
 });
@@ -252,6 +261,32 @@ function escapeHtml(value) {
     .replaceAll('"', '&quot;');
 }
 
+/**
+ * The Generation 1 LDL tab is a fixed-width box in the reference layout, sized
+ * for "NOW". Translated, the label is longer — Indonesian "Sekarang", French
+ * "Maintenant" — and used to spill out of the tab, where dark type on the dark
+ * bar made it look like a broken word ("SEKAR"). Let the tab take the width its
+ * label needs and move the place name along with it.
+ */
+function syncLdlNowTab() {
+  const tab = $('ldl-now');
+  const city = $('ldl-city');
+  if (!tab || !city) return;
+  tab.style.fontSize = '';
+  city.style.left = '';
+  // 0 when the tab is hidden: this skin is not on screen, leave the defaults.
+  if (!tab.offsetWidth) return;
+  // Cap the plate at 108px so a long label shrinks its type instead of stealing
+  // half of the place name's room, then move the name past whatever it became.
+  let size = parseFloat(getComputedStyle(tab).fontSize) || 19;
+  while (size > 12 && tab.offsetWidth > 108) {
+    size -= 0.5;
+    tab.style.fontSize = `${size}px`;
+  }
+  const width = Math.ceil(tab.offsetWidth);
+  if (width > 76) city.style.left = `${width + 14}px`;
+}
+
 function refreshI18n() {
   applyTranslations(document, state.lang);
   const greetingInput = $('greeting-input');
@@ -261,6 +296,7 @@ function refreshI18n() {
     crawlInput.placeholder = t(state.lang, 'crawl.default').slice(0, 140);
   }
   updateSelectedPlaceLabel();
+  syncLdlNowTab();
 }
 
 function updateSelectedPlaceLabel() {
@@ -785,6 +821,12 @@ function initRecording() {
       recorder.stop('manual');
       return;
     }
+    // getDisplayMedia only exists in a secure context; on a plain http origin
+    // the picker never opens and the failure looks like a broken button.
+    if (!window.isSecureContext) {
+      toast(t(state.lang, 'record.errInsecure'), 6500);
+      return;
+    }
     toggleRecordPanel();
   });
   $('record-toggle').addEventListener('click', startRecording);
@@ -957,6 +999,7 @@ function initSetupEvents() {
   });
 
   $('geo-btn').addEventListener('click', onGeolocate);
+  $('map-btn').addEventListener('click', onPickOnMap);
 
   window.addEventListener('keydown', onGlobalKey);
 }
@@ -992,6 +1035,14 @@ async function onGeolocate() {
   const button = $('geo-btn');
   if (!navigator.geolocation) {
     setStatus(t(state.lang, 'setup.geoUnsupported'), 'error');
+    return;
+  }
+  // Chrome/Safari refuse the request outright on a plain http origin (a LAN IP
+  // address, say) whatever the user answers — reporting that as "denied" blamed
+  // the permission for something the address causes.
+  if (!window.isSecureContext) {
+    setStatus(t(state.lang, 'setup.geoInsecure'), 'error');
+    $('map-btn').classList.add('is-hinted');
     return;
   }
   button.classList.add('is-busy');
@@ -1031,9 +1082,40 @@ async function onGeolocate() {
       const key = inFrame ? 'setup.geoIframe' : permission === 'granted' ? 'setup.geoBlocked' : 'setup.geoDenied';
       setStatus(t(state.lang, key), 'error');
       showGeolocateHelp(inFrame);
+      // Whatever the reason, the map needs no permission at all — point at it.
+      $('map-btn').classList.add('is-hinted');
     },
     { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 },
   );
+}
+
+/**
+ * Point at the map instead of typing. Works with no permission, no keyboard and
+ * no idea where the device is — which is exactly the case geolocation fails in.
+ */
+async function onPickOnMap() {
+  const button = $('map-btn');
+  button.classList.add('is-busy');
+  let place = null;
+  try {
+    place = await openMapPicker({
+      lat: state.place?.lat,
+      lon: state.place?.lon,
+      lang: state.lang,
+    });
+  } catch (error) {
+    console.warn('[IntelliStar] map picker failed', error);
+    setStatus(t(state.lang, 'setup.mapFailed'), 'error');
+  } finally {
+    button.classList.remove('is-busy');
+  }
+  if (!place) return;
+  setPlace(place);
+  $('place-input').value = place.name;
+  $('clear-place').hidden = false;
+  hideSuggestions();
+  hidePlaceChoices();
+  setStatus(t(state.lang, 'setup.mapPicked', { place: place.name }), 'ok');
 }
 
 /* ================================================================== *
@@ -1477,13 +1559,23 @@ function buildCrawlText() {
   return parts.join('   •   ');
 }
 
+let demoNoticeShown = false;
+
 function showSourceBadge() {
   const badge = $('source-badge');
   if (!badge) return;
   badge.textContent = t(state.lang, state.demo ? 'run.demoBadge' : 'run.liveBadge');
+  // The badge only names the state; the notice says why it is showing and what
+  // to do about it. Once per session — the badge stays up for the whole show.
+  badge.title = state.demo ? t(state.lang, 'run.demoHint') : '';
   badge.classList.add('is-visible');
   if (!state.demo) {
     setTimeout(() => badge.classList.remove('is-visible'), 8000);
+    return;
+  }
+  if (!demoNoticeShown) {
+    demoNoticeShown = true;
+    toast(t(state.lang, 'run.demoHint'), 7000);
   }
 }
 
@@ -1509,11 +1601,42 @@ function updateGen1Labels() {
     const el = $(id);
     if (el && el.textContent !== label) el.textContent = label;
   }
+  fitLdlCity();
   const tempEl = $('ldl-temp');
   const temp = state.vm?.current?.temp;
   if (tempEl && temp !== undefined && temp !== null) {
     const text = `${temp}°`;
     if (tempEl.textContent !== text) tempEl.textContent = text;
+  }
+}
+
+/* Last name/width pair the place-name slot was fitted to. */
+let ldlCityFitted = null;
+
+/**
+ * The place name in the lower display line has a fixed slot. A long name was
+ * simply cut ("PALEMBA..."), which reads as a broken word rather than a name, so
+ * the type steps down until the whole name fits — down to a floor where it is
+ * still legible next to the "NOW" tab.
+ */
+function fitLdlCity() {
+  const city = $('ldl-city');
+  // The bar slides in and out by shrinking to zero width, so a measurement taken
+  // mid-transition reads 0 and would shrink the name to the floor. Wait for a
+  // real box instead of fitting against nothing.
+  if (!city || !city.clientWidth) return;
+  const text = city.textContent;
+  // Called from the one-second clock tick: only measure when the name or the
+  // slot width changed, otherwise this would force a reflow every second.
+  if (ldlCityFitted && ldlCityFitted.text === text && ldlCityFitted.width === city.clientWidth) return;
+  ldlCityFitted = { text, width: city.clientWidth };
+  city.style.fontSize = '';
+  if (city.scrollWidth <= city.clientWidth + 1) return;
+  const base = parseFloat(getComputedStyle(city).fontSize) || 34;
+  let size = base;
+  while (size > 20 && city.scrollWidth > city.clientWidth + 1) {
+    size -= 1;
+    city.style.fontSize = `${size}px`;
   }
 }
 
@@ -1726,14 +1849,14 @@ function animateCurrent(duration, token) {
   if (state.lite) {
     // Old GPUs spend the whole segment repainting text and SVG fills; show the
     // final values straight away instead of counting up frame by frame.
-    $('cc-temperature-text').textContent = String(Math.round(target));
+    $('cc-temperature-text').textContent = `${Math.round(target)}°`;
     $('cc-humidity').textContent = String(Math.round(Number(c.humidity)));
     $('cc-dewpoint').textContent = String(Math.round(Number(c.dew)));
     $('cc-visibility').textContent = formatVisibilityValue(visibilityTarget);
     $('cc-dial-color').style.fill = temperatureColor(target);
   } else {
     const start = Math.min(target - 15, target < 0 ? target : 0);
-    animateNumber($('cc-temperature-text'), start, target, 2400, token, (v) => String(Math.round(v)));
+    animateNumber($('cc-temperature-text'), start, target, 2400, token, (v) => `${Math.round(v)}°`);
 
     const dial = $('cc-dial-color');
     const dialStart = performance.now();
@@ -1807,10 +1930,17 @@ function renderLdl() {
 
   // Belt and braces: a very long translation could still overrun the bar, so if
   // the readings do not fit, step the type down instead of letting them clip.
+  // Both steps are measured from the full size: measuring while a step is still
+  // applied made the class flip back and forth on every rotation.
   const container = $('ldl-container');
   if (!container) return;
-  const overflows = container.scrollWidth > container.clientWidth + 2;
-  container.classList.toggle('ldl-compact', overflows);
+  container.classList.remove('ldl-compact', 'ldl-tight');
+  if (container.scrollWidth > container.clientWidth + 2) {
+    container.classList.add('ldl-compact');
+    if (container.scrollWidth > container.clientWidth + 2) {
+      container.classList.add('ldl-tight');
+    }
+  }
 }
 
 function startLdl() {
@@ -1953,6 +2083,7 @@ function resetStage() {
   $('source-badge').classList.remove('is-visible');
 
   resetPages();
+  resetScene();
   document.querySelectorAll('.cc-vertical-group').forEach((group) => {
     group.style.transform = '';
   });
@@ -2119,6 +2250,11 @@ async function runShow() {
   stage.index = 0;
   stage.pausedIndex = null;
 
+  // Warm the sky photographs while the greeting is on screen: a page change
+  // later on must never sit waiting for a 200 KB download. Lite mode skips it —
+  // there the data budget matters more than a smooth crossfade.
+  if (!document.documentElement.classList.contains('lite')) preloadScenePhotos();
+
   revealGreeting();
   let greetingSpeech = null;
   if (speech.enabled) {
@@ -2170,6 +2306,9 @@ async function playSegments(segments, startIndex, token) {
     stage.index = i;
     const segment = segments[i];
     const page = $(segment.page);
+    // The sky follows the page: a storm outlook does not sit over a clear
+    // valley, and "Tonight" is a night frame even at noon.
+    applyScene($('background-image'), state.vm, sceneSubjectFor(state.vm, segment.id));
     setTimelinePosition(i, segments);
     const script = scriptFor(segment.page);
     const holdMs = narrationHold(segment.dur, script);
@@ -2428,6 +2567,7 @@ function applyVisual() {
   document.body.classList.toggle('visual-xd', visual === 'xd');
   document.body.classList.toggle('visual-gen1', visual === 'gen1');
   document.body.dataset.visual = visual;
+  syncLdlNowTab();
 }
 
 function init() {
@@ -2458,6 +2598,14 @@ function init() {
     populateVoiceSelect();
     speech.setVoice(state.tts);
   });
+
+  // The plain script in index.html raises a banner if this never runs. If it ran
+  // after all (a browser that does allow modules from a file:// page), take the
+  // banner back down: the warning must never outlive the problem.
+  if (window.__intellistarBootGuard) {
+    window.__intellistarBootGuard.ok = true;
+    document.getElementById('boot-warning')?.remove();
+  }
 
   window.IntelliStar = {
     applyVisual,

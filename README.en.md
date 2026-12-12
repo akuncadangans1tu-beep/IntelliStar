@@ -33,14 +33,15 @@ The project draws on two sources of inspiration:
 | Almanac & air quality | An **Almanac** page (sunrise/sunset, day length, UV index) and **Air Quality** (US EPA AQI with a colour per band) — two IntelliStar 1 staples. AQI data from Open-Meteo Air Quality, no API key. |
 | Place search | **GeoNames** (no API key, just a username) combined with Open-Meteo Geocoding + Photon (ZIP codes/addresses), then ranked. You pick from the result list; large names still come first. |
 | Global weather | Open-Meteo (no API key) for a city, district, or `lat,lon` coordinates. ZIP codes and addresses go through Photon when OpenStreetMap has them. Region names are recognised too: the 50 US states + DC and 34 Indonesian provinces (e.g. "Arizona" → Arizona, United States; "Jawa Barat" → Indonesia) using the regional capital's coordinates. There is a built-in offline search as well. |
-| My location | Browser geolocation plus reverse geocoding. |
+| Location | Three ways to pick a place: **search** by name/postal code/coordinates, **My location** (browser geolocation plus reverse geocoding), and **Map** — click or drag a pin on the map, with no location permission and nothing to type. When the reverse geocoder is unavailable the name comes from the nearest built-in city, or from the coordinates themselves. |
 | Global radar | RainViewer radar tiles over an **Esri** basemap (no API key — CARTO now requires one), two hours of animation, a location marker. The native tiles are capped at zoom 7 (RainViewer's free tier) and then upscaled by Leaflet, so the "Zoom Level Not Supported" box never appears. Graceful fallback when offline. |
 | Voice narration (TTS) | **Microsoft Edge neural voices** rendered by the server — free, no API key, **60+ voices in 27 languages**. The whole catalogue ships with the page (`web/js/voices.js`), so even GitHub Pages offers every voice, not just four: Indonesian (Gadis, Ardi), Javanese (Siti, Dimas), Sundanese (Tuti, Jajang), English US/UK/AU/IN, Malay, Filipino, Thai, Vietnamese, Hindi, Tamil, Japanese, Korean, Mandarin, Spanish, French, German, Italian, Portuguese, Dutch, Swedish, Danish, Norwegian, Finnish, Polish, Czech, Turkish, Russian, Ukrainian, Arabic, Hebrew, Greek, Romanian, Hungarian. Narration is **always in the language of the chosen voice** — 29 languages carry their own script, so a Japanese voice reads Japanese rather than English. The **[VT] James voice from EAS Tools** (50 requests/day) is still selectable. When a provider is unreachable, narration drops to the fallback voice in the same language. Narration follows the page (Now, Today, Tonight, Tomorrow, 7-Day, Radar, alerts) and the music ducks automatically while the narrator speaks. |
 | Light mode | Turns on automatically on older devices (≤ 4 cores, small RAM, `prefers-reduced-motion`, or Data Saver) and can be enabled by hand. It disables background animation, blur, large shadows, count-up numbers, and trims radar frames. |
+| Sky follows the weather | The black and white visuals use a **photograph** that changes with the conditions of the page on screen: clear, partly cloudy, overcast, rain, storm, snow or fog — each with a day and a night frame. Changing pages changes the sky, with a 0.9 s crossfade, and a day frame standing in at night is graded down. Generation 1 keeps its own flat sky. |
 | Light on load | Leaflet (140 KB) is only fetched when the radar page first appears, the broadcast fonts use `font-display: swap`, and the 1080p background is not rendered while the setup screen is open. |
 | Demo mode | When the weather services are unreachable, realistic sample data is generated deterministically so every page can still play. |
 | Full broadcast | Greeting, Now, Radar, Today, Tonight, Tomorrow, Tomorrow Night, 7-Day Forecast, a running crawl, the timeline, and the ending. |
-| Visuals | Three choices on the landing page: **Visual Hitam** (dark translucent panel over a photo), **Visual Putih** (bright frosted panel, navy type, amber accents — IntelliStar 2 XD), and **Visual Generasi 1** (IntelliStar 1: bright sky, white product title over the photo with a white rule, a city-name strip, a light product panel, then the blue LDL with its NOW tab, city name, readings, clock/temperature plates, weather.com and the TWC logo in the corner). The choice is saved and can be changed at any time. |
+| Visuals | Three choices on the landing page: **Visual Hitam** (dark translucent panel over a photo), **Visual Putih** (bright frosted panel, navy type, amber accents — IntelliStar 2 XD), and **Visual Generasi 1** (IntelliStar 1: bright sky, white product title over the photo with a white rule, a city-name strip, a light product panel **centred and filling the frame**, then the blue LDL with its NOW tab, city name, readings, clock/temperature plates, weather.com and the TWC logo in the corner, with no segment tab strip). The choice is saved and can be changed at any time. |
 | LDL | The reading bar along the bottom: a small label above a large number. It is never truncated — if the text is too long, the type scales down instead. |
 | Broadcast flavors | Automatic (day/night), Full, Compact, and Storm Focus — a port of renderE's flavor concept. |
 | Alerts | Three sources: NWS (US), GDACS (global hazards within 750 km), and **international CAP from the [Filtered Alert Hub](https://www.alert-hub.org/fah)** for other countries. Sorted by severity, complete with SAME event codes and `ZCZC` headers. |
@@ -127,15 +128,17 @@ enough.
 2. Search for a location — type a city, district, ZIP code, address, or coordinates such as
    `-2.99,104.75`. The search uses **GeoNames** (plus Open-Meteo and Photon as supplements) and is
    global. When several places match, a result list appears and **you** choose — the first hit is
-   no longer picked silently. You can also click **My location**.
+   no longer picked silently. You can also click **My location**, or **Map** and click anywhere on
+   the map — that route needs no location permission at all.
 3. Set the units, broadcast length, and music.
 4. Choose **Voice narration** if you want sound — 60+ voices in 27 languages, from Indonesian (Gadis, Ardi) to Japanese, Arabic, and Turkish.
 5. Click **Start broadcast**.
 
-> Browsers sometimes block geolocation when the page is embedded in an iframe (for example a
-> preview inside another app) even after permission is granted. The **My location** button then
-> offers an **Open in a new tab** link; once the page runs in its own tab, geolocation works
-> normally.
+> Geolocation can fail even with permission granted: the browser blocks it when the page is
+> embedded in an iframe (for example a preview inside another app), and a computer with no system
+> location service reports *denied* even for an allowed site. The **My location** button then
+> offers an **Open in a new tab** link and the **Map** button is highlighted — one click on the map
+> is enough, with no permission involved.
 
 While the broadcast is running:
 

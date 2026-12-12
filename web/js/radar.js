@@ -190,7 +190,10 @@ async function loadLayers() {
     startAnimation(frames);
   } catch (error) {
     console.warn('[IntelliStar] radar frames unavailable', error);
-    setStatus(t(location.lang, 'radar.statusUnavailable'));
+    // Same notice as a dead tile server: the page used to keep its grey map
+    // field and only whisper "unavailable" in the title bar, which reads as a
+    // broken picture rather than a blocked connection.
+    fallbackFor(activeKind === 'zoom' ? 'zoom' : 'main');
     framesReady = null;
   }
 }

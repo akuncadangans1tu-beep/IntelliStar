@@ -92,7 +92,10 @@
     linear-gradient(90deg, rgba(90, 140, 190, 0.12) 1px, transparent 1px),
     radial-gradient(ellipse at center, #12283c 0%, #060e18 75%);
   background-size: 46px 46px, 46px 46px, 100% 100%;
-  z-index: 5;
+  /* Above the map. Leaflet stacks its panes from 200 to 700, so the old value
+     of 5 left this panel behind the empty map: when tiles could not load the
+     page showed a blank grey field and no reason for it. */
+  z-index: 900;
 }
 
 .radar-fallback[hidden] {

@@ -1,0 +1,103 @@
+"""Every control on the setup screen has to answer a real click.
+
+Two failure modes were found by clicking the page in a browser rather than
+calling ``element.click()`` from a script:
+
+* the app is an ES module, so a browser refuses to load it when the page is
+  opened straight from disk (``file://``). The screen looked finished and every
+  button was inert, with nothing on screen saying why;
+* the card is taller than a laptop window and only the dialog scrolls, so the
+  primary action sat below the fold with no hint that it existed.
+
+These checks pin the guards down without a browser.
+"""
+
+from __future__ import annotations
+
+import re
+import unittest
+from pathlib import Path
+
+WEB = Path(__file__).resolve().parent.parent / "web"
+INDEX = (WEB / "index.html").read_text(encoding="utf-8")
+SETUP_CSS = (WEB / "css" / "setup.css").read_text(encoding="utf-8")
+APP_JS = (WEB / "js" / "app.js").read_text(encoding="utf-8")
+
+
+class BootGuardTest(unittest.TestCase):
+    def test_there_is_a_plain_script_before_the_module(self):
+        """A module cannot report its own failure, so the guard is not one."""
+        guard = INDEX.index("__intellistarBootGuard")
+        module = re.search(r'<script type="module" src="js/app\.js[^"]*"></script>', INDEX)
+        self.assertIsNotNone(module)
+        self.assertLess(guard, module.start(), "guard must run before the module entry point")
+        plain = INDEX.rfind("<script>", 0, guard)
+        self.assertNotEqual(plain, -1, "the guard is a classic script")
+        self.assertNotIn('type="module"', INDEX[plain:guard])
+
+    def test_the_guard_explains_the_file_case(self):
+        self.assertIn("file:", INDEX)
+        self.assertIn("python3 server.py", INDEX)
+        self.assertIn("http://localhost:8000", INDEX)
+        # Both languages: the language lives in settings, which always exist.
+        self.assertIn("Buka halaman ini lewat server lokal", INDEX)
+        self.assertIn("Open this page through the local server", INDEX)
+
+    def test_the_app_clears_the_alarm(self):
+        self.assertRegex(APP_JS, r"__intellistarBootGuard\.ok\s*=\s*true")
+        # A warning that outlives its cause is its own bug: a browser that does
+        # allow the module must not keep the banner on screen.
+        self.assertRegex(APP_JS, r"getElementById\('boot-warning'\)\?\.remove\(\)")
+
+    def test_the_banner_is_styled_and_on_top(self):
+        block = re.search(r"#boot-warning\s*\{([^}]*)\}", SETUP_CSS)
+        self.assertIsNotNone(block, "#boot-warning needs styles")
+        body = block.group(1)
+        self.assertRegex(body, r"position:\s*fixed")
+        self.assertRegex(body, r"z-index:\s*\d+")
+
+
+class PrimaryActionTest(unittest.TestCase):
+    def test_the_start_button_is_pinned_on_short_windows(self):
+        block = re.search(r"@media \(max-height: 1000px\)\s*\{(.*?)\n\}", SETUP_CSS, re.S)
+        self.assertIsNotNone(block, "short windows need their own rules")
+        body = block.group(1)
+        self.assertRegex(body, r"body\.setup-open #start-btn[^{]*\{[^}]*position:\s*fixed")
+        # Above the dialog (z-index 100) or the pinning does nothing.
+        z = re.search(r"body\.setup-open #start-btn[^{]*\{[^}]*z-index:\s*(\d+)", body, re.S)
+        self.assertIsNotNone(z)
+        self.assertGreater(int(z.group(1)), 100)
+
+    def test_broadcast_only_controls_stay_out_of_the_setup_screen(self):
+        # They painted above the dialog while the dialog took every click, so
+        # they were visible and dead at the same time.
+        self.assertRegex(
+            SETUP_CSS,
+            r"body\.setup-open #record-btn[^{]*\{[^}]*display:\s*none",
+        )
+
+
+class InsecureOriginTest(unittest.TestCase):
+    """http://<lan-ip> is not a secure context: no geolocation, no capture."""
+
+    def test_geolocation_is_checked_before_the_permission(self):
+        body = APP_JS[APP_JS.index("async function onGeolocate"):]
+        body = body[: body.index("navigator.geolocation.getCurrentPosition")]
+        self.assertIn("isSecureContext", body)
+        self.assertIn("setup.geoInsecure", body)
+        # The map needs no permission at all, so it is offered as the way out.
+        self.assertIn("map-btn", body)
+
+    def test_recording_says_why_it_cannot_start(self):
+        self.assertRegex(APP_JS, r"isSecureContext[\s\S]{0,220}record\.errInsecure")
+
+    def test_the_picker_cannot_leave_the_button_busy(self):
+        body = APP_JS[APP_JS.index("async function onPickOnMap"):]
+        body = body[: body.index("if (!place) return;")]
+        self.assertIn("try {", body)
+        self.assertIn("finally", body)
+        self.assertIn("classList.remove('is-busy')", body)
+
+
+if __name__ == "__main__":
+    unittest.main()

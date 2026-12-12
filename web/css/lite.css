@@ -9,15 +9,10 @@
    backdrop, no giant drop shadows, shorter page transitions.
    ============================================================ */
 
-html.lite .scene-clouds,
 html.lite .scene-rain,
 html.lite .radar-pin::before,
 html.lite .console-state i {
   animation: none !important;
-}
-
-html.lite .scene-clouds {
-  filter: none !important;
 }
 
 html.lite .scene-rain {
@@ -25,9 +20,14 @@ html.lite .scene-rain {
 }
 
 html.lite .scene-sky,
-html.lite .scene-sun,
-html.lite .scene-clouds,
 html.lite .scene-rain {
+  transition: none !important;
+}
+
+/* The photograph still changes with the conditions — it just cuts instead of
+   crossfading, which is the expensive part. The tone filter stays: dropping it
+   would put a noon picture behind an evening page. */
+html.lite .scene-photo {
   transition: none !important;
 }
 
