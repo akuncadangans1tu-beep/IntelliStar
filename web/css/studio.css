@@ -1,0 +1,70 @@
+/* Studio tools: save a still, hand someone the link.
+   Like the recorder, these sit outside #render-frame, so nothing here can end
+   up inside a saved picture or a recording. */
+
+.studio-bar {
+  position: fixed;
+  left: 22px;
+  bottom: 22px;
+  z-index: 60;
+  display: flex;
+  gap: 10px;
+}
+
+.studio-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  font-family: akkoLight, "Helvetica Neue", Arial, sans-serif;
+  font-size: 15px;
+  font-weight: bold;
+  letter-spacing: 0.02em;
+  color: #fff;
+  background: rgba(12, 20, 34, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: background 0.2s, opacity 0.2s;
+}
+
+.studio-btn:hover {
+  background: rgba(12, 20, 34, 0.92);
+}
+
+.studio-btn[disabled] {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+.studio-btn svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* While the picture is being drawn the bar says so, instead of looking dead. */
+body.shot-busy #shot-btn::after {
+  content: "…";
+}
+
+body.setup-open .studio-bar {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .studio-bar {
+    left: 12px;
+    bottom: 12px;
+  }
+
+  .studio-btn {
+    font-size: 14px;
+    padding: 9px 13px;
+  }
+}

@@ -42,7 +42,7 @@ body.visual-gen1 {
   --gen1-top: 190px;
   --gen1-gap: 14px;
   /* Version of this stylesheet; app.js compares it with its own build. */
-  --build-gen1: 1.22.0;
+  --build-gen1: 1.23.0;
 }
 
 body.visual-gen1 #content-frame {

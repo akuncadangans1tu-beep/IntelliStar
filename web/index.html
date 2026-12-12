@@ -17,37 +17,38 @@
   <meta name="description" content="IntelliStar — emulator prakiraan cuaca lokal (Local on the 8s) dengan dukungan bahasa Indonesia dan cuaca untuk lokasi mana pun.">
   <link rel="shortcut icon" type="image/png" href="assets/logos/favicon.png">
 
-  <link rel="stylesheet" href="css/text.css?v=1.22.0">
-  <link rel="stylesheet" href="css/style.css?v=1.22.0">
-  <link rel="stylesheet" href="css/page.css?v=1.22.0">
-  <link rel="stylesheet" href="css/alert.css?v=1.22.0">
-  <link rel="stylesheet" href="css/background.css?v=1.22.0">
-  <link rel="stylesheet" href="css/crawl.css?v=1.22.0">
-  <link rel="stylesheet" href="css/currentconditions.css?v=1.22.0">
-  <link rel="stylesheet" href="css/almanac.css?v=1.22.0">
-  <link rel="stylesheet" href="css/air.css?v=1.22.0">
-  <link rel="stylesheet" href="css/forecast.css?v=1.22.0">
-  <link rel="stylesheet" href="css/greeting.css?v=1.22.0">
-  <link rel="stylesheet" href="css/infobar.css?v=1.22.0">
-  <link rel="stylesheet" href="css/outlook.css?v=1.22.0">
-  <link rel="stylesheet" href="css/hourly.css?v=1.22.0">
-  <link rel="stylesheet" href="css/radar.css?v=1.22.0">
-  <link rel="stylesheet" href="css/regional.css?v=1.22.0">
-  <link rel="stylesheet" href="css/timeline.css?v=1.22.0">
-  <link rel="stylesheet" href="css/amazing.css?v=1.22.0">
-  <link rel="stylesheet" href="css/updated.css?v=1.22.0">
-  <link rel="stylesheet" href="css/scene.css?v=1.22.0">
-  <link rel="stylesheet" href="css/setup.css?v=1.22.0">
-  <link rel="stylesheet" href="css/mappicker.css?v=1.22.0">
-  <link rel="stylesheet" href="css/extras.css?v=1.22.0">
-  <link rel="stylesheet" href="css/record.css?v=1.22.0">
-  <link rel="stylesheet" href="css/lite.css?v=1.22.0">
+  <link rel="stylesheet" href="css/text.css?v=1.23.0">
+  <link rel="stylesheet" href="css/style.css?v=1.23.0">
+  <link rel="stylesheet" href="css/page.css?v=1.23.0">
+  <link rel="stylesheet" href="css/alert.css?v=1.23.0">
+  <link rel="stylesheet" href="css/background.css?v=1.23.0">
+  <link rel="stylesheet" href="css/crawl.css?v=1.23.0">
+  <link rel="stylesheet" href="css/currentconditions.css?v=1.23.0">
+  <link rel="stylesheet" href="css/almanac.css?v=1.23.0">
+  <link rel="stylesheet" href="css/air.css?v=1.23.0">
+  <link rel="stylesheet" href="css/forecast.css?v=1.23.0">
+  <link rel="stylesheet" href="css/greeting.css?v=1.23.0">
+  <link rel="stylesheet" href="css/infobar.css?v=1.23.0">
+  <link rel="stylesheet" href="css/outlook.css?v=1.23.0">
+  <link rel="stylesheet" href="css/hourly.css?v=1.23.0">
+  <link rel="stylesheet" href="css/radar.css?v=1.23.0">
+  <link rel="stylesheet" href="css/regional.css?v=1.23.0">
+  <link rel="stylesheet" href="css/timeline.css?v=1.23.0">
+  <link rel="stylesheet" href="css/amazing.css?v=1.23.0">
+  <link rel="stylesheet" href="css/updated.css?v=1.23.0">
+  <link rel="stylesheet" href="css/scene.css?v=1.23.0">
+  <link rel="stylesheet" href="css/setup.css?v=1.23.0">
+  <link rel="stylesheet" href="css/mappicker.css?v=1.23.0">
+  <link rel="stylesheet" href="css/extras.css?v=1.23.0">
+  <link rel="stylesheet" href="css/record.css?v=1.23.0">
+  <link rel="stylesheet" href="css/studio.css?v=1.23.0">
+  <link rel="stylesheet" href="css/lite.css?v=1.23.0">
   <!-- The IntelliStar 2 XD skin. Every rule is scoped to body.visual-xd, so the
        classic look is untouched when the other option is chosen. -->
-  <link rel="stylesheet" href="css/xd.css?v=1.22.0">
+  <link rel="stylesheet" href="css/xd.css?v=1.23.0">
   <!-- The IntelliStar 1 skin, also scoped to a body class. -->
-  <link rel="stylesheet" href="css/gen1.css?v=1.22.0">
-  <link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=1.22.0">
+  <link rel="stylesheet" href="css/gen1.css?v=1.23.0">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=1.23.0">
 
   <title>IntelliStar · Local on the 8s</title>
 </head>
@@ -591,6 +592,19 @@
   <!-- ============================ RECORDING ============================ -->
   <!-- Outside #render-frame: the recorder crops to the frame, so these
        controls are never part of the file. -->
+  <!-- Save a still / hand someone the link. Outside #render-frame, so they can
+       never appear in a saved picture. -->
+  <div id="studio-bar" class="studio-bar">
+    <button id="shot-btn" class="studio-btn" type="button" title="PNG 1920×1080">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.6-2h6.8L17 8h3v11H4z"/><circle cx="12" cy="13.4" r="3.4"/></svg>
+      <span data-i18n="studio.shot">Screenshot</span>
+    </button>
+    <button id="share-btn" class="studio-btn" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a4.5 4.5 0 0 0 6.4.4l2.6-2.6a4.5 4.5 0 0 0-6.4-6.4L11 6"/><path d="M14 11a4.5 4.5 0 0 0-6.4-.4L5 13.2a4.5 4.5 0 0 0 6.4 6.4L13 18"/></svg>
+      <span data-i18n="studio.share">Bagikan</span>
+    </button>
+  </div>
+
   <button id="record-btn" class="record-btn" type="button" aria-controls="record-panel" aria-expanded="false">
     <span class="record-dot" aria-hidden="true"></span>
     <span id="record-btn-label" data-i18n="record.open">Rekam</span>
@@ -660,7 +674,7 @@
         <span class="console-state"><i aria-hidden="true"></i><span data-i18n="setup.ready">SIAP</span></span>
         <!-- Build stamp: a stale copy of the page is otherwise impossible to
              tell apart from a bug that was never fixed. -->
-        <span class="console-build" id="build-stamp">v1.22.0</span>
+        <span class="console-build" id="build-stamp">v1.23.0</span>
       </div>
 
       <header class="setup-header">
@@ -794,6 +808,19 @@
               <span class="toggle"></span>
               <span data-i18n="setup.music">Musik latar</span>
             </label>
+
+            <!-- The two-tone attention signal that opens a real EAS bulletin.
+                 Off is a legitimate choice: a warning banner on a loop in a
+                 waiting room does not need the tone every four minutes. -->
+            <label class="toggle-row">
+              <input type="checkbox" id="eas-tone-toggle" checked />
+              <span class="toggle"></span>
+              <span data-i18n="setup.easTone">Nada peringatan EAS</span>
+            </label>
+            <p class="field-hint" data-i18n="setup.easToneHint">
+              Nada dua-tone 853 + 960 Hz sebelum halaman peringatan — hanya untuk
+              peringatan sungguhan, dan hanya sekali per tayangan.
+            </p>
 
             <!-- The soundtrack can be the listener's own file. Dropping it here
                  is the whole gesture: nothing is uploaded, and the track stays
@@ -937,7 +964,7 @@
 
   <!-- Leaflet is injected by radar.js the first time a radar page is shown,
        so the setup screen stays light on old devices. -->
-  <script type="module" src="js/app.js?v=1.22.0"></script>
+  <script type="module" src="js/app.js?v=1.23.0"></script>
 </body>
 
 </html>

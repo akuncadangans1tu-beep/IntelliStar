@@ -1535,7 +1535,8 @@ test('the alert banner carries the location CAP product on air', async () => {
 
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.ok(app.includes('export function showAlertBanner'));
-  assert.ok(app.includes("if (segment.id === 'singleAlert' || segment.id === 'multipleAlerts') showAlertBanner()"));
+  // The banner and the attention signal share the same alert-page branch.
+  assert.match(app, /if \(segment\.id === 'singleAlert' \|\| segment\.id === 'multipleAlerts'\) \{\s*showAlertBanner\(\);/);
 
   const css = await readFile(new URL('../css/settings.css', import.meta.url), 'utf8');
   assert.ok(/#alert-message\{[^}]*border-left/.test(css), 'the banner looks like an EAS bar');

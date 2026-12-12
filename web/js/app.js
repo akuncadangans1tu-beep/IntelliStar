@@ -7,7 +7,9 @@
  * from qconrad/intellistar-emulator (MIT).
  */
 
-import { t, applyTranslations, normalizeLang } from './i18n.js';
+import { t, applyTranslations, normalizeLang, LANGS } from './i18n.js';
+import { captureFrame, snapshotName } from './snapshot.js';
+import { shareLink, toQuery, fromQuery } from './share.js';
 import {
   buildAirQuality,
   buildRegionalModel,
@@ -63,6 +65,8 @@ import {
   sortAlerts,
 } from './alerts.js';
 
+import { AttentionSignal } from './eas.js';
+
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'intellistar.settings.v1';
 
@@ -77,6 +81,9 @@ const state = {
   // 'gen1' = Visual Generasi 1 (IntelliStar 1 blue package).
   visual: 'classic',
   music: true,
+  /* The attention signal before a real warning. On by default, and never for
+     the labelled sample bulletin. */
+  easTone: true,
   loop: false,
   lite: false,
   /* Preview switches: force sample data / one sample alert so those two states
@@ -112,6 +119,10 @@ const music = new Music();
 
 /* The listener's own soundtrack, if they left one on the console. */
 const customTrack = new CustomTrack({ music, getLang: () => state.lang });
+
+/* The EAS attention signal: once per show, real warnings only. */
+const attention = new AttentionSignal();
+let attentionPlayed = false;
 // A browser that refuses to start the file says nothing on its own: the element
 // is there, the file is fine, and nothing comes out.
 music.onBlocked = () => toast(t(state.lang, 'setup.trackTap'), 6500);
@@ -242,6 +253,7 @@ function saveSettings() {
       ldl: state.ldl,
       visual: state.visual,
       music: state.music,
+      easTone: state.easTone,
       loop: state.loop,
       lite: state.lite,
       forceDemo: state.forceDemo,
@@ -422,6 +434,7 @@ function syncControls() {
   $('flavor-select').value = state.flavor;
   updateFlavorPreview();
   $('music-toggle').checked = state.music;
+  $('eas-tone-toggle').checked = state.easTone !== false;
   $('loop-toggle').checked = state.loop;
   $('lite-toggle').checked = state.lite;
   $('demo-toggle').checked = state.forceDemo;
@@ -933,6 +946,77 @@ function initRecording() {
   if (recordClockTimer && typeof recordClockTimer.unref === 'function') recordClockTimer.unref();
 }
 
+/* ── Studio tools: a still, and a link ──────────────────────────────────── */
+
+/** Save the frame as a PNG, at the size it airs. */
+async function saveScreenshot() {
+  const button = $('shot-btn');
+  if (button.disabled) return;
+  button.disabled = true;
+  document.body.classList.add('shot-busy');
+  try {
+    const blob = await captureFrame({ width: 1920, height: 1080 });
+    const href = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = href;
+    link.download = snapshotName(state.place?.name || '');
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    // The browser only needs the URL long enough to start the download.
+    setTimeout(() => URL.revokeObjectURL(href), 10000);
+    toast(t(state.lang, 'studio.saved'));
+  } catch (error) {
+    // Say what happened plainly: the canvas either drew or it did not.
+    toast(t(state.lang, 'studio.failed'), 5200);
+  } finally {
+    button.disabled = false;
+    document.body.classList.remove('shot-busy');
+  }
+}
+
+/** Copy the current bulletin's link, or show it if the clipboard is closed. */
+async function copyShareLink() {
+  if (!state.place) {
+    toast(t(state.lang, 'studio.noPlace'));
+    return;
+  }
+  const url = shareLink(state, state.place);
+  let copied = false;
+  try {
+    await navigator.clipboard.writeText(url);
+    copied = true;
+  } catch {
+    // Clipboard access needs a secure context and a gesture; a link that can be
+    // selected by hand beats a button that only complains.
+    copied = await selectText(url);
+  }
+  toast(t(state.lang, copied ? 'studio.copied' : 'studio.copyTitle'), 5200);
+  if (!copied) window.prompt(t(state.lang, 'studio.copyTitle'), url);
+}
+
+/** Fallback for a blocked clipboard: offer the link, already selected. */
+function selectText(text) {
+  try {
+    const field = document.createElement('textarea');
+    field.value = text;
+    field.setAttribute('readonly', '');
+    field.style.cssText = 'position:fixed;left:-9999px;top:0;';
+    document.body.appendChild(field);
+    field.select();
+    const ok = document.execCommand('copy');
+    field.remove();
+    return Promise.resolve(ok);
+  } catch {
+    return Promise.resolve(false);
+  }
+}
+
+function initStudio() {
+  $('shot-btn')?.addEventListener('click', saveScreenshot);
+  $('share-btn')?.addEventListener('click', copyShareLink);
+}
+
 function initSetupEvents() {
   // A form submit would fire whenever Enter is pressed in any field, which used
   // to start the broadcast with the previously selected city. Starting is now
@@ -985,6 +1069,12 @@ function initSetupEvents() {
     state.ldl = event.target.value;
     applyLdlMode();
     if (stage.active) startLdl();
+    saveSettings();
+  });
+
+  $('eas-tone-toggle').addEventListener('change', (event) => {
+    state.easTone = event.target.checked;
+    if (!state.easTone) attention.stop();
     saveSettings();
   });
 
@@ -1692,6 +1782,25 @@ function renderAir() {
     item.append(name, value);
     list.appendChild(item);
   }
+}
+
+/**
+ * The EAS attention signal before an alert page.
+ *
+ * Three conditions, and all three matter: the listener has to have left the
+ * switch on, the warning has to be a real one (the sample bulletin is loudly
+ * labelled as fake — a real tone over it would undo that), and it sounds once
+ * per show rather than on every alert page.
+ */
+function playAttentionSignal() {
+  if (state.easTone === false || attentionPlayed) return;
+  const alerts = Array.isArray(state.alerts) ? state.alerts : [];
+  const real = alerts.filter((alert) => alert && !alert.sample && !alert.isSample);
+  if (!real.length) return;
+  attentionPlayed = true;
+  Promise.resolve(attention.play({ bursts: 2 })).catch(() => {
+    /* a device that refuses audio keeps broadcasting silently */
+  });
 }
 
 /** Label shown for an alert: SAME event name, or the localised GDACS hazard. */
@@ -2564,6 +2673,8 @@ function prefetchNarration(segment) {
 async function playSegments(segments, startIndex, token) {
   stage.active = true;
   stage.segments = segments;
+  // One signal per broadcast, however many alert pages the flavour repeats.
+  attentionPlayed = false;
   for (let i = startIndex; i < segments.length; i += 1) {
     if (token !== runToken) return;
     stage.index = i;
@@ -2578,8 +2689,12 @@ async function playSegments(segments, startIndex, token) {
     preparePage(page, i === 0);
     startProgress(holdMs);
     // The alert banner belongs to the alert pages only.
-    if (segment.id === 'singleAlert' || segment.id === 'multipleAlerts') showAlertBanner();
-    else hideAlertBanner();
+    if (segment.id === 'singleAlert' || segment.id === 'multipleAlerts') {
+      showAlertBanner();
+      playAttentionSignal();
+    } else {
+      hideAlertBanner();
+    }
 
     if (segment.id === 'current') animateCurrent(holdMs, token);
     if (segment.page === 'radar-page') Radar.show('main');
@@ -2773,7 +2888,7 @@ const BASE_CANVAS = { width: 1920, height: 1080 };
  * exactly what mangles the Generation 1 frame (scaled but no longer centred),
  * which reads as "the picture is broken".
  */
-const BUILD = '1.22.0';
+const BUILD = '1.23.0';
 
 /** Everything that takes part in a broadcast belongs to the scaled canvas. */
 const FRAME_CHILDREN = [
@@ -2818,6 +2933,8 @@ function resizeCanvas() {
 
 /** The three on-air skins, in the order the start screen shows them. */
 const VISUALS = ['classic', 'xd', 'gen1'];
+/* The flavors a share link may pin, matching flavors.js. */
+const SHARE_FLAVORS = ['auto', 'full', 'compact', 'storm'];
 
 /**
  * Pick the on-air skin. Both skins share the same DOM and the same animations;
@@ -2943,6 +3060,26 @@ function init() {
     syncControls();
     saveSettings();
   }
+  // A share link pins the whole setup, not just the place: language, units,
+  // skin, length, voice and switches all come back the way they were sent.
+  const shared = fromQuery(location.search);
+  const sharedOptions = shared.options || {};
+  if (LANGS.includes(sharedOptions.lang)) state.lang = sharedOptions.lang;
+  if (['metric', 'imperial'].includes(sharedOptions.units)) state.units = sharedOptions.units;
+  if (VISUALS.includes(sharedOptions.visual)) state.visual = sharedOptions.visual;
+  if (SHARE_FLAVORS.includes(sharedOptions.flavor)) state.flavor = sharedOptions.flavor;
+  if (sharedOptions.duration) state.duration = String(sharedOptions.duration);
+  if (sharedOptions.tts) state.tts = sharedOptions.tts;
+  if (sharedOptions.music !== undefined) state.music = sharedOptions.music;
+  if (sharedOptions.forceDemo !== undefined) state.forceDemo = sharedOptions.forceDemo;
+  if (sharedOptions.forceAlert !== undefined) state.forceAlert = sharedOptions.forceAlert;
+  if (Object.keys(sharedOptions).length) {
+    applyVisual();
+    syncControls();
+    refreshI18n();
+    saveSettings();
+  }
+
   const lat = params.has('lat') ? Number(params.get('lat')) : NaN;
   const lon = params.has('lon') ? Number(params.get('lon')) : NaN;
   if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
@@ -2966,6 +3103,8 @@ function init() {
       }
     });
   }
+
+  initStudio();
 
   document.addEventListener('visibilitychange', handleVisibility);
 
