@@ -91,13 +91,38 @@ class PlaybackTest(unittest.TestCase):
         self.assertIn("this.music.setTrack(this.url)", CUSTOM)
         self.assertIn("this.music.setTrack(null)", CUSTOM)
 
+    def test_switching_to_a_file_stops_the_generated_bars(self):
+        # Reported: "even with custom audio in, the built-in music still plays".
+        # The bars are scheduled by an interval; starting the file without
+        # stopping it played both at once.
+        set_track = MUSIC[MUSIC.index("  setTrack(url) {"):]
+        self.assertIn("this.stopSynth();", set_track[:1200])
+        self.assertIn("stopSynth() {", MUSIC)
+        start = MUSIC[MUSIC.index("  start() {"):]
+        self.assertIn("this.stopSynth();", start[:400])
+        self.assertIn("playTrack()", MUSIC)
+
+    def test_the_built_in_jingle_is_skipped_for_a_real_track(self):
+        # The jingle is our music too; playing it over the listener's file is the
+        # same complaint in miniature.
+        self.assertIn("if (!customTrack.active) music.jingle();", APP)
+        self.assertIn("get active()", CUSTOM)
+
+    def test_a_blocked_autoplay_is_explained(self):
+        self.assertIn("this.onBlocked", MUSIC)
+        self.assertIn("armPlaybackRetry", MUSIC)
+        self.assertIn("music.onBlocked = () => toast", APP)
+        tables = _strings()
+        for lang, table in tables.items():
+            self.assertIn("setup.trackTap", table, lang)
+
 
 class StringsTest(unittest.TestCase):
     KEYS = {
         "setup.trackTitle", "setup.trackHint", "setup.trackDrop", "setup.trackClear",
         "setup.trackActive", "setup.trackCleared", "setup.trackEmpty",
         "setup.trackNotAudio", "setup.trackTooLarge", "setup.trackUnsupported",
-        "setup.trackFailed", "setup.trackSessionOnly",
+        "setup.trackFailed", "setup.trackSessionOnly", "setup.trackTap",
     }
 
     def test_every_string_exists_in_both_languages(self):

@@ -88,6 +88,11 @@ export class CustomTrack {
     return this.getLang() === 'en' ? 'en' : 'id';
   }
 
+  /** True while the listener's own file is the soundtrack. */
+  get active() {
+    return Boolean(this.url);
+  }
+
   say(key, vars = {}, type = '') {
     const el = byId('track-status');
     if (!el) return;

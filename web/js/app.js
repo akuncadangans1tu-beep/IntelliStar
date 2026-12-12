@@ -112,6 +112,9 @@ const music = new Music();
 
 /* The listener's own soundtrack, if they left one on the console. */
 const customTrack = new CustomTrack({ music, getLang: () => state.lang });
+// A browser that refuses to start the file says nothing on its own: the element
+// is there, the file is fine, and nothing comes out.
+music.onBlocked = () => toast(t(state.lang, 'setup.trackTap'), 6500);
 
 /* A voice that cannot be reached used to raise this toast on every page of the
    show, which looked like the whole broadcast was failing. The player already
@@ -1381,7 +1384,9 @@ async function onStart(event) {
 
   if (state.music) {
     music.setEnabled(true);
-    music.jingle();
+    // The jingle is ours; when the listener brought their own music it would be
+    // the built-in audio they just replaced, so their track starts instead.
+    if (!customTrack.active) music.jingle();
     clearTimeout(musicTimer);
     musicTimer = setTimeout(() => {
       if (state.music && $('setup').classList.contains('is-hidden')) music.start();
@@ -2714,7 +2719,7 @@ const BASE_CANVAS = { width: 1920, height: 1080 };
  * exactly what mangles the Generation 1 frame (scaled but no longer centred),
  * which reads as "the picture is broken".
  */
-const BUILD = '1.21.1';
+const BUILD = '1.21.2';
 
 /** Everything that takes part in a broadcast belongs to the scaled canvas. */
 const FRAME_CHILDREN = [
