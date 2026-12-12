@@ -1,3 +1,12 @@
+/* Akko Pro is a Latin typeface: it has no Japanese, Chinese or Korean glyphs,
+   and a broadcast in those languages turned into tofu boxes. Instead of
+   shipping a multi-megabyte CJK font, the stack falls back to whatever CJK face
+   the viewer's own system already has — which is the face they read anyway. */
+:root {
+  --cjk: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "YuGothic",
+    "Meiryo", "Noto Sans JP", "Noto Sans CJK JP", "MS Gothic", sans-serif;
+}
+
 @font-face {
   font-family: akkoThin;
   src: url(../fonts/akkopro-thin.otf) format("opentype");
@@ -12,13 +21,13 @@
 
 .regular-text{
   text-shadow: 3px 3px 3px rgba(0, 0, 0, 0.15);
-  font-family: akkoThin;
+  font-family: akkoThin, var(--cjk);
   font-size: 62px;
   color: white;
 }
 
 .strong-text{
-  font-family: akkoLight;
+  font-family: akkoLight, var(--cjk);
   font-weight: bold;
   font-size: 60px;
   color:white;

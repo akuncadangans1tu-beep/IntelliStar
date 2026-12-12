@@ -42,6 +42,7 @@ import { applyScene } from '../js/scene.js';
 import { t } from '../js/i18n.js';
 import { QUICK_PLACES, haversineKm, nearbyPlaces, searchLocalPlaces } from '../js/places.js';
 import { buildSegments, fitDuration, flavorDuration, SEGMENT_MAX_MS, SEGMENT_MIN_MS, SEGMENTS } from '../js/flavors.js';
+import { buildHourly, hourLabel } from '../js/weather.js';
 import { RADAR_NATIVE_MAX_ZOOM } from '../js/radar.js';
 import { applyLiteClass, prefersLiteMode, radarQuality } from '../js/perf.js';
 import {
@@ -333,7 +334,7 @@ test('geocoding degrades gracefully to the offline list', async () => {
 test('flavors follow renderE-style presentation products', () => {
   const day = buildSegments('auto', { isDay: true, alerts: 0 });
   assert.deepEqual(day.map((s) => s.id), [
-    'current', 'radar', 'regional', 'today', 'tonight', 'tomorrow', 'almanac', 'airQuality', 'outlook',
+    'current', 'radar', 'regional', 'today', 'tonight', 'tomorrow', 'hourly', 'lastYear', 'almanac', 'airQuality', 'outlook',
   ]);
   assert.equal(day[0].product, 'Local_CurrentConditions');
   assert.equal(day[day.length - 1].product, 'Local_7Day');
@@ -341,20 +342,20 @@ test('flavors follow renderE-style presentation products', () => {
 
   const night = buildSegments('auto', { isDay: false, alerts: 0 });
   assert.deepEqual(night.map((s) => s.id), [
-    'current', 'radar', 'regional', 'tonight', 'tomorrow', 'tomorrowNight', 'almanac', 'airQuality', 'outlook',
+    'current', 'radar', 'regional', 'tonight', 'tomorrow', 'tomorrowNight', 'hourly', 'lastYear', 'almanac', 'airQuality', 'outlook',
   ]);
 
   const compact = buildSegments('compact', {});
   // The short flavour keeps the map: only the regional map, almanac and air
   // page are dropped, and the setup screen lists exactly that.
-  assert.deepEqual(compact.map((s) => s.id), ['current', 'radar', 'today', 'outlook']);
+  assert.deepEqual(compact.map((s) => s.id), ['current', 'radar', 'today', 'hourly', 'lastYear', 'outlook']);
   assert.ok(compact.some((s) => s.id === 'radar'), 'the map never disappears');
 
   // A warning is not optional content: the short flavour used to drop the alert
   // page, so the alert preview aired on "Otomatis" and silently vanished on
   // "Ringkas" — exactly the "it does not appear" report.
   const compactAlert = buildSegments('compact', { alerts: 1 });
-  assert.deepEqual(compactAlert.map((s) => s.id), ['singleAlert', 'current', 'radar', 'today', 'outlook']);
+  assert.deepEqual(compactAlert.map((s) => s.id), ['singleAlert', 'current', 'radar', 'today', 'hourly', 'lastYear', 'outlook']);
   const compactMany = buildSegments('compact', { alerts: 2 });
   assert.equal(compactMany[0].id, 'multipleAlerts');
   assert.ok(flavorDuration(compact) < flavorDuration(day));
@@ -1534,7 +1535,8 @@ test('the alert banner carries the location CAP product on air', async () => {
 
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.ok(app.includes('export function showAlertBanner'));
-  assert.ok(app.includes("if (segment.id === 'singleAlert' || segment.id === 'multipleAlerts') showAlertBanner()"));
+  // The banner and the attention signal share the same alert-page branch.
+  assert.match(app, /if \(segment\.id === 'singleAlert' \|\| segment\.id === 'multipleAlerts'\) \{\s*showAlertBanner\(\);/);
 
   const css = await readFile(new URL('../css/settings.css', import.meta.url), 'utf8');
   assert.ok(/#alert-message\{[^}]*border-left/.test(css), 'the banner looks like an EAS bar');
@@ -1790,4 +1792,67 @@ test('a neural voice is rendered by the proxy with its own id', async () => {
     globalThis.fetch = originalFetch;
     resetVoices();
   }
+});
+
+
+/* ------------------------------------------------------------------ *
+ * Hourly strip
+ * ------------------------------------------------------------------ */
+
+test('the hourly strip turns the hourly series into 12 on-air cells', () => {
+  const cells = buildHourly(fixture, { lang: 'en', units: 'metric', count: 12 });
+  assert.equal(cells.length, 12, 'a full strip when the series allows it');
+  for (const cell of cells) {
+    assert.match(cell.label, /^\d{1,2} (AM|PM)$/, `english hours read "2 PM", got ${cell.label}`);
+    assert.ok(cell.icon, 'every cell carries a condition icon');
+    assert.equal(typeof cell.temp, 'string');
+    assert.ok(cell.pop >= 0 && cell.pop <= 100, `pop is a percentage, got ${cell.pop}`);
+  }
+  // Starting at "now" and moving forward one hour at a time.
+  const hours = cells.map((c) => c.time);
+  assert.deepEqual([...hours].sort(), cells.map((c) => c.time), 'chronological');
+  const deltas = cells.slice(1).map((c, i) => Date.parse(c.time) - Date.parse(cells[i].time));
+  assert.ok(deltas.every((d) => d === 3600000), 'one hour apart');
+});
+
+test('the hourly strip keeps the day/night icon of each hour', () => {
+  // The fixture predates the is_day field, so state it explicitly here: two
+  // hours of night, two of day.
+  const payload = {
+    hourly: {
+      time: ['2024-05-01T22:00', '2024-05-01T23:00', '2024-05-02T06:00', '2024-05-02T07:00'],
+      weather_code: [1, 1, 1, 1],
+      temperature_2m: [22, 21, 19, 20],
+      is_day: [0, 0, 1, 1],
+    },
+  };
+  const cells = buildHourly(payload, { lang: 'en', units: 'metric', count: 4, start: 0 });
+  assert.equal(cells.length, 4);
+  assert.deepEqual(cells.map((c) => c.isDay), [false, false, true, true]);
+  // Night icons are the `nt_` set: the same code reads differently after dark.
+  for (const cell of cells.filter((c) => !c.isDay)) {
+    assert.match(cell.icon, /^nt_/, `${cell.hour}:00 should use a night icon, got ${cell.icon}`);
+  }
+  for (const cell of cells.filter((c) => c.isDay)) {
+    assert.doesNotMatch(cell.icon, /^nt_/, `${cell.hour}:00 should use a day icon`);
+  }
+
+  // Without the field the strip still renders, treating the hour as daytime.
+  const legacy = buildHourly({ hourly: { time: ['2024-05-01T22:00'], weather_code: [1] } }, { count: 1, start: 0 });
+  assert.equal(legacy[0].isDay, true);
+});
+
+test('hours are written the way each market writes them', () => {
+  assert.equal(hourLabel(14, 'en'), '2 PM');
+  assert.equal(hourLabel(0, 'en'), '12 AM');
+  assert.equal(hourLabel(12, 'en'), '12 PM');
+  assert.equal(hourLabel(14, 'id'), '14');
+  assert.equal(hourLabel(3, 'id'), '03');
+});
+
+test('a short series fills what it has instead of inventing hours', () => {
+  const thin = { hourly: { time: fixture.hourly.time.slice(0, 2), temperature_2m: [1, 2], weather_code: [1, 1] } };
+  const cells = buildHourly(thin, { lang: 'en', count: 12 });
+  assert.equal(cells.length, 2);
+  assert.equal(buildHourly({}, {}).length, 0, 'no series, no cells');
 });

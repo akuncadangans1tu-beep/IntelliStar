@@ -6,10 +6,16 @@
  * run in Bahasa Indonesia.
  */
 
-export const LANGS = ['id', 'en'];
+import { PACKS } from './lang-packs.js';
+
+/* Broadcast languages. `id` and `en` are complete dictionaries; `es`, `pt` and
+   `ja` carry everything that appears on air and fall back to English for the
+   settings screen's own furniture. */
+export const LANGS = ['id', 'en', 'es', 'pt', 'ja'];
 export const DEFAULT_LANG = 'id';
 
 const STRINGS = {
+  ...PACKS,
   id: {
     'app.title': 'IntelliStar · Local on the 8s',
 
@@ -49,6 +55,9 @@ const STRINGS = {
     'ldl.visibility': 'Jarak pandang',
     'setup.audio': 'Audio',
     'setup.music': 'Musik latar',
+    'setup.easTone': 'Nada peringatan EAS',
+    'setup.easToneHint':
+      'Nada dua-tone 853 + 960 Hz sebelum halaman peringatan — hanya untuk peringatan sungguhan, dan hanya sekali per tayangan.',
     'setup.trackTitle': 'Musik sendiri',
     'setup.trackHint': 'Tarik berkas audio ke sini, atau klik untuk memilih.',
     'setup.trackDrop': 'Lepaskan berkasnya di sini.',
@@ -92,6 +101,18 @@ const STRINGS = {
     'setup.greeting': 'Teks sapaan',
     'setup.crawl': 'Teks berjalan (crawl)',
     'setup.loop': 'Ulangi terus-menerus',
+    'setup.rotation': 'Rotasi lokasi',
+    'setup.rotationHint': 'Tayangan bergantian antar kota: satu putaran penuh per kota, lalu pindah ke kota berikutnya.',
+    'setup.rotationAdd': 'Tambahkan lokasi ini',
+    'rotation.empty': 'Belum ada kota di rotasi. Pilih lokasi, lalu tambahkan.',
+    'rotation.added': '{place} masuk rotasi.',
+    'rotation.full': 'Rotasi penuh (3 kota)',
+    'rotation.duplicate': 'Kota ini sudah ada di rotasi.',
+    'rotation.invalid': 'Lokasi ini belum punya koordinat.',
+    'rotation.next': 'Berikutnya: {place}',
+    'rotation.toast': 'Pindah ke {place}.',
+    'rotation.on': 'Rotasi menyala: {ring}',
+    'rotation.remove': 'Keluarkan dari rotasi',
     'setup.start': 'Mulai tayangan',
     'setup.dataCredit': 'Data cuaca oleh Open-Meteo',
     'setup.disclaimer': 'Proyek penggemar, tidak berafiliasi dengan The Weather Channel',
@@ -163,7 +184,7 @@ const STRINGS = {
     /* Flavors (renderE-style presentation products) */
     'flavor.auto': 'Otomatis (siang/malam)',
     'flavor.full': 'Lengkap',
-    'flavor.compact': 'Ringkas (4 halaman)',
+    'flavor.compact': 'Ringkas (6 halaman)',
     'flavor.storm': 'Fokus badai',
 
     /* Greeting */
@@ -178,6 +199,7 @@ const STRINGS = {
     'timeline.tomorrow': 'Besok',
     'timeline.tomorrowNight': 'Besok Malam',
     'timeline.outlook': '7 Hari',
+    'timeline.hourly': 'Per Jam',
     'timeline.almanac': 'Almanak',
     'timeline.air': 'Udara',
     'timeline.radarZoom': 'Radar Detail',
@@ -191,6 +213,14 @@ const STRINGS = {
     'page.tomorrow': 'Besok',
     'page.tomorrowNight': 'Besok Malam',
     'page.outlook': 'Prakiraan 7 Hari',
+    'page.hourly': 'Prakiraan Per Jam',
+    'page.lastYear': 'Setahun yang Lalu',
+    'lastYear.high': 'Tertinggi',
+    'lastYear.low': 'Terendah',
+    'lastYear.precip': 'Curah hujan',
+    'lastYear.unavailable': 'Arsip cuaca tidak terjangkau',
+    'timeline.lastYear': 'Setahun lalu',
+    'hourly.unavailable': 'Data per jam belum tersedia.',
     'page.regional': 'Peta Regional',
     'timeline.regional': 'Regional',
     'regional.unavailable': 'Peta regional membutuhkan koneksi internet.',
@@ -322,6 +352,13 @@ const STRINGS = {
     'record.hint':
       'Pilih tab ini di jendela yang muncul, lalu centang "Bagikan audio tab". Bagian tayangan yang direkam persis kanvas 16:9, tanpa tombol aplikasi.',
     'record.start': 'Mulai rekam',
+    'studio.shot': 'Screenshot',
+    'studio.share': 'Bagikan',
+    'studio.saved': 'PNG 1920×1080 tersimpan.',
+    'studio.failed': 'Gagal menyimpan gambar — coba lagi saat tayangan berjalan.',
+    'studio.copied': 'Tautan tayangan disalin ke papan klip.',
+    'studio.copyTitle': 'Salin tautan tayangan ini',
+    'studio.noPlace': 'Pilih lokasi dulu, lalu tautannya bisa dibagikan.',
     'record.stop': 'Stop & simpan',
     'record.close': 'Tutup',
     'record.saved': 'Rekaman disimpan: {file}',
@@ -352,6 +389,9 @@ const STRINGS = {
     /* Crawl */
     'crawl.default':
       'Terima kasih telah menyaksikan prakiraan cuaca lokal Anda. Data cuaca bersumber dari Open-Meteo dan diperbarui setiap beberapa menit. Emulator ini dibuat untuk tujuan edukasi dan penggemar. Tekan tombol F untuk layar penuh, S untuk membuka pengaturan, dan M untuk menyalakan atau mematikan musik.',
+    'crawl.demoNotice': 'Data contoh sedang ditampilkan.',
+    'place.localTime': 'waktu lokal',
+    'place.myLocation': 'Lokasi saya',
 
     /* Conditions (WMO) */
     'wx.0': 'Cerah',
@@ -451,6 +491,9 @@ const STRINGS = {
     'ldl.visibility': 'Visibility',
     'setup.audio': 'Audio',
     'setup.music': 'Background music',
+    'setup.easTone': 'EAS attention signal',
+    'setup.easToneHint':
+      'The 853 + 960 Hz two-tone signal before an alert page — real warnings only, once per broadcast.',
     'setup.trackTitle': 'Your own music',
     'setup.trackHint': 'Drop an audio file here, or click to choose one.',
     'setup.trackDrop': 'Drop the file here.',
@@ -493,6 +536,18 @@ const STRINGS = {
     'setup.greeting': 'Greeting text',
     'setup.crawl': 'Crawl text',
     'setup.loop': 'Loop continuously',
+    'setup.rotation': 'Rotate locations',
+    'setup.rotationHint': 'Take turns between towns: one full loop per city, then the next one.',
+    'setup.rotationAdd': 'Add this location',
+    'rotation.empty': 'No towns in the rotation yet. Pick a location, then add it.',
+    'rotation.added': '{place} is in the rotation.',
+    'rotation.full': 'Rotation is full (3 towns)',
+    'rotation.duplicate': 'That town is already in the rotation.',
+    'rotation.invalid': 'That location has no coordinates yet.',
+    'rotation.next': 'Next up: {place}',
+    'rotation.toast': 'Moving to {place}.',
+    'rotation.on': 'Rotation on: {ring}',
+    'rotation.remove': 'Remove from rotation',
     'setup.start': 'Start broadcast',
     'setup.dataCredit': 'Weather data by Open-Meteo',
     'setup.disclaimer': 'Fan project, not affiliated with The Weather Channel',
@@ -563,7 +618,7 @@ const STRINGS = {
 
     'flavor.auto': 'Automatic (day/night)',
     'flavor.full': 'Full',
-    'flavor.compact': 'Compact (4 pages)',
+    'flavor.compact': 'Compact (6 pages)',
     'flavor.storm': 'Storm focus',
 
     'greeting.hello': 'HELLO',
@@ -576,6 +631,7 @@ const STRINGS = {
     'timeline.tomorrow': 'Tomorrow',
     'timeline.tomorrowNight': 'Tomorrow Night',
     'timeline.outlook': '7 Day',
+    'timeline.hourly': 'Hourly',
     'timeline.almanac': 'Almanac',
     'timeline.air': 'Air',
     'timeline.radarZoom': 'Zoom Radar',
@@ -588,6 +644,14 @@ const STRINGS = {
     'page.tomorrow': 'Tomorrow',
     'page.tomorrowNight': 'Tomorrow Night',
     'page.outlook': '7 Day Forecast',
+    'page.hourly': 'Hourly Forecast',
+    'page.lastYear': 'A Year Ago Today',
+    'lastYear.high': 'High',
+    'lastYear.low': 'Low',
+    'lastYear.precip': 'Precipitation',
+    'lastYear.unavailable': 'The weather archive is out of reach',
+    'timeline.lastYear': 'A year ago',
+    'hourly.unavailable': 'Hourly data is not available yet.',
     'page.regional': 'Regional Map',
     'timeline.regional': 'Regional',
     'regional.unavailable': 'The regional map needs an internet connection.',
@@ -710,6 +774,13 @@ const STRINGS = {
     'record.hint':
       'Pick this tab in the window that opens and tick "Share tab audio". The recording is the 16:9 canvas exactly - none of the app buttons.',
     'record.start': 'Start recording',
+    'studio.shot': 'Screenshot',
+    'studio.share': 'Share',
+    'studio.saved': 'Saved a 1920×1080 PNG.',
+    'studio.failed': 'The picture could not be saved — try again while the broadcast is running.',
+    'studio.copied': 'Broadcast link copied to the clipboard.',
+    'studio.copyTitle': 'Copy this broadcast link',
+    'studio.noPlace': 'Pick a location first, then the link can be shared.',
     'record.stop': 'Stop and save',
     'record.close': 'Close',
     'record.saved': 'Recording saved: {file}',
@@ -739,6 +810,9 @@ const STRINGS = {
 
     'crawl.default':
       'Thank you for watching your local forecast. Weather data is provided by Open-Meteo and refreshed every few minutes. This emulator is a fan project for educational use. Press F for fullscreen, S for settings, and M to toggle music.',
+    'crawl.demoNotice': 'Sample data is being shown.',
+    'place.localTime': 'local time',
+    'place.myLocation': 'My location',
 
     'wx.0': 'Clear',
     'wx.1': 'Mostly Clear',
@@ -757,6 +831,9 @@ const STRINGS = {
     'wx.66': 'Freezing Rain',
     'wx.67': 'Heavy Freezing Rain',
     'wx.71': 'Light Snow',
+    'crawl.demoNotice': 'Sample data is being shown.',
+    'place.localTime': 'local time',
+    'place.myLocation': 'My location',
     'wx.73': 'Snow',
     'wx.75': 'Heavy Snow',
     'wx.77': 'Snow Grains',
@@ -810,6 +887,15 @@ export function t(lang, key, vars) {
     }
   }
   return text;
+}
+
+/* The tag `Intl` and `toLocaleDateString` want: `es` alone would let the
+   browser pick a region, and this project aims at one market per language. */
+export const LANG_TAGS = { id: 'id-ID', en: 'en-US', es: 'es-ES', pt: 'pt-BR', ja: 'ja-JP' };
+
+/** `es` → `es-ES`; anything unknown → the default market. */
+export function langTag(lang) {
+  return LANG_TAGS[lang] || LANG_TAGS[DEFAULT_LANG];
 }
 
 export function normalizeLang(lang) {

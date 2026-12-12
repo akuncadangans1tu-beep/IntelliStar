@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
+from .nowjson import now_payload
 from .tts import TtsService
 from .upstream import OpenMeteoClient, UpstreamError, ValidationError
 
@@ -146,6 +147,73 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 return
             self._json(result.data, head_only=head_only)
+            return
+
+        if path == "/api/archive":
+            # One past day. Only ever a calendar date is accepted — the browser
+            # decides which day it means, so timezones stay the browser's job.
+            try:
+                result = self.upstream.archive(
+                    params.get("lat"), params.get("lon"), params.get("date", "")
+                )
+            except ValidationError as exc:
+                self._json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST, head_only=head_only)
+                return
+            except UpstreamError as exc:
+                self._json(
+                    {"error": "upstream_unavailable", "reason": str(exc)},
+                    status=HTTPStatus.BAD_GATEWAY,
+                    head_only=head_only,
+                )
+                return
+            self._json(result.data, head_only=head_only)
+            return
+
+        if path == "/api/now.json":
+            # One small record for overlays. Same data the broadcast airs, so a
+            # Stream Deck and the screen never disagree.
+            try:
+                result = self.upstream.forecast(params.get("lat"), params.get("lon"))
+            except ValidationError as exc:
+                self._json({"ok": False, "error": str(exc)}, status=HTTPStatus.BAD_REQUEST, head_only=head_only)
+                return
+            except UpstreamError as exc:
+                self._json(
+                    {"ok": False, "error": "upstream_unavailable", "reason": str(exc), "demo": True},
+                    status=HTTPStatus.BAD_GATEWAY,
+                    head_only=head_only,
+                )
+                return
+            lang = params.get("lang", "id")
+            if lang not in {"id", "en"}:
+                lang = "id"
+            try:
+                lat = float(params.get("lat"))
+                lon = float(params.get("lon"))
+            except (TypeError, ValueError):
+                lat = lon = None
+            place = {
+                "name": params.get("name", ""),
+                "region": params.get("region", ""),
+                "country": params.get("country", ""),
+                "lat": lat,
+                "lon": lon,
+            }
+            active = 0
+            try:
+                active = len(self.upstream.alerts(params.get("lat"), params.get("lon")))
+            except Exception:  # noqa: BLE001 - an alert outage must not hide the weather
+                active = 0
+            self._json(
+                now_payload(
+                    result.data,
+                    lang=lang,
+                    place=place,
+                    alerts=active,
+                    updated=int(time.time()),
+                ),
+                head_only=head_only,
+            )
             return
 
         if path == "/api/geocode":

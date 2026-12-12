@@ -7,9 +7,21 @@
  * from qconrad/intellistar-emulator (MIT).
  */
 
-import { t, applyTranslations, normalizeLang } from './i18n.js';
+import { t, applyTranslations, langTag, normalizeLang, LANGS } from './i18n.js';
+import { captureFrame, snapshotName } from './snapshot.js';
+import { shareLink, toQuery, fromQuery } from './share.js';
 import {
+  MAX_ROTATION,
+  addPlace as addRotationPlace,
+  describeRing,
+  isRotating,
+  nextPlace as nextRotationPlace,
+  removePlace as removeRotationPlace,
+} from './rotation.js';
+import {
+  aYearAgo,
   buildAirQuality,
+  buildLastYear,
   buildRegionalModel,
   buildViewModel,
   localTimeParts,
@@ -17,6 +29,7 @@ import {
 import {
   fetchAirQuality,
   fetchAlerts,
+  fetchArchiveRaw,
   fetchForecastRaw,
   fetchMultiPointCurrent,
   fetchNearbyCities,
@@ -63,6 +76,8 @@ import {
   sortAlerts,
 } from './alerts.js';
 
+import { AttentionSignal } from './eas.js';
+
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'intellistar.settings.v1';
 
@@ -77,6 +92,9 @@ const state = {
   // 'gen1' = Visual Generasi 1 (IntelliStar 1 blue package).
   visual: 'classic',
   music: true,
+  /* The attention signal before a real warning. On by default, and never for
+     the labelled sample bulletin. */
+  easTone: true,
   loop: false,
   lite: false,
   /* Preview switches: force sample data / one sample alert so those two states
@@ -86,6 +104,10 @@ const state = {
   tts: 'id',
   record: { quality: '1080', fps: 30, audio: true, mode: 'video', format: 'auto', limit: 'off' },
   raw: null,
+  /* The towns the broadcast takes turns airing, if any. */
+  rotation: { enabled: false, places: [] },
+  /* The same day a year ago, for the "A year ago today" page. */
+  lastYear: null,
   vmAlt: {},
   greeting: '',
   crawl: '',
@@ -112,6 +134,10 @@ const music = new Music();
 
 /* The listener's own soundtrack, if they left one on the console. */
 const customTrack = new CustomTrack({ music, getLang: () => state.lang });
+
+/* The EAS attention signal: once per show, real warnings only. */
+const attention = new AttentionSignal();
+let attentionPlayed = false;
 // A browser that refuses to start the file says nothing on its own: the element
 // is there, the file is fine, and nothing comes out.
 music.onBlocked = () => toast(t(state.lang, 'setup.trackTap'), 6500);
@@ -200,6 +226,15 @@ function loadSettings() {
     state.visual = VISUALS.includes(saved.visual) ? saved.visual : 'classic';
     state.music = saved.music !== false;
     state.loop = saved.loop === true;
+    if (saved.rotation && typeof saved.rotation === 'object') {
+      const places = Array.isArray(saved.rotation.places) ? saved.rotation.places : [];
+      state.rotation = {
+        enabled: saved.rotation.enabled === true,
+        // Re-apply the ring rules on the way in: a saved file edited by hand
+        // must not be able to put fifty towns in the rotation.
+        places: places.slice(0, MAX_ROTATION).filter((place) => Number.isFinite(Number(place?.lat))),
+      };
+    }
     state.greeting = typeof saved.greeting === 'string' ? saved.greeting : '';
     state.crawl = typeof saved.crawl === 'string' ? saved.crawl : '';
     state.lite = typeof saved.lite === 'boolean' ? saved.lite : prefersLiteMode();
@@ -242,7 +277,9 @@ function saveSettings() {
       ldl: state.ldl,
       visual: state.visual,
       music: state.music,
+      easTone: state.easTone,
       loop: state.loop,
+      rotation: state.rotation,
       lite: state.lite,
       forceDemo: state.forceDemo,
       forceAlert: state.forceAlert,
@@ -323,6 +360,10 @@ function syncLdlNowTab() {
 }
 
 function refreshI18n() {
+  // The document's own language matters even when every string is already set:
+  // it decides which face the browser reaches for when a glyph is missing from
+  // the broadcast font, and what a screen reader announces.
+  document.documentElement.lang = state.lang;
   applyTranslations(document, state.lang);
   const greetingInput = $('greeting-input');
   const crawlInput = $('crawl-input');
@@ -422,7 +463,10 @@ function syncControls() {
   $('flavor-select').value = state.flavor;
   updateFlavorPreview();
   $('music-toggle').checked = state.music;
+  $('eas-tone-toggle').checked = state.easTone !== false;
   $('loop-toggle').checked = state.loop;
+  $('rotation-toggle').checked = state.rotation.enabled;
+  renderRotation();
   $('lite-toggle').checked = state.lite;
   $('demo-toggle').checked = state.forceDemo;
   $('alert-toggle').checked = state.forceAlert;
@@ -933,6 +977,201 @@ function initRecording() {
   if (recordClockTimer && typeof recordClockTimer.unref === 'function') recordClockTimer.unref();
 }
 
+/* ── Studio tools: a still, and a link ──────────────────────────────────── */
+
+/** Save the frame as a PNG, at the size it airs. */
+async function saveScreenshot() {
+  const button = $('shot-btn');
+  if (button.disabled) return;
+  button.disabled = true;
+  document.body.classList.add('shot-busy');
+  try {
+    const blob = await captureFrame({ width: 1920, height: 1080 });
+    const href = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = href;
+    link.download = snapshotName(state.place?.name || '');
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    // The browser only needs the URL long enough to start the download.
+    setTimeout(() => URL.revokeObjectURL(href), 10000);
+    toast(t(state.lang, 'studio.saved'));
+  } catch (error) {
+    // Say what happened plainly: the canvas either drew or it did not.
+    toast(t(state.lang, 'studio.failed'), 5200);
+  } finally {
+    button.disabled = false;
+    document.body.classList.remove('shot-busy');
+  }
+}
+
+/** Copy the current bulletin's link, or show it if the clipboard is closed. */
+async function copyShareLink() {
+  if (!state.place) {
+    toast(t(state.lang, 'studio.noPlace'));
+    return;
+  }
+  const url = shareLink(state, state.place);
+  let copied = false;
+  try {
+    await navigator.clipboard.writeText(url);
+    copied = true;
+  } catch {
+    // Clipboard access needs a secure context and a gesture; a link that can be
+    // selected by hand beats a button that only complains.
+    copied = await selectText(url);
+  }
+  toast(t(state.lang, copied ? 'studio.copied' : 'studio.copyTitle'), 5200);
+  if (!copied) window.prompt(t(state.lang, 'studio.copyTitle'), url);
+}
+
+/** Fallback for a blocked clipboard: offer the link, already selected. */
+function selectText(text) {
+  try {
+    const field = document.createElement('textarea');
+    field.value = text;
+    field.setAttribute('readonly', '');
+    field.style.cssText = 'position:fixed;left:-9999px;top:0;';
+    document.body.appendChild(field);
+    field.select();
+    const ok = document.execCommand('copy');
+    field.remove();
+    return Promise.resolve(ok);
+  } catch {
+    return Promise.resolve(false);
+  }
+}
+
+/**
+ * Install the service worker so a second visit works offline.
+ *
+ * Silent by design: a saved app that announces itself with a banner is noise.
+ * A new build is a new cache, and the old one is dropped on activate, so an
+ * update never needs a manual cache clear.
+ */
+function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  // `file://` has no origin to scope a worker to.
+  if (location.protocol === 'file:') return;
+  navigator.serviceWorker.register('sw.js').catch((error) => {
+    console.warn('[IntelliStar] offline mode unavailable', error);
+  });
+}
+
+/* ── Locale rotation ────────────────────────────────────────────────────── */
+
+/**
+ * Redraw the ring: one chip per town, the one on air marked, and the way out
+ * of each chip. When the ring is full the "add" button says so instead of
+ * silently doing nothing — that silence is what made it look broken before.
+ */
+function renderRotation() {
+  const list = $('rotation-list');
+  if (!list) return;
+  const places = state.rotation.places;
+  list.textContent = '';
+  if (!places.length) {
+    const empty = document.createElement('p');
+    empty.className = 'rotation-empty';
+    empty.textContent = t(state.lang, 'rotation.empty');
+    list.appendChild(empty);
+  }
+  places.forEach((place, index) => {
+    const chip = document.createElement('div');
+    chip.className = 'rotation-chip';
+    if (place.name === state.place?.name) chip.classList.add('is-current');
+
+    const name = document.createElement('span');
+    name.className = 'rotation-chip-name';
+    name.textContent = place.name;
+
+    const where = document.createElement('span');
+    where.className = 'rotation-chip-where';
+    where.textContent = [place.region, place.country].filter(Boolean).join(', ');
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'rotation-remove';
+    remove.dataset.index = String(index);
+    remove.setAttribute('aria-label', t(state.lang, 'rotation.remove'));
+    remove.textContent = '×';
+
+    chip.append(name, where, remove);
+    list.appendChild(chip);
+  });
+
+  const add = $('rotation-add');
+  const full = places.length >= MAX_ROTATION;
+  add.disabled = full;
+  add.textContent = t(state.lang, full ? 'rotation.full' : 'setup.rotationAdd');
+
+  const next = $('rotation-next');
+  if (next) {
+    const following = isRotating(state.rotation) ? nextRotationPlace(places, state.place) : null;
+    next.hidden = !following;
+    next.textContent = following
+      ? t(state.lang, 'rotation.next', { place: following.name })
+      : '';
+  }
+  $('rotation-toggle').checked = state.rotation.enabled;
+  $('rotation-toggle').disabled = places.length < 2;
+}
+
+/** Move the broadcast on to the next town in the ring. */
+function advanceRotation() {
+  const next = nextRotationPlace(state.rotation.places, state.place);
+  if (!next) return null;
+  setPlace(next);
+  $('place-input').value = next.name;
+  updateSelectedPlaceLabel();
+  renderRotation();
+  saveSettings();
+  toast(t(state.lang, 'rotation.toast', { place: next.name }), 4200);
+  return next;
+}
+
+function initRotation() {
+  $('rotation-toggle')?.addEventListener('change', (event) => {
+    state.rotation.enabled = event.target.checked;
+    saveSettings();
+    renderRotation();
+    // Turning rotation on mid-run only matters from the next end of the loop.
+    if (state.rotation.enabled && isRotating(state.rotation)) {
+      toast(t(state.lang, 'rotation.on', { ring: describeRing(state.rotation.places) }), 5200);
+    }
+  });
+
+  $('rotation-add')?.addEventListener('click', () => {
+    if (!state.place) return;
+    const result = addRotationPlace(state.rotation.places, state.place);
+    if (!result.added) {
+      toast(t(state.lang, `rotation.${result.reason || 'full'}`), 4200);
+      return;
+    }
+    state.rotation.places = result.places;
+    // Two towns is the smallest ring that can take turns.
+    if (result.places.length > 1) state.rotation.enabled = true;
+    saveSettings();
+    renderRotation();
+    toast(t(state.lang, 'rotation.added', { place: state.place.name }), 3600);
+  });
+
+  $('rotation-list')?.addEventListener('click', (event) => {
+    const button = event.target.closest('.rotation-remove');
+    if (!button) return;
+    state.rotation.places = removeRotationPlace(state.rotation.places, Number(button.dataset.index));
+    if (state.rotation.places.length < 2) state.rotation.enabled = false;
+    saveSettings();
+    renderRotation();
+  });
+}
+
+function initStudio() {
+  $('shot-btn')?.addEventListener('click', saveScreenshot);
+  $('share-btn')?.addEventListener('click', copyShareLink);
+}
+
 function initSetupEvents() {
   // A form submit would fire whenever Enter is pressed in any field, which used
   // to start the broadcast with the previously selected city. Starting is now
@@ -985,6 +1224,12 @@ function initSetupEvents() {
     state.ldl = event.target.value;
     applyLdlMode();
     if (stage.active) startLdl();
+    saveSettings();
+  });
+
+  $('eas-tone-toggle').addEventListener('change', (event) => {
+    state.easTone = event.target.checked;
+    if (!state.easTone) attention.stop();
     saveSettings();
   });
 
@@ -1152,7 +1397,7 @@ function applyApproximatePlace(place) {
   setStatus(
     t(state.lang, fromTimeZone ? 'setup.geoApproxTz' : 'setup.geoApprox', {
       place: label,
-      tz: place.timezone || (state.lang === 'en' ? 'local time' : 'waktu lokal'),
+      tz: place.timezone || t(state.lang, 'place.localTime'),
     }),
     fromTimeZone ? 'info' : 'ok',
     { label: t(state.lang, 'setup.map'), onClick: onPickOnMap },
@@ -1199,7 +1444,7 @@ async function onGeolocate() {
     } catch {
       place = {
         id: 'geo',
-        name: state.lang === 'en' ? 'My location' : 'Lokasi saya',
+        name: t(state.lang, 'place.myLocation'),
         region: `${latitude.toFixed(2)}, ${longitude.toFixed(2)}`,
         country: '',
         countryCode: '',
@@ -1243,7 +1488,7 @@ async function onGeolocate() {
     // which pins a longitude and therefore a city: better than a dead end, and
     // it needs no request at all.
     try {
-      const place = placeFromTimezone(state.lang === 'en' ? 'en-US' : 'id-ID');
+      const place = placeFromTimezone(langTag(state.lang));
       if (place) {
         applyApproximatePlace(place);
         showGeolocateHelp(inFrame);
@@ -1421,11 +1666,15 @@ async function loadWeatherData() {
   state.raw = raw;
   state.vmAlt = {};
   state.vm = buildViewModel(raw, { lang: state.lang, units: state.units, place });
-  const [alerts, airPayload, regional] = await Promise.all([
+  const [alerts, airPayload, regional, lastYear] = await Promise.all([
     fetchAlerts(place.lat, place.lon, place.countryCode || ''),
     fetchAirQuality(place.lat, place.lon),
     loadRegional(place),
+    // Best effort: a year-old page is a nice-to-have, never a reason to hold
+    // the broadcast on the setup screen.
+    loadLastYear(place, demo),
   ]);
+  state.lastYear = lastYear;
   // Most serious first: a Tornado Warning outranks a Flood Advisory no matter
   // which source or feed order it arrived in.
   state.realAlerts = sortAlerts(alerts);
@@ -1442,6 +1691,38 @@ async function loadWeatherData() {
     setStatus('');
   }
   return state.vm;
+}
+
+/**
+ * The same day a year ago.
+ *
+ * In demo mode the year-old page is derived from the sample data instead of the
+ * archive, so the page can still be looked at with the network switched off.
+ */
+async function loadLastYear(place, demo) {
+  const date = aYearAgo(new Date());
+  if (demo) return buildLastYear(demoArchive(place, date), { lang: state.lang, units: state.units, date });
+  const raw = await fetchArchiveRaw(place.lat, place.lon, date);
+  if (!raw) return null;
+  return buildLastYear(raw, { lang: state.lang, units: state.units, date });
+}
+
+/** A plausible year-old day, used only in demo mode. */
+function demoArchive(place, date) {
+  const seed = Math.abs(Math.round(place.lat * 100) + Math.round(place.lon * 100) + Number(date.slice(0, 4)));
+  const high = 27 + (seed % 7);
+  const low = high - 6 - (seed % 3);
+  const codes = [0, 1, 2, 3, 61, 80];
+  return {
+    daily: {
+      time: [date],
+      weather_code: [codes[seed % codes.length]],
+      temperature_2m_max: [high],
+      temperature_2m_min: [low],
+      precipitation_sum: [(seed % 5) * 1.4],
+    },
+    _source: 'demo',
+  };
 }
 
 /* ================================================================== *
@@ -1506,6 +1787,8 @@ function applyViewModel() {
   renderCurrent(vm);
   renderForecastPages(vm);
   renderOutlook(vm);
+  renderHourly(vm);
+  renderLastYear();
   renderAlmanac(vm);
   renderAir();
   renderAlerts();
@@ -1588,6 +1871,85 @@ function renderOutlook(vm) {
   });
 }
 
+/**
+ * The hourly strip: hour, condition icon, temperature, chance of precipitation.
+ *
+ * The cells are built here rather than written into index.html so the count
+ * follows the data (a short forecast still fills the strip with what it has).
+ */
+function renderHourly(vm) {
+  const strip = $('hourly-strip');
+  if (!strip) return;
+  const cells = Array.isArray(vm.hourly) ? vm.hourly : [];
+  strip.textContent = '';
+  if (!cells.length) {
+    const empty = document.createElement('div');
+    empty.className = 'hourly-empty regular-text';
+    empty.textContent = t(state.lang, 'hourly.unavailable');
+    strip.appendChild(empty);
+    return;
+  }
+  for (const cell of cells) {
+    const item = document.createElement('div');
+    item.className = 'hourly-cell';
+
+    const hour = document.createElement('div');
+    hour.className = 'hourly-hour regular-text';
+    hour.textContent = cell.label;
+
+    const icon = document.createElement('div');
+    icon.className = 'hourly-icon';
+    icon.appendChild(pageIcon(cell.icon));
+
+    const temp = document.createElement('div');
+    temp.className = 'hourly-temp regular-text';
+    temp.textContent = cell.temp === '--' ? '--' : `${cell.temp}°`;
+
+    const pop = document.createElement('div');
+    pop.className = 'hourly-pop';
+    const bar = document.createElement('div');
+    bar.className = 'hourly-pop-bar';
+    const fill = document.createElement('div');
+    fill.className = 'hourly-pop-fill';
+    // The column grows out of the floor: height, not width.
+    fill.style.height = `${cell.pop}%`;
+    bar.appendChild(fill);
+    const label = document.createElement('div');
+    label.className = 'hourly-pop-text';
+    label.textContent = `${cell.pop}%`;
+    pop.append(bar, label);
+
+    item.append(hour, icon, temp, pop);
+    strip.appendChild(item);
+  }
+}
+
+/**
+ * The "A year ago today" page: same date, previous year, high and low.
+ *
+ * When the archive cannot be reached the page says so in words instead of
+ * showing zeros — an empty box would read as "it was 0° last year".
+ */
+function renderLastYear() {
+  const page = $('last-year-page');
+  if (!page) return;
+  const model = state.lastYear;
+  const empty = !model || !model.available;
+  page.classList.toggle('last-year-empty', empty);
+  $('last-year-date').textContent = model?.label || '—';
+  $('last-year-condition').textContent = empty
+    ? t(state.lang, 'lastYear.unavailable')
+    : model.text;
+  $('last-year-high').textContent = empty ? '—' : model.high;
+  $('last-year-low').textContent = empty ? '—' : model.low;
+  $('last-year-precip').textContent = empty ? '—' : model.precip;
+  const icon = $('last-year-icon');
+  if (icon) {
+    icon.textContent = '';
+    if (!empty) icon.appendChild(pageIcon(model.icon));
+  }
+}
+
 function renderAlmanac(vm) {
   const almanac = vm.almanac || {};
   $('almanac-sunrise').textContent = almanac.sunrise || '—';
@@ -1638,6 +2000,25 @@ function renderAir() {
     item.append(name, value);
     list.appendChild(item);
   }
+}
+
+/**
+ * The EAS attention signal before an alert page.
+ *
+ * Three conditions, and all three matter: the listener has to have left the
+ * switch on, the warning has to be a real one (the sample bulletin is loudly
+ * labelled as fake — a real tone over it would undo that), and it sounds once
+ * per show rather than on every alert page.
+ */
+function playAttentionSignal() {
+  if (state.easTone === false || attentionPlayed) return;
+  const alerts = Array.isArray(state.alerts) ? state.alerts : [];
+  const real = alerts.filter((alert) => alert && !alert.sample && !alert.isSample);
+  if (!real.length) return;
+  attentionPlayed = true;
+  Promise.resolve(attention.play({ bursts: 2 })).catch(() => {
+    /* a device that refuses audio keeps broadcasting silently */
+  });
 }
 
 /** Label shown for an alert: SAME event name, or the localised GDACS hazard. */
@@ -1758,9 +2139,7 @@ function buildCrawlText() {
   }
   parts.push(base);
   if (state.demo) {
-    parts.push(state.lang === 'en'
-      ? 'Sample data is being shown.'
-      : 'Data contoh sedang ditampilkan.');
+    parts.push(t(state.lang, 'crawl.demoNotice'));
   }
   return parts.join('   •   ');
 }
@@ -2510,6 +2889,8 @@ function prefetchNarration(segment) {
 async function playSegments(segments, startIndex, token) {
   stage.active = true;
   stage.segments = segments;
+  // One signal per broadcast, however many alert pages the flavour repeats.
+  attentionPlayed = false;
   for (let i = startIndex; i < segments.length; i += 1) {
     if (token !== runToken) return;
     stage.index = i;
@@ -2524,8 +2905,12 @@ async function playSegments(segments, startIndex, token) {
     preparePage(page, i === 0);
     startProgress(holdMs);
     // The alert banner belongs to the alert pages only.
-    if (segment.id === 'singleAlert' || segment.id === 'multipleAlerts') showAlertBanner();
-    else hideAlertBanner();
+    if (segment.id === 'singleAlert' || segment.id === 'multipleAlerts') {
+      showAlertBanner();
+      playAttentionSignal();
+    } else {
+      hideAlertBanner();
+    }
 
     if (segment.id === 'current') animateCurrent(holdMs, token);
     if (segment.page === 'radar-page') Radar.show('main');
@@ -2634,8 +3019,13 @@ async function endShow(token) {
   $('content-container').classList.add('above-screen');
   if (!(await sleep(750, token))) return;
 
-  if (state.loop) {
+  // A rotation is a loop with a different town each time round, so it keeps
+  // the show going even with "repeat" switched off — otherwise the ring would
+  // never get past its first city.
+  const rotating = isRotating(state.rotation);
+  if (state.loop || rotating) {
     resetStage();
+    if (rotating) advanceRotation();
     try {
       await loadWeatherData();
     } catch {
@@ -2719,7 +3109,7 @@ const BASE_CANVAS = { width: 1920, height: 1080 };
  * exactly what mangles the Generation 1 frame (scaled but no longer centred),
  * which reads as "the picture is broken".
  */
-const BUILD = '1.21.5';
+const BUILD = '1.24.0';
 
 /** Everything that takes part in a broadcast belongs to the scaled canvas. */
 const FRAME_CHILDREN = [
@@ -2764,6 +3154,8 @@ function resizeCanvas() {
 
 /** The three on-air skins, in the order the start screen shows them. */
 const VISUALS = ['classic', 'xd', 'gen1'];
+/* The flavors a share link may pin, matching flavors.js. */
+const SHARE_FLAVORS = ['auto', 'full', 'compact', 'storm'];
 
 /**
  * Pick the on-air skin. Both skins share the same DOM and the same animations;
@@ -2881,6 +3273,15 @@ function init() {
 
   // Deep links: ?place=Palembang or ?lat=-2.99&lon=104.75&name=Palembang
   const params = new URLSearchParams(location.search);
+
+  // Overlay mode, for a streamer's Browser Source: `?bg=transparent&chrome=0`
+  // (or the shorthand `?overlay=1`). The page then paints nothing where there
+  // is nothing to say, and every control steps out of the way.
+  const overlayRequested = params.get('overlay') === '1';
+  const transparentBg = overlayRequested || params.get('bg') === 'transparent';
+  const chromeOff = overlayRequested || params.get('chrome') === '0';
+  if (transparentBg) document.body.classList.add('overlay-bg');
+  if (chromeOff) document.body.classList.add('overlay-chrome-off');
   // ?visual=gen1 lets a stream pick the skin it broadcasts.
   const requestedVisual = params.get('visual');
   if (requestedVisual && VISUALS.includes(requestedVisual)) {
@@ -2889,6 +3290,26 @@ function init() {
     syncControls();
     saveSettings();
   }
+  // A share link pins the whole setup, not just the place: language, units,
+  // skin, length, voice and switches all come back the way they were sent.
+  const shared = fromQuery(location.search);
+  const sharedOptions = shared.options || {};
+  if (LANGS.includes(sharedOptions.lang)) state.lang = sharedOptions.lang;
+  if (['metric', 'imperial'].includes(sharedOptions.units)) state.units = sharedOptions.units;
+  if (VISUALS.includes(sharedOptions.visual)) state.visual = sharedOptions.visual;
+  if (SHARE_FLAVORS.includes(sharedOptions.flavor)) state.flavor = sharedOptions.flavor;
+  if (sharedOptions.duration) state.duration = String(sharedOptions.duration);
+  if (sharedOptions.tts) state.tts = sharedOptions.tts;
+  if (sharedOptions.music !== undefined) state.music = sharedOptions.music;
+  if (sharedOptions.forceDemo !== undefined) state.forceDemo = sharedOptions.forceDemo;
+  if (sharedOptions.forceAlert !== undefined) state.forceAlert = sharedOptions.forceAlert;
+  if (Object.keys(sharedOptions).length) {
+    applyVisual();
+    syncControls();
+    refreshI18n();
+    saveSettings();
+  }
+
   const lat = params.has('lat') ? Number(params.get('lat')) : NaN;
   const lon = params.has('lon') ? Number(params.get('lon')) : NaN;
   if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
@@ -2913,9 +3334,15 @@ function init() {
     });
   }
 
+  initStudio();
+  initRotation();
+  registerServiceWorker();
+
   document.addEventListener('visibilitychange', handleVisibility);
 
-  if (params.get('autostart') === '1') {
+  // `?start=1` comes from share links; an overlay has no screen to click on at
+  // all, so hiding the chrome starts the broadcast too.
+  if (params.get('autostart') === '1' || params.get('start') === '1' || chromeOff) {
     // Still requires a gesture for audio, but starts the search/forecast flow.
     setTimeout(() => $('start-btn').click(), 600);
   }

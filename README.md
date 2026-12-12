@@ -21,6 +21,11 @@ Proyek ini menggabungkan dua sumber inspirasi:
 | Fitur | Keterangan |
 | --- | --- |
 | Bahasa Indonesia | Seluruh teks tayangan, nama kondisi WMO, narasi prakiraan, arah angin, nama hari, jam 24 jam, dan pesan kesalahan. Tersedia juga English. |
+| Bahasa tayangan | Lima bahasa: **Indonesia, English, Español, Português, 日本語**. Seluruh teks yang tampil di tayangan — judul halaman, timeline, nama kondisi, garis data bawah, narasi — diterjemahkan. Setelan sendiri lengkap dalam Indonesia dan English; untuk tiga bahasa baru, bagian setelan yang belum diterjemahkan memakai English (bukan Indonesia). |
+| Rotasi lokasi | Hingga **tiga kota bergantian**: satu putaran penuh per kota, lalu pindah ke kota berikutnya. Daftar kota disimpan, kota ganda ditolak, dan kota yang sedang tayang ditandai. |
+| Setahun yang lalu | Halaman **Setahun yang Lalu**: tanggal yang sama tahun lalu, tinggi/rendah, curah hujan, dan kondisinya, dari arsip Open-Meteo. Bila arsip tak terjangkau, halaman mengatakannya — bukan menampilkan nol. |
+| Pasang & offline | Ada **manifest**, ikon, dan **service worker**: aplikasi bisa dipasang ke layar utama dan tayangan tetap terbuka tanpa jaringan (data jatuh ke mode demo). Cache dinamai menurut versi build, jadi versi baru langsung menggantikan yang lama tanpa "hapus cache". |
+| Screenshot & tautan | Tombol **Screenshot** menyimpan bingkai tayangan sebagai PNG 1920×1080; tombol **Bagikan** menyalin tautan yang memuat seluruh setelan (lokasi, bahasa, satuan, visual, flavor, panjang tayangan, suara, switch) dan membukanya kembali apa adanya. |
 | Peta regional | Halaman **Regional** menampilkan peta wilayah sekitar kota terpilih (ubin Esri, tanpa kunci API) dengan suhu, ikon kondisi, dan nama kota tetangga. Daftar kota dari OpenStreetMap/Overpass, kondisi semuanya diambil lewat satu permintaan Open-Meteo. Bila layanan peta tidak terjangkau, halaman menampilkan catatan rapi — bukan peta kosong. |
 | Durasi tayangan | Pilihan panjang tayangan **60 / 90 / 120 detik** (atau bawaan). Seluruh halaman diskalakan proporsional, tiap halaman dikurung 5–18 detik agar tidak ada yang sekilas atau menggantung. |
 | Garis data bawah (LDL) | Strip bawah ala IntelliStar 1: teks berjalan plus blok observasi bergilir (suhu/terasa, lembap/titik embun, angin/hembusan, tekanan/jarak pandang). Mode **crawl + observasi**, **observasi saja**, **crawl saja**, atau **mati**. |
@@ -203,6 +208,53 @@ bagikan audio tab.
 
 ---
 
+## Mode overlay (OBS Browser Source)
+
+Tayangan bisa dipasang sebagai **grafis di atas siaran lain** — bukan halaman web
+penuh. Tambahkan URL ini sebagai Browser Source di OBS (1920×1080):
+
+```text
+http://localhost:8000/?bg=transparent&chrome=0
+```
+
+- `bg=transparent` — latar foto dan warna halaman dilepas, jadi yang tersisa hanya
+  panel, teks, dan LDL di atas alpha. Foto kamera/OBS di belakangnya tetap terlihat.
+- `chrome=0` — seluruh tombol, layar setelan, panel rekam, dan notifikasi
+  disembunyikan, dan tayangan **mulai sendiri** karena di sana tidak ada yang bisa
+  diklik. Kursor juga disembunyikan.
+- `overlay=1` — jalan pintas untuk keduanya sekaligus.
+- `start=1` — mulai otomatis tanpa menyembunyikan kontrol (berguna untuk tautan
+  bagikan dan layar kedua).
+
+Untuk teks di luar kanvas (Stream Deck, `text_gdiplus`, widget lain), server
+menyediakan satu rekaman JSON ringkas:
+
+```bash
+curl "http://localhost:8000/api/now.json?lat=-2.9909&lon=104.7566&lang=id&name=Palembang"
+```
+
+```json
+{
+  "ok": true,
+  "place": { "name": "Palembang", "lat": -2.9909, "lon": 104.7566 },
+  "observed": "2026-12-11T21:00",
+  "temperature": { "c": 27.4, "f": 81.3 },
+  "condition": { "code": 2, "label": "Berawan Sebagian", "label_other": "Partly Cloudy", "icon": "nt_partlycloudy" },
+  "wind": { "kmh": 8.0, "mph": 5.0, "compass": "SE" },
+  "pressure": { "hpa": 1009.4, "inhg": 29.81 },
+  "today": { "high": { "c": 31.0, "f": 87.8 }, "low": { "c": 24.0, "f": 75.2 } }
+}
+```
+
+Celsius dan Fahrenheit selalu dikirim bersama, label kondisi tersedia dalam
+Indonesia dan English sekaligus, dan bacaan yang tidak dikirim sumbernya tetap
+`null` — tidak pernah menjadi nol. Label serta ikonnya **sama persis** dengan yang
+dicetak tayangan, karena `tools/gen_nowjson.py` menyalinnya dari `web/js/i18n.js`
+dan `web/js/weather.js`, lalu `tests/test_nowjson.py` memeriksa keduanya tetap
+cocok.
+
+---
+
 ## Sumber data & mode demo
 
 - **Prakiraan & geocoding:** [Open-Meteo](https://open-meteo.com/) — gratis, tanpa kunci API.
@@ -259,6 +311,7 @@ Keduanya disimpan bersama setelan lain dan berlaku saat tayangan dimulai.
 │   ├── upstream.py            # klien Open-Meteo + NWS, cache TTL, validasi
 │   ├── tts.py                 # katalog suara + rantai cadangan Edge → EAS → Google
 │   ├── edgetts.py             # WebSocket RFC 6455 mini + protokol suara neural Edge
+│   ├── nowjson.py             # /api/now.json: satu rekaman cuaca ringkas
 │   └── webapp.py              # server HTTP: static + /api/*
 ├── web/
 │   ├── index.html             # kanvas tayangan + layar pengaturan
@@ -282,11 +335,19 @@ Keduanya disimpan bersama setelan lain dan berlaku saat tayangan dimulai.
 │   │   ├── perf.js            # mode ringan / deteksi perangkat
 │   │   ├── music.js           # musik generatif Web Audio
 │   │   ├── places.js          # daftar kota offline
-│   │   ├── i18n.js            # kamus Indonesia/English
+│   │   ├── i18n.js            # kamus Indonesia/English + penggabung paket bahasa
+│   │   ├── lang-packs.js      # teks tayangan Español, Português, 日本語
+│   │   ├── eas.js             # nada perhatian EAS (dua osilator)
+│   │   ├── snapshot.js        # bingkai → PNG 1920×1080
+│   │   ├── share.js           # setelan ↔ URL (tautan bagikan, sumber OBS)
+│   │   ├── rotation.js        # rotasi 2–3 kota
 │   │   ├── voices.js          # katalog suara (dibuat tools/voices_js.py)
 │   │   ├── narration.js       # narasi mengikuti bahasa suara
 │   │   └── narration-packs-*.js # 29 naskah bahasa (15 kalimat + 29 kondisi)
 │   ├── live.html              # halaman pemutar siaran langsung
+│   ├── sw.js                  # service worker (offline & pembaruan)
+│   ├── manifest.webmanifest   # manifest PWA
+│   ├── icons/                 # ikon hasil tools/gen_icons.py
 │   ├── tests/                 # uji Node (logika cuaca, flavor, demo)
 │   ├── vendor/hls/            # hls.js 1.7.5 light (Apache-2.0)
 │   └── vendor/leaflet/        # Leaflet 1.9.4 (BSD-2-Clause)
@@ -330,6 +391,9 @@ Cakupan uji:
 
 ## Batasan
 
+- Setelan untuk **Español, Português, dan 日本語**: teks tayangan sudah diterjemahkan penuh, tetapi bagian setelan yang belum diterjemahkan tampil dalam English (bukan Indonesia).
+- Font siaran (Akko Pro) tidak memuat huruf CJK; tayangan Jepang memakai font CJK bawaan sistem pembaca (Hiragino/Yu Gothic/Meiryo/Noto Sans JP). Di sistem tanpa font CJK sama sekali, huruf Jepang tampil sebagai kotak.
+- Halaman **Setahun yang Lalu** memerlukan jaringan untuk arsip Open-Meteo; dalam mode demo nilainya dihasilkan dari data contoh.
 - Ini **emulator penggemar**, bukan rekreasi piksel-per-piksel IntelliStar 1. Model flavor dan alur tayangan terinspirasi renderE; tampilan memakai rekreasi IntelliStar 2013 dari intellistar-emulator.
 - Peringatan cuaca resmi hanya untuk AS, dan hanya muncul bila dijalankan lewat `server.py` (butuh proxy).
 - Radar memerlukan internet; jika gagal, halaman radar menampilkan panel "radar tidak tersedia" dan tayangan lanjut. Ubin radar asli berhenti di zoom 7 (batas API gratis RainViewer), jadi zoom lebih dalam menampilkan ubin yang diperbesar.

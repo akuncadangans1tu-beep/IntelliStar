@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 ALERTS_URL = "https://api.weather.gov/alerts/active"
 GEONAMES_URL = "https://secure.geonames.org/searchJSON"
@@ -770,6 +771,39 @@ class OpenMeteoClient:
             safe=",",
         )
         return f"{FORECAST_URL}?{query}"
+
+    def archive_url(self, lat: float, lon: float, date: str) -> str:
+        params = urllib.parse.urlencode(
+            {
+                "latitude": f"{lat:.4f}",
+                "longitude": f"{lon:.4f}",
+                "start_date": date,
+                "end_date": date,
+                "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum",
+                "timezone": "auto",
+                "temperature_unit": "celsius",
+                "precipitation_unit": "mm",
+            }
+        )
+        return f"{ARCHIVE_URL}?{params}"
+
+    def archive(self, lat: Any, lon: Any, date: str) -> FetchResult:
+        """One past day from the archive API — the same day a year ago."""
+        latitude, longitude = validate_coordinates(lat, lon)
+        day = str(date or "").strip()
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+            raise ValidationError("date must look like 2025-12-11")
+        key = f"archive:{latitude:.4f}:{longitude:.4f}:{day}"
+        cached = self.cache.get(key)
+        if cached is not None:
+            return FetchResult(cached, cached=True)
+        data = self._get_json(self.archive_url(latitude, longitude, day))
+        if "daily" not in data:
+            raise UpstreamError("archive payload is missing the daily section")
+        data["_source"] = "open-meteo-archive"
+        # Yesterday does not change: keep it far longer than a forecast.
+        self.cache.set(key, data, ttl=86400)
+        return FetchResult(data)
 
     def forecast(self, lat: float, lon: float) -> FetchResult:
         latitude, longitude = validate_coordinates(lat, lon)

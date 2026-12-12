@@ -32,7 +32,7 @@
 }
 
 #cc-temperature-text {
-  font-family: akkoLight, sans-serif;
+  font-family: akkoLight, var(--cjk), sans-serif;
 }
 
 #cc-condition {
@@ -170,7 +170,7 @@
 /* Leaflet tuning */
 .leaflet-container {
   background: #0a1520;
-  font-family: akkoThin, sans-serif;
+  font-family: akkoThin, var(--cjk), sans-serif;
 }
 
 .leaflet-control-attribution {
@@ -207,7 +207,7 @@
   right: 32px;
   z-index: 20;
   padding: 7px 13px;
-  font-family: akkoLight, sans-serif;
+  font-family: akkoLight, var(--cjk), sans-serif;
   font-size: 19px;
   letter-spacing: 0.06em;
   color: #ffd98a;

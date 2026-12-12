@@ -27,6 +27,11 @@ The project draws on two sources of inspiration:
 | Feature | Description |
 | --- | --- |
 | Bahasa Indonesia | Every on-screen string, WMO condition name, forecast narration, wind direction, weekday name, 24-hour clock, and error message. English works too. |
+| Broadcast languages | Five languages: **Indonesian, English, Español, Português, 日本語**. Everything that appears on air — page titles, the timeline, condition names, the lower display line, narration — is translated. The settings screen is complete in Indonesian and English; for the three new languages, untranslated settings fall back to English (never to Indonesian). |
+| Location rotation | Up to **three towns taking turns**: one full loop per city, then the next. The ring is saved, duplicate towns are refused, and the town currently on air is marked. |
+| A year ago today | A **A Year Ago Today** page: the same date last year — high, low, rainfall and the condition — from the Open-Meteo archive. When the archive is out of reach the page says so instead of showing zeroes. |
+| Install & offline | A **manifest**, icons, and a **service worker**: the app installs to a home screen, and the broadcast still opens with no network at all (data falls back to demo). The cache is named after the build, so a new version replaces the old one without anyone being told to clear it. |
+| Screenshot & link | **Screenshot** saves the frame as a 1920×1080 PNG; **Share** copies a link carrying the whole setup (place, language, units, skin, flavour, length, voice, switches) and reopens it exactly as it was. |
 | Regional map | The **Regional** page shows the area around the chosen city (Esri tiles, no API key) with temperatures, condition icons, and neighbouring city names. The city list comes from OpenStreetMap/Overpass and every condition arrives in one Open-Meteo request. When the map service is unreachable the page shows a tidy note instead of an empty map. |
 | Broadcast length | **60 / 90 / 120 seconds** (or the default). Every page is scaled proportionally and each is clamped to 5–18 seconds so nothing flashes past or drags. |
 | Lower display line (LDL) | An IntelliStar 1 style bottom strip: scrolling text plus rotating observation blocks (temperature/feels-like, humidity/dew point, wind/gusts, pressure/visibility). Modes: **crawl + observation**, **observation only**, **crawl only**, or **off**. |
@@ -234,6 +239,53 @@ captured. Want sound? Record with the **Record** button and share the tab's audi
 
 ---
 
+## Overlay mode (OBS Browser Source)
+
+The broadcast can also be a **graphic over someone else's stream** instead of a
+full page. Add this URL as an OBS Browser Source (1920×1080):
+
+```text
+http://localhost:8000/?bg=transparent&chrome=0
+```
+
+- `bg=transparent` — the photo backdrop and page colour step aside, so only the
+  panels, type and LDL remain, over alpha. Whatever is behind it in OBS shows
+  through.
+- `chrome=0` — every button, the setup screen, the recorder panel and toasts are
+  hidden, and the broadcast **starts by itself**, because there is nobody there
+  to click. The pointer is hidden too.
+- `overlay=1` — shorthand for both.
+- `start=1` — start automatically but keep the controls (useful for share links
+  and a second screen).
+
+For text outside the canvas (Stream Deck, `text_gdiplus`, a widget), the server
+serves one small JSON record:
+
+```bash
+curl "http://localhost:8000/api/now.json?lat=-2.9909&lon=104.7566&lang=en&name=Palembang"
+```
+
+```json
+{
+  "ok": true,
+  "place": { "name": "Palembang", "lat": -2.9909, "lon": 104.7566 },
+  "observed": "2026-12-11T21:00",
+  "temperature": { "c": 27.4, "f": 81.3 },
+  "condition": { "code": 2, "label": "Partly Cloudy", "label_other": "Berawan Sebagian", "icon": "nt_partlycloudy" },
+  "wind": { "kmh": 8.0, "mph": 5.0, "compass": "SE" },
+  "pressure": { "hpa": 1009.4, "inhg": 29.81 },
+  "today": { "high": { "c": 31.0, "f": 87.8 }, "low": { "c": 24.0, "f": 75.2 } }
+}
+```
+
+Celsius and Fahrenheit always travel together, labels come in both Indonesian and
+English, and a reading the upstream did not send stays `null` rather than becoming
+a zero. The labels and icons are **the same ones the broadcast prints**: they are
+copied from `web/js/i18n.js` and `web/js/weather.js` by
+`tools/gen_nowjson.py`, and `tests/test_nowjson.py` keeps the three in step.
+
+---
+
 ## Data sources & demo mode
 
 - **Forecast & geocoding:** [Open-Meteo](https://open-meteo.com/) — free, no API key.
@@ -301,6 +353,7 @@ Both are stored with the other settings and apply when the broadcast starts.
 │   ├── upstream.py            # Open-Meteo + NWS client, TTL cache, validation
 │   ├── tts.py                 # voice catalogue + Edge → EAS → Google fallback chain
 │   ├── edgetts.py             # a small RFC 6455 WebSocket + the Edge neural protocol
+│   ├── nowjson.py             # /api/now.json: one flat weather record
 │   └── webapp.py              # HTTP server: static files + /api/*
 ├── web/
 │   ├── index.html             # broadcast canvas + setup screen
@@ -324,11 +377,19 @@ Both are stored with the other settings and apply when the broadcast starts.
 │   │   ├── perf.js            # light mode / device detection
 │   │   ├── music.js           # generative Web Audio music
 │   │   ├── places.js          # offline city list
-│   │   ├── i18n.js            # Indonesian/English dictionary
+│   │   ├── i18n.js            # Indonesian/English dictionary + language packs
+│   │   ├── lang-packs.js      # on-air text for Español, Português, 日本語
+│   │   ├── eas.js             # EAS attention signal (two oscillators)
+│   │   ├── snapshot.js        # frame → 1920×1080 PNG
+│   │   ├── share.js           # setup ↔ URL (share links, OBS source)
+│   │   ├── rotation.js        # two-to-three town rotation
 │   │   ├── voices.js          # narration catalogue (generated)
 │   │   ├── narration.js       # narration in the voice's own language
 │   │   └── narration-packs-*.js # 29 language scripts (15 lines + 29 conditions)
 │   ├── live.html              # live-stream player page
+│   ├── sw.js                  # service worker (offline & updates)
+│   ├── manifest.webmanifest   # PWA manifest
+│   ├── icons/                 # icons, drawn by tools/gen_icons.py
 │   ├── tests/                 # Node tests (weather logic, flavors, demo)
 │   ├── vendor/hls/            # hls.js 1.7.5 light (Apache-2.0)
 │   └── vendor/leaflet/        # Leaflet 1.9.4 (BSD-2-Clause)
@@ -373,6 +434,9 @@ What the tests cover:
 
 ## Limitations
 
+- Settings for **Español, Português, and 日本語**: the on-air text is fully translated, but settings that are not yet translated appear in English (never Indonesian).
+- The broadcast font (Akko Pro) carries no CJK glyphs, so a Japanese broadcast uses the system CJK face (Hiragino / Yu Gothic / Meiryo / Noto Sans JP). On a system with no CJK font at all, Japanese appears as boxes.
+- The **A Year Ago Today** page needs a network connection for the Open-Meteo archive; in demo mode its numbers are generated from sample data.
 - This is a **fan emulator**, not a pixel-perfect recreation of IntelliStar 1. The flavor model and
   broadcast flow are inspired by renderE; the look uses the IntelliStar 2013 recreation from
   intellistar-emulator.

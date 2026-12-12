@@ -45,6 +45,12 @@ export const SEGMENTS = {
   tomorrowNight: {
     page: 'tomorrow-night-page', label: 'timeline.tomorrowNight', product: 'Local_Tomorrow', dur: 10000, logo: 'calendar.svg',
   },
+  hourly: {
+    page: 'hourly-page', label: 'timeline.hourly', product: 'Local_Hourly', dur: 9000, logo: 'thermometer.svg',
+  },
+  lastYear: {
+    page: 'last-year-page', label: 'timeline.lastYear', product: 'Local_LastYear', dur: 8000, logo: 'week.svg',
+  },
   outlook: {
     page: '7day-page', label: 'timeline.outlook', product: 'Local_7Day', dur: 13000, logo: 'week.svg',
   },
@@ -78,20 +84,20 @@ export function buildSegments(flavor, { alerts = 0, isDay = true } = {}) {
     // warnings: the local radar stays, and an active alert still opens the
     // broadcast. Dropping the alert page here made the preview switch look
     // broken — the sample alert aired on "Otomatis" and vanished on "Ringkas".
-    ids = [...alertSegments, 'current', 'radar', 'today', 'outlook'];
+    ids = [...alertSegments, 'current', 'radar', 'today', 'hourly', 'lastYear', 'outlook'];
   } else if (flavor === 'storm') {
-    ids = [...alertSegments, 'current', 'radar', 'zoomedRadar', 'today', 'outlook'];
+    ids = [...alertSegments, 'current', 'radar', 'zoomedRadar', 'today', 'hourly', 'lastYear', 'outlook'];
   } else if (flavor === 'full') {
     ids = [
       ...alertSegments,
-      'current', 'radar', 'regional', 'today', 'tonight', 'tomorrow', 'tomorrowNight', 'almanac', 'airQuality', 'outlook',
+      'current', 'radar', 'regional', 'today', 'tonight', 'tomorrow', 'tomorrowNight', 'hourly', 'lastYear', 'almanac', 'airQuality', 'outlook',
     ];
   } else if (alerts > 0) {
-    ids = [...alertSegments, 'current', 'radar', 'zoomedRadar', 'regional', 'today', 'tonight', 'almanac', 'airQuality', 'outlook'];
+    ids = [...alertSegments, 'current', 'radar', 'zoomedRadar', 'regional', 'today', 'tonight', 'hourly', 'lastYear', 'almanac', 'airQuality', 'outlook'];
   } else if (isDay) {
-    ids = ['current', 'radar', 'regional', 'today', 'tonight', 'tomorrow', 'almanac', 'airQuality', 'outlook'];
+    ids = ['current', 'radar', 'regional', 'today', 'tonight', 'tomorrow', 'hourly', 'lastYear', 'almanac', 'airQuality', 'outlook'];
   } else {
-    ids = ['current', 'radar', 'regional', 'tonight', 'tomorrow', 'tomorrowNight', 'almanac', 'airQuality', 'outlook'];
+    ids = ['current', 'radar', 'regional', 'tonight', 'tomorrow', 'tomorrowNight', 'hourly', 'lastYear', 'almanac', 'airQuality', 'outlook'];
   }
 
   return ids.map((id) => {

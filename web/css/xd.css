@@ -196,3 +196,34 @@ body.visual-xd .regional-name {
 body.visual-xd .regional-temp {
   color: #0e2a44;
 }
+
+/* A year ago today: navy copy on the frosted light panel. */
+body.visual-xd .last-year-date,
+body.visual-xd .last-year-condition,
+body.visual-xd .last-year-value {
+  color: #10233b;
+}
+
+body.visual-xd .last-year-label {
+  color: rgba(16, 35, 59, 0.7);
+}
+
+body.visual-xd .last-year-reading {
+  background: rgba(255, 255, 255, 0.55);
+}
+
+/* Hourly strip: navy copy on the frosted light panel. */
+body.visual-xd .hourly-hour,
+body.visual-xd .hourly-temp,
+body.visual-xd .hourly-pop-text,
+body.visual-xd .hourly-empty {
+  color: #10233b;
+}
+
+body.visual-xd .hourly-cell {
+  background: rgba(255, 255, 255, 0.55);
+}
+
+body.visual-xd .hourly-pop-bar {
+  background: rgba(16, 35, 59, 0.15);
+}

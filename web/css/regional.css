@@ -41,7 +41,7 @@
 }
 
 .regional-temp {
-  font-family: akkoLight, sans-serif;
+  font-family: akkoLight, var(--cjk), sans-serif;
   font-size: 34px;
   line-height: 1;
   color: #fff;
@@ -51,7 +51,7 @@
   display: block;
   margin-top: 2px;
   text-align: center;
-  font-family: akkoThin, sans-serif;
+  font-family: akkoThin, var(--cjk), sans-serif;
   font-size: 22px;
   color: #fff;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);

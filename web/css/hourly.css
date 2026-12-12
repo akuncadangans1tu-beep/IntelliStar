@@ -1,0 +1,117 @@
+/**
+ * hourly.css — the "next 12 hours" strip.
+ *
+ * One flex row of equal cells: hour on top, condition icon, temperature, then
+ * the chance of precipitation as a column that grows out of the cell's floor.
+ * A vertical column uses the product box's height instead of leaving the middle
+ * of the page empty, and it is how the reference product reads at a glance.
+ *
+ * No fixed widths anywhere: the strip scales with the 1235×590 box on every
+ * visual and can never push a column off the page.
+ */
+
+.hourly-strip {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 8px;
+  height: 100%;
+  padding: 26px 26px 22px;
+  box-sizing: border-box;
+}
+
+.hourly-cell {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  padding: 10px 2px 8px;
+  border-radius: 10px;
+  /* A label that cannot fit its column is clipped by the cell, never allowed to
+     run into its neighbour. */
+  overflow: hidden;
+  /* A hair of separation instead of borders: the panels are frosted, so a
+     solid rule would read as a table. */
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.1) 0%,
+    rgba(255, 255, 255, 0.02) 100%
+  );
+}
+
+.hourly-hour {
+  font-family: akkoLight, var(--cjk), sans-serif;
+  font-size: 28px;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  max-width: 100%;
+  text-align: center;
+}
+
+.hourly-icon {
+  width: 58px;
+  height: 58px;
+  flex: 0 0 auto;
+  margin: 4px 0 2px;
+}
+
+.hourly-icon img {
+  width: 100%;
+  height: 100%;
+}
+
+.hourly-temp {
+  font-family: akkoLight, var(--cjk), sans-serif;
+  font-size: 44px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* The column: the bar takes whatever height is left, the number sits under it. */
+.hourly-pop {
+  width: 100%;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.hourly-pop-bar {
+  flex: 1 1 auto;
+  min-height: 24px;
+  width: 16px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.16);
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.hourly-pop-fill {
+  width: 100%;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #7cc6ff 0%, #2a7fd4 100%);
+  transition: height 0.6s ease;
+}
+
+.hourly-pop-text {
+  font-family: akkoLight, var(--cjk), sans-serif;
+  font-size: 26px;
+  line-height: 1;
+  opacity: 0.9;
+  white-space: nowrap;
+}
+
+.hourly-empty {
+  margin: auto;
+  font-size: 34px;
+  opacity: 0.8;
+}

@@ -42,7 +42,7 @@ body.visual-gen1 {
   --gen1-top: 190px;
   --gen1-gap: 14px;
   /* Version of this stylesheet; app.js compares it with its own build. */
-  --build-gen1: 1.21.5;
+  --build-gen1: 1.24.0;
 }
 
 body.visual-gen1 #content-frame {
@@ -407,6 +407,60 @@ body.visual-gen1 .alert-description {
 
 body.visual-gen1 .alert-empty {
   color: rgba(14, 35, 56, 0.72);
+}
+
+/* Hourly strip: the box is light, so the cells and their numbers are navy. */
+body.visual-gen1 #hourly-page .page-content-container {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+/* The generation 1 skin sets bolder, wider type: the hour labels need to come
+   down a size to stay inside their columns ("10 PM" ran into "11 PM"). */
+body.visual-gen1 .hourly-hour {
+  font-size: 24px;
+  font-weight: normal;
+  letter-spacing: 0;
+}
+
+body.visual-gen1 .hourly-temp,
+body.visual-gen1 .hourly-pop-text,
+body.visual-gen1 .hourly-empty {
+  color: #142c44;
+}
+
+body.visual-gen1 .hourly-cell {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.55) 0%,
+    rgba(255, 255, 255, 0.25) 100%
+  );
+}
+
+body.visual-gen1 .hourly-pop-bar {
+  background: rgba(20, 44, 68, 0.18);
+}
+
+/* A year ago today: the same light box as the hourly strip, navy type. */
+body.visual-gen1 #last-year-page .page-content-container {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+body.visual-gen1 .last-year-date,
+body.visual-gen1 .last-year-condition,
+body.visual-gen1 .last-year-value {
+  color: #142c44;
+}
+
+body.visual-gen1 .last-year-label {
+  color: rgba(20, 44, 68, 0.72);
+}
+
+body.visual-gen1 .last-year-reading {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.6) 0%,
+    rgba(255, 255, 255, 0.3) 100%
+  );
 }
 
 /* ================================================================== *

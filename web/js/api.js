@@ -10,6 +10,7 @@
 import { matchRegion, rankPlaces, searchLocalPlaces } from './places.js';
 
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
+const ARCHIVE_URL = 'https://archive-api.open-meteo.com/v1/archive';
 const GEOCODE_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 const REVERSE_URL = 'https://api.bigdatacloud.net/data/reverse-geocode-client';
 const PHOTON_URL = 'https://photon.komoot.io/api/';
@@ -44,6 +45,8 @@ const FORECAST_FIELDS = {
     'precipitation_probability',
     'precipitation',
     'weather_code',
+    // Without this the hourly strip cannot tell a 6 AM icon from a 10 PM one.
+    'is_day',
     'visibility',
     'wind_speed_10m',
     'wind_gusts_10m',
@@ -151,6 +154,63 @@ export async function fetchForecastRaw(lat, lon) {
       return data;
     } catch (proxyError) {
       console.warn('[IntelliStar] forecast unavailable', {
+        directError,
+        proxyError: PROXY_ENABLED ? proxyError : 'proxy disabled (static hosting)',
+      });
+      return null;
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Archive: the same day, a year ago
+ * ------------------------------------------------------------------ */
+
+/** The fields one archived day needs — no hourly series, no forecast. */
+export const ARCHIVE_FIELDS = [
+  'weather_code',
+  'temperature_2m_max',
+  'temperature_2m_min',
+  'precipitation_sum',
+];
+
+/** `2025-12-11` → archive request for exactly that day. */
+export function buildArchiveUrl(lat, lon, date) {
+  const params = new URLSearchParams({
+    latitude: Number(lat).toFixed(4),
+    longitude: Number(lon).toFixed(4),
+    start_date: date,
+    end_date: date,
+    daily: ARCHIVE_FIELDS.join(','),
+    timezone: 'auto',
+    temperature_unit: 'celsius',
+    precipitation_unit: 'mm',
+  });
+  return `${ARCHIVE_URL}?${params.toString()}`;
+}
+
+/**
+ * Fetch one archived day. Tries Open-Meteo directly, then the local proxy.
+ * Returns null when both fail — the page then says so and the show goes on.
+ */
+export async function fetchArchiveRaw(lat, lon, date) {
+  try {
+    const data = await fetchJson(buildArchiveUrl(lat, lon, date), DIRECT_TIMEOUT);
+    data._source = 'open-meteo-archive';
+    return data;
+  } catch (directError) {
+    if (!PROXY_ENABLED) return null;
+    try {
+      const params = new URLSearchParams({
+        lat: String(lat),
+        lon: String(lon),
+        date: String(date),
+      });
+      const data = await fetchJson(`/api/archive?${params.toString()}`, PROXY_TIMEOUT);
+      data._source = 'open-meteo-archive-proxy';
+      return data;
+    } catch (proxyError) {
+      console.warn('[IntelliStar] archive unavailable', {
         directError,
         proxyError: PROXY_ENABLED ? proxyError : 'proxy disabled (static hosting)',
       });
