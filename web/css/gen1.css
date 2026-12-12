@@ -32,17 +32,17 @@
    were designed, while the panel itself becomes 1852px wide and sits dead
    centre. 1.5 × 590 is 885px tall, so the bar below it still fits. */
 body.visual-gen1 {
-  /* The reference product box is framed by sky, not bled to the edges. At 1.5
-     the 1235×590 box became 1852×885 — 96% of the width, touching the lower
-     display line — which read as one oversized slab. 1.3 gives 1605×767: 157px
-     of sky either side, room above and below. */
-  --gen1-panel-scale: 1.3;
-  /* 84 + 767 + 14 + 124.8 = 990: the group is centred, with sky above and below
-     instead of hanging off the bottom of the frame. */
-  --gen1-top: 84px;
+  /* The product box is the same size as the one in Visual Putih (Generation 2):
+     1235×590, unscaled. Scaled 1.5 it was 1852×885 — 96% of the width, running
+     into the lower display line — which read as one oversized slab; 1.3 was
+     still bigger than the reference skin. The position stays Generation 1's:
+     the box and its bar are centred as a group. */
+  --gen1-panel-scale: 1;
+  /* (1080 − (590 + 14 + 96)) / 2 = 190: sky above and below in equal measure. */
+  --gen1-top: 190px;
   --gen1-gap: 14px;
   /* Version of this stylesheet; app.js compares it with its own build. */
-  --build-gen1: 1.21.4;
+  --build-gen1: 1.21.5;
 }
 
 body.visual-gen1 #content-frame {
@@ -58,7 +58,7 @@ body.visual-gen1 #content-frame {
    frame. 1.5/1.3 puts it back at the size the frame had before, and the shift
    cancels the frame's new top edge. */
 body.visual-gen1 #greeting-page {
-  transform: translateY(calc(-54px / var(--gen1-panel-scale)))
+  transform: translateY(calc((30px - var(--gen1-top)) / var(--gen1-panel-scale)))
     scale(calc(1.5 / var(--gen1-panel-scale)));
   transform-origin: 50% 0;
 }
@@ -334,9 +334,9 @@ body.visual-gen1 .alert-content .narrative-text {
 /* alert.css sizes this box through "#single-alert0", so the skin has to name
    the same id to win: 28px fits the longest sample bulletin in the 525px body. */
 body.visual-gen1 .alert-content #single-alert0 {
-  /* One step down from 28: with the panel no longer blown up to the frame's
-     edges, 28 read as shouted copy rather than a bulletin. */
-  font-size: 26px;
+  /* The box is no longer blown up, so the copy can be the reference size: 30px
+     reads as a bulletin on a 1235px panel instead of shouted copy. */
+  font-size: 30px;
   line-height: 1.3;
   margin: 8px 26px;
 }
@@ -346,10 +346,17 @@ body.visual-gen1 .alert-eas {
 }
 
 /* The strip carries the SAME header and event code, not a headline: at the
-   inherited 0.72em of 62px it was set at 45px and shouted the code across the
-   top of the bulletin, wider than the body copy underneath it. */
+   inherited 0.72em of 62px it was set at 45px. The encoded header gets its own
+   line — on one line with the code it ran off the panel's right edge and was
+   cut mid-string ("…SAMPLE01-"). */
+body.visual-gen1 .alert-eas {
+  display: block;
+}
+
 body.visual-gen1 .alert-eas-source {
-  font-size: 19px;
+  display: inline-block;
+  margin-right: 10px;
+  font-size: 21px;
 }
 
 body.visual-gen1 .alert-eas-code {
@@ -358,7 +365,10 @@ body.visual-gen1 .alert-eas-code {
 }
 
 body.visual-gen1 .alert-eas-header {
-  font-size: 22px;
+  display: block;
+  margin-top: 4px;
+  font-size: 24px;
+  word-break: break-all;
 }
 
 body.visual-gen1 .alert-eas-source {

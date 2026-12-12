@@ -91,22 +91,23 @@ function scaleOf(transform, css) {
   return null;
 }
 
-test('the panel is framed by sky instead of bleeding to the edges', () => {
+test('the box is the Generation 2 size, centred', () => {
   const skin = block(GEN1, 'body.visual-gen1');
   const scale = number(value(skin, '--gen1-panel-scale'));
-  // Big enough to be the picture, small enough to leave a frame around it.
-  assert.ok(scale >= 1.2 && scale <= 1.4, `the box needs a framed scale, got ${scale}`);
+  // Unscaled: the same 1235×590 box Visual Putih draws. Reported twice as "too
+  // big" at 1.5× and again at 1.3×, with Generation 2 as the reference size.
+  assert.equal(scale, 1, `the box matches Generation 2, got ${scale}`);
 
   const width = FRAME.width * scale;
   const margin = (STAGE.width - width) / 2;
-  assert.ok(margin >= 100, `the box must leave real sky either side (${margin}px)`);
+  assert.ok(margin >= 300, `the box leaves sky either side (${margin}px)`);
   const share = width / STAGE.width;
-  assert.ok(share > 0.8 && share <= 0.9, `the panel covers ${(100 * share).toFixed(1)}% of the width`);
+  assert.ok(share > 0.6 && share <= 0.7, `the panel covers ${(100 * share).toFixed(1)}% of the width`);
 
   const top = resolveLength(value(block(GEN1, 'body.visual-gen1 #content-frame'), 'top'), GEN1);
   const bottom = top + CONTENT_BOTTOM * scale;
   assert.ok(bottom < STAGE.height, 'the panel still fits above the bar');
-  assert.ok(top > 40, `the panel no longer hangs off the top (${top}px)`);
+  assert.ok(top > 150, `the group is centred, not pushed up (${top}px)`);
 });
 
 test('the frame is centred rather than parked on the left', () => {
@@ -114,7 +115,9 @@ test('the frame is centred rather than parked on the left', () => {
   assert.ok(frame, 'the skin positions the content frame');
   assert.equal(value(frame, 'left'), '50%', 'centred horizontally');
   assert.match(value(frame, 'transform') || '', /translateX\(-50%\)/, 'pulled back by half its width');
-  assert.ok(scaleOf(value(frame, 'transform'), GEN1) > 1, 'and scaled');
+  // Scaled to the Generation 2 box size: 1, but still through the variable, so a
+  // browser with a stale sheet cannot render it unscaled and off-centre.
+  assert.equal(scaleOf(value(frame, 'transform'), GEN1), 1, 'and sized like Generation 2');
 });
 
 test('the crawl sits right under the panel, at the same width', () => {

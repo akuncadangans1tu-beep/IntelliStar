@@ -1,9 +1,12 @@
-"""Generation 1: the product box is framed by sky, and the mark belongs to the bar.
+"""Generation 1: the box is the size of Generation 2's, and the mark belongs to the bar.
 
-Reported from two screenshots of the broadcast: "the Generation 1 visual is
-still too big, and the TWC logo looks glued on". The box was 1852×885 — 96% of
-the width, running straight into the lower display line — and the mark was
-positioned against the 1920×1080 frame, so it straddled the bar's top edge.
+Reported from screenshots of the broadcast, twice: "the Generation 1 visual is
+still too big, and the TWC logo looks glued on", then "just make it a little
+smaller, like the Generation 2 visual, but keep the position in Generation 1".
+The box used to be scaled 1.5× (1852×885 — 96% of the width, running into the
+lower display line); it is now the reference 1235×590, unscaled, centred as a
+group with its bar. The mark was positioned against the 1920×1080 frame, so it
+straddled the bar's top edge.
 """
 
 import re
@@ -18,10 +21,17 @@ APP = (WEB / "js" / "app.js").read_text(encoding="utf-8")
 
 
 class Gen1FrameTest(unittest.TestCase):
-    def test_the_box_leaves_sky_around_it(self):
-        # 1.3 × 1235 = 1605px wide (84%), not the 1852px that filled the frame.
-        self.assertIn("--gen1-panel-scale: 1.3;", GEN1)
+    def test_the_box_is_the_generation_2_size(self):
+        # 1235×590 unscaled: the same box Visual Putih (Generation 2) draws, so
+        # the two skins read at the same size. It replaced a 1.5× blow-up.
+        self.assertIn("--gen1-panel-scale: 1;", GEN1)
         self.assertNotIn("--gen1-panel-scale: 1.5;", GEN1)
+        self.assertNotIn("--gen1-panel-scale: 1.3;", GEN1)
+        style = (WEB / "css" / "style.css").read_text(encoding="utf-8")
+        box = style[style.index("#content-frame{"):]
+        box = box[: box.index("}")]
+        self.assertIn("width: 1235px;", box)
+        self.assertIn("height: 590px;", box)
 
     def test_the_bar_has_a_gap_above_it(self):
         bar = GEN1[GEN1.index("body.visual-gen1 #crawler-container {"):]
@@ -32,7 +42,7 @@ class Gen1FrameTest(unittest.TestCase):
     def test_the_bar_cannot_drift_onto_the_box(self):
         # The gap and the top are variables, so a scale change cannot leave the
         # bar inside the panel again.
-        self.assertIn("--gen1-top: 84px;", GEN1)
+        self.assertIn("--gen1-top: 190px;", GEN1)
         self.assertIn("590px * var(--gen1-panel-scale)", GEN1)
 
 
@@ -84,15 +94,18 @@ class Gen1AlertTest(unittest.TestCase):
         # copy underneath it.
         for selector, size in (
             ("body.visual-gen1 .alert-eas-code {\n  font-size: 30px;", ".alert-eas-code"),
-            ("body.visual-gen1 .alert-eas-header {\n  font-size: 22px;", ".alert-eas-header"),
-            ("body.visual-gen1 .alert-eas-source {\n  font-size: 19px;", ".alert-eas-source"),
+            ("body.visual-gen1 .alert-eas-header {\n  display: block;\n  margin-top: 4px;\n  font-size: 24px;", ".alert-eas-header"),
+            ("body.visual-gen1 .alert-eas-source {\n  display: inline-block;", ".alert-eas-source"),
         ):
             self.assertIn(selector, GEN1, size)
+        # The encoded header gets its own line: sharing one with the code ran it
+        # off the panel's right edge and cut it mid-string.
+        self.assertIn("body.visual-gen1 .alert-eas {\n  display: block;", GEN1)
 
     def test_the_bulletin_copy_is_a_step_down(self):
         body = GEN1[GEN1.index("body.visual-gen1 .alert-content #single-alert0 {"):]
         body = body[: body.index("}")]
-        self.assertIn("font-size: 26px;", body)
+        self.assertIn("font-size: 30px;", body)
 
 
 class Gen1GreetingTest(unittest.TestCase):
@@ -102,6 +115,7 @@ class Gen1GreetingTest(unittest.TestCase):
         block = GEN1[GEN1.index("body.visual-gen1 #greeting-page {"):]
         block = block[: block.index("}")]
         self.assertIn("scale(calc(1.5 / var(--gen1-panel-scale)))", block)
+        self.assertIn("calc((30px - var(--gen1-top)) / var(--gen1-panel-scale))", block)
         self.assertIn("transform-origin: 50% 0;", block)
 
 
