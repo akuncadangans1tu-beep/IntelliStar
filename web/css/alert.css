@@ -90,9 +90,33 @@
 /* Alert copy is long: keep it inside the 525px panel instead of overflowing. */
 .alert-content .narrative-text,
 .alert-content #single-alert0 {
-  font-size: 40px;
-  line-height: 1.3;
-  margin: 18px 36px;
+  font-size: 32px;
+  line-height: 1.28;
+  margin: 14px 30px;
   max-height: 470px;
   overflow: hidden;
+}
+
+/* Blocks, not <br> runs: each one can be clamped, so the last visible line
+   ends with an ellipsis instead of being sliced by the panel edge. */
+.alert-headline,
+.alert-instruction,
+.alert-description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.alert-headline {
+  margin-top: 6px;
+  -webkit-line-clamp: 3;
+}
+
+.alert-instruction {
+  -webkit-line-clamp: 3;
+}
+
+.alert-description {
+  margin-top: 6px;
+  -webkit-line-clamp: 4;
 }

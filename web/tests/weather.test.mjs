@@ -1640,10 +1640,17 @@ test('the Generation 1 skin uses the reference artwork it ships with', async () 
   const appSource = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.ok(appSource.includes('updateGen1Labels'), 'the skin labels are filled from state');
 
-  // Alert products sit on the dark bulletin box, so their copy is light.
+  // The bulletin box art is a pale sky scene with a red cap, not a dark plate:
+  // light copy was invisible on it (the first screenshot of this page looked
+  // like empty sky), so the copy is dark navy and the box starts below the
+  // place-name band instead of under it.
   assert.ok(
-    /body\.visual-gen1 \.alert-content \.narrative-text \{[^}]*color: #f2f6ff/.test(css),
-    'alert copy is light on the bulletin box',
+    /body\.visual-gen1 \.alert-content \.narrative-text \{[^}]*color: #0e2338/.test(css),
+    'alert copy is dark on the pale bulletin box',
+  );
+  assert.ok(
+    /body\.visual-gen1 \.alert-content \{[^}]*padding-top: 30px/.test(css),
+    'the bulletin clears the place-name band',
   );
 });
 

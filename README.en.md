@@ -269,6 +269,17 @@ sender, validity window, official instructions, and the SAME header
 `ZCZC-WXR-EEE-PSSCCC+TTTT-JJJHHMM-LLLLLLLL-` assembled from the validity time and CAP area codes.
 When no service has an active alert, the page is skipped.
 
+Both states are hard to see on an ordinary day, so the settings screen has a **Broadcast preview**
+section:
+
+- **Demo mode · sample data** — the broadcast uses sample data without waiting on the network;
+  the `MODE DEMO · DATA CONTOH` badge still shows.
+- **Alert mode · one sample** — one sample alert is injected into the broadcast, marked `SAMPLE`
+  in the headline, the EAS bar and its source (callsign `SAMPLE01`), so the alert page and the EAS
+  bar can be inspected even when no real warning exists.
+
+Both are stored with the other settings and apply when the broadcast starts.
+
 ---
 
 ## Repository layout

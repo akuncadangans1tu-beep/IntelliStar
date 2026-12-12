@@ -23,7 +23,7 @@ import {
   reversePlace,
   searchPlaces,
 } from './api.js';
-import { generateDemoForecast } from './demo.js';
+import { generateDemoForecast, sampleAlert } from './demo.js';
 import { applyScene, preloadScenePhotos, resetScene, sceneSubjectFor } from './scene.js';
 import { Music } from './music.js';
 import { Radar } from './radar.js';
@@ -69,6 +69,10 @@ const state = {
   music: true,
   loop: false,
   lite: false,
+  /* Preview switches: force sample data / one sample alert so those two states
+     can be looked at without waiting for a network failure or a real warning. */
+  forceDemo: false,
+  forceAlert: false,
   tts: 'id',
   record: { quality: '1080', fps: 30, audio: true, mode: 'video', format: 'auto', limit: 'off' },
   raw: null,
@@ -183,6 +187,8 @@ function loadSettings() {
     state.greeting = typeof saved.greeting === 'string' ? saved.greeting : '';
     state.crawl = typeof saved.crawl === 'string' ? saved.crawl : '';
     state.lite = typeof saved.lite === 'boolean' ? saved.lite : prefersLiteMode();
+    state.forceDemo = saved.forceDemo === true;
+    state.forceAlert = saved.forceAlert === true;
     state.tts = typeof saved.tts === 'string' && saved.tts
       ? saved.tts
       : (state.lang === 'en' ? 'en-US-AriaNeural' : DEFAULT_VOICE.id);
@@ -222,6 +228,8 @@ function saveSettings() {
       music: state.music,
       loop: state.loop,
       lite: state.lite,
+      forceDemo: state.forceDemo,
+      forceAlert: state.forceAlert,
       tts: state.tts,
       record: state.record,
       greeting: state.greeting,
@@ -388,6 +396,8 @@ function syncControls() {
   $('music-toggle').checked = state.music;
   $('loop-toggle').checked = state.loop;
   $('lite-toggle').checked = state.lite;
+  $('demo-toggle').checked = state.forceDemo;
+  $('alert-toggle').checked = state.forceAlert;
   $('tts-select').value = state.tts;
   $('greeting-input').value = state.greeting;
   $('crawl-input').value = state.crawl;
@@ -938,6 +948,20 @@ function initSetupEvents() {
     saveSettings();
   });
 
+  // Preview switches take effect on the next broadcast, like the other data
+  // settings; say so instead of silently doing nothing during a show.
+  $('demo-toggle').addEventListener('change', (event) => {
+    state.forceDemo = event.target.checked;
+    saveSettings();
+    toast(t(state.lang, state.forceDemo ? 'setup.demoOn' : 'setup.demoOff'));
+  });
+
+  $('alert-toggle').addEventListener('change', (event) => {
+    state.forceAlert = event.target.checked;
+    saveSettings();
+    toast(t(state.lang, state.forceAlert ? 'setup.alertOn' : 'setup.alertOff'));
+  });
+
   $('greeting-input').addEventListener('input', (event) => {
     state.greeting = event.target.value;
     saveSettings();
@@ -1221,8 +1245,10 @@ async function onStart(event) {
 
 async function loadWeatherData() {
   const place = state.place;
-  let raw = await fetchForecastRaw(place.lat, place.lon);
-  let demo = false;
+  // The demo switch skips the request entirely: it is the fastest way to see the
+  // sample-data state, and on a metered link it costs nothing.
+  let raw = state.forceDemo ? null : await fetchForecastRaw(place.lat, place.lon);
+  let demo = state.forceDemo;
   if (!raw || !raw.current || !raw.daily) {
     raw = generateDemoForecast(place, { now: new Date() });
     demo = true;
@@ -1242,6 +1268,11 @@ async function loadWeatherData() {
   // Most serious first: a Tornado Warning outranks a Flood Advisory no matter
   // which source or feed order it arrived in.
   state.alerts = sortAlerts(alerts);
+  if (state.forceAlert) {
+    // One clearly labelled sample alert, so the alert pages, the EAS bar and the
+    // on-screen banner can be inspected on a day with no warnings anywhere.
+    state.alerts = [sampleAlert(place, { lang: state.lang })];
+  }
   state.air = airPayload ? buildAirQuality(airPayload, { lang: state.lang }) : null;
   state.regional = regional;
   if (demo) {
@@ -1472,8 +1503,11 @@ function alertText(alert, { compact = false } = {}) {
   const metaLine = meta.length
     ? `<span class="alert-meta">${escapeHtml(meta.join(' · '))}</span>`
     : '';
+  // Each block gets its own element so the stylesheet can clamp it: alert copy
+  // is as long as the issuing office wrote it, and a half-cut line at the panel
+  // edge reads as a broken page rather than as a shortened bulletin.
   const headline = alert.headline && label !== alert.headline
-    ? `<br>${escapeHtml(alert.headline)}`
+    ? `<span class="alert-headline">${escapeHtml(alert.headline)}</span>`
     : '';
   const instruction = alert.instruction
     ? `<span class="alert-instruction">${escapeHtml(
@@ -1483,7 +1517,7 @@ function alertText(alert, { compact = false } = {}) {
     )}</span>`
     : '';
   const body = alert.description
-    ? `<br>${escapeHtml(String(alert.description).replace(/\s*\n\s*/g, ' ').slice(0, 700))}`
+    ? `<span class="alert-description">${escapeHtml(String(alert.description).replace(/\s*\n\s*/g, ' ').slice(0, 700))}</span>`
     : '';
   return `<strong>${event}</strong>${badge}${metaLine}${headline}${instruction}${body}`;
 }

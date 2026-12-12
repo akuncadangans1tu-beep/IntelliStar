@@ -1,6 +1,6 @@
 {
   "name": "intellistar-emulator",
-  "version": "1.18.3",
+  "version": "1.19.0",
   "description": "IntelliStar Local on the 8s emulator with Indonesian support and global weather",
   "private": true,
   "type": "module",

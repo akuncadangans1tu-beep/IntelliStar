@@ -276,39 +276,71 @@ body.visual-gen1 .outlook-day .day-condition {
  * Alert page — dark bulletin box, light copy
  * ================================================================== */
 
+/* The bulletin box is a pale sky scene, not a dark plate: light copy on it was
+   unreadable (the 1.18 screenshot of this page looked like empty sky). Dark
+   navy type, an amber alert line and a red EAS rule match the reference. */
+/* The city band sits under the title bar on every product; the EAS strip was
+   drawn over it. Start the bulletin below the band instead. */
+body.visual-gen1 .alert-content {
+  /* 495 + 30 = the 525px product body, so the panel still ends where the
+     stylesheet says it does instead of growing past the frame. */
+  height: 495px;
+  padding-top: 30px;
+}
+
 body.visual-gen1 .alert-content .narrative-text {
-  color: #f2f6ff;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  color: #0e2338;
+  text-shadow: none;
+}
+
+/* alert.css sizes this box through "#single-alert0", so the skin has to name
+   the same id to win: 28px fits the longest sample bulletin in the 525px body. */
+body.visual-gen1 .alert-content #single-alert0 {
+  font-size: 28px;
+  line-height: 1.28;
+  margin: 8px 26px;
 }
 
 body.visual-gen1 .alert-eas {
-  border-bottom-color: rgba(255, 255, 255, 0.25);
+  border-bottom-color: rgba(14, 35, 56, 0.35);
 }
 
 body.visual-gen1 .alert-eas-source {
-  color: #ffe26d;
-  border-color: rgba(255, 226, 109, 0.55);
-  background: rgba(255, 226, 109, 0.14);
+  color: #7a3c00;
+  border-color: rgba(122, 60, 0, 0.55);
+  background: rgba(255, 183, 3, 0.22);
 }
 
 body.visual-gen1 .alert-eas-code {
-  color: #ffffff;
+  color: #7c1a10;
 }
 
 body.visual-gen1 .alert-eas-header {
-  color: rgba(242, 246, 255, 0.72);
+  color: rgba(14, 35, 56, 0.72);
+}
+
+body.visual-gen1 .alert-code {
+  color: #7c1a10;
 }
 
 body.visual-gen1 .alert-meta {
-  color: #ffe26d;
+  color: #7a3c00;
+}
+
+body.visual-gen1 .alert-headline {
+  color: #142c44;
 }
 
 body.visual-gen1 .alert-instruction {
-  color: #dfeaf7;
+  color: #23405c;
+}
+
+body.visual-gen1 .alert-description {
+  color: #24405a;
 }
 
 body.visual-gen1 .alert-empty {
-  color: rgba(242, 246, 255, 0.72);
+  color: rgba(14, 35, 56, 0.72);
 }
 
 /* ================================================================== *

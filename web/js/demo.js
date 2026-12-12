@@ -327,3 +327,67 @@ export function generateDemoForecast(place, options = {}) {
     },
   };
 }
+
+/* ---------------------------- sample alert ---------------------------- */
+
+/**
+ * One CAP-shaped alert for the "alert mode" preview switch.
+ *
+ * The alert pages, the EAS bar and the on-screen banner are otherwise only
+ * reachable when the location really is under a warning — that made them
+ * impossible to look at on a quiet day. The text says sample in every place a
+ * reader could mistake it for a live warning: the headline, the description,
+ * the sender and the source. The event name itself stays canonical because the
+ * EAS bar and the alert pages look their code and icon up by that name.
+ *
+ * @param {{name?:string, region?:string, country?:string}} place
+ * @param {{lang?:string, now?:Date}} options
+ */
+export function sampleAlert(place = {}, options = {}) {
+  const lang = options.lang === 'en' ? 'en' : 'id';
+  const now = options.now instanceof Date ? options.now : new Date();
+  const ends = new Date(now.getTime() + 45 * 60 * 1000);
+  const area = [place.name, place.region].filter(Boolean).join(', ')
+    || (lang === 'en' ? 'Sample area' : 'Wilayah contoh');
+  const text = lang === 'en'
+    ? {
+      event: 'Severe Thunderstorm Warning',
+      headline: 'SAMPLE — this is not a real warning. It exists so the alert pages and the EAS bar can be seen.',
+      description: 'Sample text: storms moving through the area, with heavy rain and gusts. No such warning has been issued for this place.',
+      instruction: 'Sample instruction: this is where a real warning would tell you to take shelter indoors and stay off the roads.',
+      sender: 'IntelliStar sample feed',
+      source: 'SAMPLE',
+    }
+    : {
+      event: 'Severe Thunderstorm Warning',
+      headline: 'CONTOH — ini bukan peringatan nyata. Tampilan ini hanya untuk melihat halaman peringatan dan bar EAS.',
+      description: 'Teks contoh: badai bergerak melintasi wilayah, dengan hujan lebat dan angin kencang. Tidak ada peringatan seperti ini untuk tempat ini.',
+      instruction: 'Instruksi contoh: di sini peringatan sungguhan akan meminta Anda berlindung di dalam ruangan dan menjauhi jalan.',
+      sender: 'Umpan contoh IntelliStar',
+      source: 'CONTOH',
+    };
+  return {
+    id: 'sample-alert',
+    event: text.event,
+    headline: text.headline,
+    description: text.description,
+    instruction: text.instruction,
+    severity: 'Severe',
+    certainty: 'Likely',
+    urgency: 'Expected',
+    area,
+    onset: now.toISOString(),
+    ends: ends.toISOString(),
+    expires: ends.toISOString(),
+    sender: text.sender,
+    source: text.source,
+    // An explicit SAME callsign keeps the generated header from reading like a
+    // real NWS office; the bar then prints SAMPLE01 instead of "UMPA/NWS".
+    callsign: 'SAMPLE01',
+    url: '',
+    easCode: 'SVR',
+    distanceKm: 0,
+    sameCodes: [],
+    sample: true,
+  };
+}
