@@ -96,6 +96,9 @@ const STRINGS = {
     'setup.searchError': 'Pencarian gagal. Periksa koneksi internet Anda.',
     'setup.geoBusy': 'Mendapatkan lokasi Anda…',
     'setup.geoDenied': 'Izin lokasi ditolak. Pilih kota lewat pencarian atau peta.',
+    'setup.geoInsecure':
+      'Lokasi perangkat hanya bisa dibaca lewat https:// atau http://localhost — alamat IP biasa diblokir peramban. Pilih lokasi lewat Peta atau pencarian.',
+    'setup.mapFailed': 'Peta tidak dapat dibuka. Ketik nama kota atau coba lagi.',
     'setup.geoUnsupported': 'Perangkat ini tidak mendukung geolokasi.',
     'setup.geoError': 'Lokasi tidak dapat ditentukan. Coba lagi.',
     'setup.geoIframe':
@@ -293,6 +296,8 @@ const STRINGS = {
     'record.close': 'Tutup',
     'record.saved': 'Rekaman disimpan: {file}',
     'record.errUnsupported': 'Peramban ini tidak mendukung perekaman layar.',
+    'record.errInsecure':
+      'Perekaman layar hanya berjalan lewat https:// atau http://localhost — alamat IP biasa diblokir peramban.',
     'record.errNoFormat': 'Format rekaman tidak didukung peramban ini.',
     'record.errNoAudio': 'Audio tab tidak ikut terbawa. Pilih tab ini, lalu centang "Bagikan audio tab".',
     'record.errNoComposite': 'Peramban ini tidak bisa menyalin kanvas ke rekaman.',
@@ -456,6 +461,9 @@ const STRINGS = {
     'setup.searchError': 'Search failed. Check your internet connection.',
     'setup.geoBusy': 'Getting your location…',
     'setup.geoDenied': 'Location permission denied. Pick a city by search or on the map.',
+    'setup.geoInsecure':
+      'The device location can only be read over https:// or http://localhost — a plain IP address is blocked by the browser. Pick the place on the map or search for it.',
+    'setup.mapFailed': 'The map could not be opened. Type the city name or try again.',
     'setup.geoUnsupported': 'This device does not support geolocation.',
     'setup.geoError': 'Could not determine your location. Please try again.',
     'setup.geoIframe':
@@ -640,6 +648,8 @@ const STRINGS = {
     'record.close': 'Close',
     'record.saved': 'Recording saved: {file}',
     'record.errUnsupported': 'This browser cannot record the screen.',
+    'record.errInsecure':
+      'Screen recording only works over https:// or http://localhost — a plain IP address is blocked by the browser.',
     'record.errNoFormat': 'This browser supports none of the recording formats.',
     'record.errNoAudio': 'No tab audio came through. Pick this tab and tick "Share tab audio".',
     'record.errNoComposite': 'This browser cannot turn the canvas into a video.',

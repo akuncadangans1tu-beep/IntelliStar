@@ -861,6 +861,95 @@ textarea.text-input {
   color: #2f4a63;
 }
 
+/* ---------- Boot guard ---------- */
+
+/* Shown by the inline script in index.html when the module entry point cannot
+   run (opened from disk, static host, very old browser). Without it the screen
+   looked ready while nothing answered a click. */
+#boot-warning {
+  position: fixed;
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  z-index: 400;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(760px, calc(100vw - 28px));
+  padding: 14px 18px;
+  border: 1px solid #6b4a0d;
+  border-left: 4px solid var(--amber);
+  border-radius: 3px;
+  background: #23180a;
+  color: #ffe7b8;
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+  font-size: 13.5px;
+  line-height: 1.5;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+}
+
+#boot-warning strong {
+  color: var(--amber-soft);
+  font-size: 14.5px;
+}
+
+#boot-warning code {
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.1);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+}
+
+/* ---------- The start button is always reachable ---------- */
+
+/* The card is taller than a 768px-tall window, and #setup is the only thing
+   that scrolls, so on a laptop the primary action sat below the fold with no
+   hint that it existed. It now rides at the bottom of the scrollport. */
+@media (max-height: 1000px) {
+  /* Pinned to the bottom of the window, not sticky inside the card: the card
+     clips its own overflow, so a sticky button still ended up under the fold.
+     The card gets bottom padding so no field ever sits behind it. */
+  body.setup-open #start-btn {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 12px;
+    width: min(806px, calc(100vw - 60px));
+    z-index: 120;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+  }
+
+  .setup-card {
+    padding-bottom: 86px;
+  }
+
+  /* A scrim under the pinned button, so the row it floats over fades out
+     instead of being sliced in half. */
+  /* Inside #setup, not on <body>: the dialog is a stacking context of its own,
+     so a body-level scrim would paint over the button instead of behind it. */
+  body.setup-open #setup::after {
+    content: "";
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 76px;
+    z-index: 110;
+    pointer-events: none;
+    background: linear-gradient(180deg, rgba(4, 11, 18, 0) 0%, rgba(4, 11, 18, 0.94) 58%, #040b12 100%);
+  }
+}
+
+/* Broadcast-only controls must not float over the setup screen: they are
+   painted above it but the dialog takes the clicks, so they looked dead. */
+body.setup-open #record-btn,
+body.setup-open #record-panel,
+body.setup-open #source-badge,
+body.setup-open #run-hint {
+  display: none !important;
+}
+
 /* ---------- Toast ---------- */
 
 .toast {

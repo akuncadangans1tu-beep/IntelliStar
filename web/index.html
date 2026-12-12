@@ -17,41 +17,93 @@
   <meta name="description" content="IntelliStar — emulator prakiraan cuaca lokal (Local on the 8s) dengan dukungan bahasa Indonesia dan cuaca untuk lokasi mana pun.">
   <link rel="shortcut icon" type="image/png" href="assets/logos/favicon.png">
 
-  <link rel="stylesheet" href="css/text.css?v=1.18.1">
-  <link rel="stylesheet" href="css/style.css?v=1.18.1">
-  <link rel="stylesheet" href="css/page.css?v=1.18.1">
-  <link rel="stylesheet" href="css/alert.css?v=1.18.1">
-  <link rel="stylesheet" href="css/background.css?v=1.18.1">
-  <link rel="stylesheet" href="css/crawl.css?v=1.18.1">
-  <link rel="stylesheet" href="css/currentconditions.css?v=1.18.1">
-  <link rel="stylesheet" href="css/almanac.css?v=1.18.1">
-  <link rel="stylesheet" href="css/air.css?v=1.18.1">
-  <link rel="stylesheet" href="css/forecast.css?v=1.18.1">
-  <link rel="stylesheet" href="css/greeting.css?v=1.18.1">
-  <link rel="stylesheet" href="css/infobar.css?v=1.18.1">
-  <link rel="stylesheet" href="css/outlook.css?v=1.18.1">
-  <link rel="stylesheet" href="css/radar.css?v=1.18.1">
-  <link rel="stylesheet" href="css/regional.css?v=1.18.1">
-  <link rel="stylesheet" href="css/timeline.css?v=1.18.1">
-  <link rel="stylesheet" href="css/amazing.css?v=1.18.1">
-  <link rel="stylesheet" href="css/updated.css?v=1.18.1">
-  <link rel="stylesheet" href="css/scene.css?v=1.18.1">
-  <link rel="stylesheet" href="css/setup.css?v=1.18.1">
-  <link rel="stylesheet" href="css/mappicker.css?v=1.18.1">
-  <link rel="stylesheet" href="css/extras.css?v=1.18.1">
-  <link rel="stylesheet" href="css/record.css?v=1.18.1">
-  <link rel="stylesheet" href="css/lite.css?v=1.18.1">
+  <link rel="stylesheet" href="css/text.css?v=1.18.2">
+  <link rel="stylesheet" href="css/style.css?v=1.18.2">
+  <link rel="stylesheet" href="css/page.css?v=1.18.2">
+  <link rel="stylesheet" href="css/alert.css?v=1.18.2">
+  <link rel="stylesheet" href="css/background.css?v=1.18.2">
+  <link rel="stylesheet" href="css/crawl.css?v=1.18.2">
+  <link rel="stylesheet" href="css/currentconditions.css?v=1.18.2">
+  <link rel="stylesheet" href="css/almanac.css?v=1.18.2">
+  <link rel="stylesheet" href="css/air.css?v=1.18.2">
+  <link rel="stylesheet" href="css/forecast.css?v=1.18.2">
+  <link rel="stylesheet" href="css/greeting.css?v=1.18.2">
+  <link rel="stylesheet" href="css/infobar.css?v=1.18.2">
+  <link rel="stylesheet" href="css/outlook.css?v=1.18.2">
+  <link rel="stylesheet" href="css/radar.css?v=1.18.2">
+  <link rel="stylesheet" href="css/regional.css?v=1.18.2">
+  <link rel="stylesheet" href="css/timeline.css?v=1.18.2">
+  <link rel="stylesheet" href="css/amazing.css?v=1.18.2">
+  <link rel="stylesheet" href="css/updated.css?v=1.18.2">
+  <link rel="stylesheet" href="css/scene.css?v=1.18.2">
+  <link rel="stylesheet" href="css/setup.css?v=1.18.2">
+  <link rel="stylesheet" href="css/mappicker.css?v=1.18.2">
+  <link rel="stylesheet" href="css/extras.css?v=1.18.2">
+  <link rel="stylesheet" href="css/record.css?v=1.18.2">
+  <link rel="stylesheet" href="css/lite.css?v=1.18.2">
   <!-- The IntelliStar 2 XD skin. Every rule is scoped to body.visual-xd, so the
        classic look is untouched when the other option is chosen. -->
-  <link rel="stylesheet" href="css/xd.css?v=1.18.1">
+  <link rel="stylesheet" href="css/xd.css?v=1.18.2">
   <!-- The IntelliStar 1 skin, also scoped to a body class. -->
-  <link rel="stylesheet" href="css/gen1.css?v=1.18.1">
-  <link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=1.18.1">
+  <link rel="stylesheet" href="css/gen1.css?v=1.18.2">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=1.18.2">
 
   <title>IntelliStar · Local on the 8s</title>
 </head>
 
 <body class="setup-open">
+
+  <!-- Boot guard. Plain script on purpose: the app itself is an ES module, and
+       a browser refuses module scripts when the page is opened straight from a
+       file (file:///...index.html). That left a screen that looked finished
+       while every button did nothing — no console error the user would read.
+       This runs either way and says what to do instead. app.js clears the
+       alarm as soon as it boots. -->
+  <script>
+    (function () {
+      // One old-browser shim: app.js uses String#replaceAll, and a browser
+      // without it dies while evaluating the module — every button with it.
+      // Safari only got it in 13.1, so it is still worth carrying.
+      if (!String.prototype.replaceAll) {
+        String.prototype.replaceAll = function (search, replacement) {
+          var target = String(this);
+          if (search instanceof RegExp) return target.replace(search, replacement);
+          return target.split(String(search)).join(String(replacement));
+        };
+      }
+      var guard = { ok: false };
+      window.__intellistarBootGuard = guard;
+      function lang() {
+        try {
+          return JSON.parse(localStorage.getItem('intellistar.settings.v1') || '{}').lang === 'en' ? 'en' : 'id';
+        } catch (error) {
+          return 'id';
+        }
+      }
+      function show(reason) {
+        if (document.getElementById('boot-warning')) return;
+        var english = lang() === 'en';
+        var file = reason === 'file';
+        var title = file
+          ? (english ? 'Open this page through the local server' : 'Buka halaman ini lewat server lokal')
+          : (english ? 'The scripts did not start' : 'Skrip halaman belum berjalan');
+        var body = file
+          ? (english
+            ? 'It was opened straight from a file (file://), where the browser blocks module scripts, so no button can work. Run <code>python3 server.py</code> in the project folder and open <code>http://localhost:8000</code>.'
+            : 'Halaman dibuka langsung dari berkas (file://). Di alamat itu peramban memblokir skrip modul, jadi tidak ada tombol yang bisa bekerja. Jalankan <code>python3 server.py</code> di folder proyek, lalu buka <code>http://localhost:8000</code>.')
+          : (english
+            ? 'The page is up but <code>js/app.js</code> never finished loading, so the buttons are inert. Serve the folder with <code>python3 server.py</code> and open <code>http://localhost:8000</code>; the browser console says why. Location, camera and recording additionally need https or localhost.'
+            : 'Halaman tampil tetapi <code>js/app.js</code> tidak selesai dimuat, sehingga tombol tidak berfungsi. Jalankan folder ini lewat <code>python3 server.py</code> dan buka <code>http://localhost:8000</code>; konsol peramban menyebutkan sebabnya. Lokasi, kamera, dan perekaman juga menuntut https atau localhost.');
+        var box = document.createElement('div');
+        box.id = 'boot-warning';
+        box.setAttribute('role', 'alert');
+        box.innerHTML = '<strong>' + title + '</strong><span>' + body + '</span>';
+        document.body.appendChild(box);
+      }
+      if (location.protocol === 'file:') show('file');
+      else setTimeout(function () { if (!guard.ok) show('slow'); }, 5000);
+    })();
+  </script>
 
   <!-- ============================ BROADCAST CANVAS ============================ -->
   <div id="render-frame">
@@ -808,7 +860,7 @@
 
   <!-- Leaflet is injected by radar.js the first time a radar page is shown,
        so the setup screen stays light on old devices. -->
-  <script type="module" src="js/app.js?v=1.18.1"></script>
+  <script type="module" src="js/app.js?v=1.18.2"></script>
 </body>
 
 </html>

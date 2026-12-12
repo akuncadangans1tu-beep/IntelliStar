@@ -821,6 +821,12 @@ function initRecording() {
       recorder.stop('manual');
       return;
     }
+    // getDisplayMedia only exists in a secure context; on a plain http origin
+    // the picker never opens and the failure looks like a broken button.
+    if (!window.isSecureContext) {
+      toast(t(state.lang, 'record.errInsecure'), 6500);
+      return;
+    }
     toggleRecordPanel();
   });
   $('record-toggle').addEventListener('click', startRecording);
@@ -1031,6 +1037,14 @@ async function onGeolocate() {
     setStatus(t(state.lang, 'setup.geoUnsupported'), 'error');
     return;
   }
+  // Chrome/Safari refuse the request outright on a plain http origin (a LAN IP
+  // address, say) whatever the user answers — reporting that as "denied" blamed
+  // the permission for something the address causes.
+  if (!window.isSecureContext) {
+    setStatus(t(state.lang, 'setup.geoInsecure'), 'error');
+    $('map-btn').classList.add('is-hinted');
+    return;
+  }
   button.classList.add('is-busy');
   setStatus(t(state.lang, 'setup.geoBusy'));
   navigator.geolocation.getCurrentPosition(
@@ -1082,12 +1096,19 @@ async function onGeolocate() {
 async function onPickOnMap() {
   const button = $('map-btn');
   button.classList.add('is-busy');
-  const place = await openMapPicker({
-    lat: state.place?.lat,
-    lon: state.place?.lon,
-    lang: state.lang,
-  });
-  button.classList.remove('is-busy');
+  let place = null;
+  try {
+    place = await openMapPicker({
+      lat: state.place?.lat,
+      lon: state.place?.lon,
+      lang: state.lang,
+    });
+  } catch (error) {
+    console.warn('[IntelliStar] map picker failed', error);
+    setStatus(t(state.lang, 'setup.mapFailed'), 'error');
+  } finally {
+    button.classList.remove('is-busy');
+  }
   if (!place) return;
   setPlace(place);
   $('place-input').value = place.name;
@@ -2577,6 +2598,9 @@ function init() {
     populateVoiceSelect();
     speech.setVoice(state.tts);
   });
+
+  // The plain script in index.html raises a banner if this never runs.
+  if (window.__intellistarBootGuard) window.__intellistarBootGuard.ok = true;
 
   window.IntelliStar = {
     applyVisual,
