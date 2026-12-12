@@ -45,6 +45,9 @@ class BootGuardTest(unittest.TestCase):
 
     def test_the_app_clears_the_alarm(self):
         self.assertRegex(APP_JS, r"__intellistarBootGuard\.ok\s*=\s*true")
+        # A warning that outlives its cause is its own bug: a browser that does
+        # allow the module must not keep the banner on screen.
+        self.assertRegex(APP_JS, r"getElementById\('boot-warning'\)\?\.remove\(\)")
 
     def test_the_banner_is_styled_and_on_top(self):
         block = re.search(r"#boot-warning\s*\{([^}]*)\}", SETUP_CSS)

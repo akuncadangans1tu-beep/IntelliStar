@@ -2599,8 +2599,13 @@ function init() {
     speech.setVoice(state.tts);
   });
 
-  // The plain script in index.html raises a banner if this never runs.
-  if (window.__intellistarBootGuard) window.__intellistarBootGuard.ok = true;
+  // The plain script in index.html raises a banner if this never runs. If it ran
+  // after all (a browser that does allow modules from a file:// page), take the
+  // banner back down: the warning must never outlive the problem.
+  if (window.__intellistarBootGuard) {
+    window.__intellistarBootGuard.ok = true;
+    document.getElementById('boot-warning')?.remove();
+  }
 
   window.IntelliStar = {
     applyVisual,
