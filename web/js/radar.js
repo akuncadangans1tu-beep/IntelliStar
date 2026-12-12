@@ -106,7 +106,9 @@ function createMap(kind) {
   if (!container || !window.L || maps[kind]) return maps[kind];
 
   const map = window.L.map(container, {
-    zoomControl: true,
+    // This map *is* the picture on air: a zoom widget would be printed into the
+    // broadcast (and into every recording) as if it were part of the forecast.
+    zoomControl: false,
     attributionControl: true,
     zoomSnap: 0.5,
     minZoom: 2,

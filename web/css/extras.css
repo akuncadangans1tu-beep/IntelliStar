@@ -193,6 +193,13 @@
   border: 1px solid rgba(120, 180, 230, 0.25) !important;
 }
 
+/* The on-air frame is a picture of a broadcast, not a web page: no map widgets
+   may ever appear over it, whatever map gets mounted inside it. */
+#render-frame .leaflet-control-zoom,
+#render-frame .leaflet-control-attribution {
+  display: none !important;
+}
+
 /* -------- Source badge -------- */
 .source-badge {
   position: absolute;
