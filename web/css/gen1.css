@@ -21,6 +21,27 @@
  * Scene: bright daytime sky
  * ================================================================== */
 
+/* ================================================================== *
+ * The panel is the picture: centred and scaled to fill the stage
+ * ================================================================== */
+
+/* The reference product is drawn on a 4:3 frame and fills it almost edge to
+   edge; the 1235×590 box inside a 16:9 stage left 535px of empty sky on the
+   right. Scaling the whole frame keeps every internal offset — the current
+   conditions circle, the seven day cards, the radar map — exactly where they
+   were designed, while the panel itself becomes 1852px wide and sits dead
+   centre. 1.5 × 590 is 885px tall, so the bar below it still fits. */
+body.visual-gen1 {
+  --gen1-panel-scale: 1.5;
+}
+
+body.visual-gen1 #content-frame {
+  left: 50%;
+  top: 30px;
+  transform: translateX(-50%) scale(var(--gen1-panel-scale));
+  transform-origin: 50% 0;
+}
+
 body.visual-gen1 #background-image {
   background-image: url("../assets/backgrounds/gen1-sky.jpg");
   background-position: center center;
@@ -101,6 +122,9 @@ body.visual-gen1 #content-container.shown {
   border-radius: 0;
   box-shadow: none;
 }
+
+/* The dim backdrop is invisible in this skin, but the expanded state (the
+   ending slogan) still uses it, so it must cover the scaled stage. */
 
 body.visual-gen1 .page-content-container {
   height: 525px;
@@ -262,8 +286,13 @@ body.visual-gen1 .alert-empty {
  * ================================================================== */
 
 body.visual-gen1 #crawler-container {
-  top: 820px;
+  /* 30 + 565 × 1.5 = 877.5: the crawl sits right under the panel, at the same
+     width as the panel because it is scaled by the same factor. */
+  top: 884px;
+  left: 50%;
   height: 96px;
+  transform: translateX(-50%) scale(var(--gen1-panel-scale));
+  transform-origin: 50% 0;
   display: block;
   background-image: url("../images/gen1/blueldl.png");
   background-repeat: no-repeat;
@@ -440,13 +469,17 @@ body.visual-gen1 #content-container:not(.shown) ~ #content-frame #city-strip {
   display: none;
 }
 
+/* The mark sits inside the panel's bottom-right corner, so it moves with the
+   scaled box — 90 × 1.5 = 135px, ending just above the scaled panel's 877px
+   bottom edge, 54px in from the right. */
 body.visual-gen1 #gen1-logo {
   display: block;
   position: absolute;
-  left: 1282px;
-  top: 726px;
-  width: 90px;
-  height: 90px;
+  left: auto;
+  right: 54px;
+  top: 740px;
+  width: 135px;
+  height: 135px;
   filter: drop-shadow(0 6px 14px rgba(4, 22, 40, 0.45));
 }
 
@@ -458,9 +491,11 @@ body.visual-gen1 #infobar-container {
  * Timeline and map furniture
  * ================================================================== */
 
+/* The reference has no segment strip: the product, the city strip and the blue
+   LDL are the whole lower third. The tabs sat under the crawl and only ever
+   covered the ending slogan. */
 body.visual-gen1 #timeline-container {
-  background-color: rgba(0, 18, 57, 0.55);
-  border-bottom: 3px solid rgba(0, 130, 234, 0.65);
+  display: none;
 }
 
 body.visual-gen1 .timeline-item {

@@ -1,0 +1,131 @@
+/**
+ * Generation 1 layout: the panel is the picture.
+ *
+ * The reference product fills its frame; here the 1235×590 box sat at left 150
+ * inside a 1920 stage, leaving half the screen as empty sky, and the segment
+ * strip sat under the crawl where the reference has nothing. These checks pin
+ * the corrected geometry down without a browser: the arithmetic is done on the
+ * numbers the stylesheet declares.
+ */
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const GEN1 = await readFile(new URL('../css/gen1.css', import.meta.url), 'utf8').then(stripComments);
+const OTHERS = await Promise.all(
+  ['style.css', 'page.css', 'timeline.css', 'xd.css', 'crawl.css'].map((name) =>
+    readFile(new URL(`../css/${name}`, import.meta.url), 'utf8').then(stripComments),
+  ),
+);
+
+const STAGE = { width: 1920, height: 1080 };
+const FRAME = { width: 1235, height: 590 };
+const CONTENT_BOTTOM = 565; // 40px title + 525px product body
+
+function stripComments(css) {
+  return css.replace(/\/\*[\s\S]*?\*\//g, '');
+}
+
+/** The declarations of one exact selector (last match wins, as in the cascade). */
+function block(css, selector) {
+  const re = new RegExp(`(?:^|[},\\s])${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`, 'm');
+  let body = null;
+  let match;
+  const global = new RegExp(re.source, 'gm');
+  while ((match = global.exec(css)) !== null) body = match[1];
+  return body;
+}
+
+function value(body, property) {
+  if (!body) return null;
+  const hit = body.match(new RegExp(`(?:^|[;{\\s])${property}\\s*:\\s*([^;]+)`, 'm'));
+  return hit ? hit[1].trim() : null;
+}
+
+function number(text) {
+  const hit = String(text).match(/-?\d+(?:\.\d+)?/);
+  return hit ? Number(hit[0]) : null;
+}
+
+/** A scale factor, either literal or through the custom property. */
+function scaleOf(transform, css) {
+  const literal = String(transform || '').match(/scale\(\s*(-?[\d.]+)\s*\)/);
+  if (literal) return Number(literal[1]);
+  if (/scale\(\s*var\(--gen1-panel-scale\)\s*\)/.test(String(transform || ''))) {
+    const variable = value(block(css, 'body.visual-gen1'), '--gen1-panel-scale');
+    return number(variable);
+  }
+  return null;
+}
+
+test('the panel is scaled up to fill the stage', () => {
+  const scale = number(value(block(GEN1, 'body.visual-gen1'), '--gen1-panel-scale'));
+  assert.ok(scale >= 1.4 && scale <= 1.6, `a fill needs a real scale, got ${scale}`);
+
+  const width = FRAME.width * scale;
+  const margin = (STAGE.width - width) / 2;
+  assert.ok(margin >= 8, `the panel must not touch the edge (${margin}px)`);
+  assert.ok(width / STAGE.width > 0.9, `the panel covers ${(100 * width) / STAGE.width}% of the width`);
+
+  const bottom = 30 + CONTENT_BOTTOM * scale;
+  assert.ok(bottom < STAGE.height, 'the panel still fits above the bar');
+});
+
+test('the frame is centred rather than parked on the left', () => {
+  const frame = block(GEN1, 'body.visual-gen1 #content-frame');
+  assert.ok(frame, 'the skin positions the content frame');
+  assert.equal(value(frame, 'left'), '50%', 'centred horizontally');
+  assert.match(value(frame, 'transform') || '', /translateX\(-50%\)/, 'pulled back by half its width');
+  assert.ok(scaleOf(value(frame, 'transform'), GEN1) > 1, 'and scaled');
+});
+
+test('the crawl sits right under the panel, at the same width', () => {
+  const crawler = block(GEN1, 'body.visual-gen1 #crawler-container');
+  assert.ok(crawler, 'the skin positions the bar');
+  assert.equal(value(crawler, 'left'), '50%');
+
+  const transform = value(crawler, 'transform');
+  assert.match(transform || '', /translateX\(-50%\)/);
+  const frameScale = scaleOf(value(block(GEN1, 'body.visual-gen1 #content-frame'), 'transform'), GEN1);
+  assert.equal(scaleOf(transform, GEN1), frameScale, 'both are scaled the same, so the widths match');
+
+  const frameTop = number(value(block(GEN1, 'body.visual-gen1 #content-frame'), 'top'));
+  const top = number(value(crawler, 'top'));
+  const panelBottom = frameTop + CONTENT_BOTTOM * frameScale;
+  assert.ok(top >= panelBottom, `the bar starts at ${top}, the panel ends at ${panelBottom}`);
+  assert.ok(top - panelBottom < 24, `the bar is close under the panel (${top - panelBottom}px)`);
+
+  const height = number(value(crawler, 'height'));
+  assert.ok(top + height * frameScale <= STAGE.height, 'the bar still fits on the stage');
+});
+
+test('the segment strip is gone in this skin only', () => {
+  const strip = block(GEN1, 'body.visual-gen1 #timeline-container');
+  assert.ok(strip, 'generation 1 styles the strip');
+  assert.equal(value(strip, 'display'), 'none', 'the reference has no segment tabs');
+
+  for (const [index, css] of OTHERS.entries()) {
+    const generic = block(css, '#timeline-container');
+    if (!generic) continue;
+    assert.notEqual(value(generic, 'display'), 'none', `stylesheet ${index} must keep the strip for other visuals`);
+  }
+  const shared = OTHERS.join('\n');
+  assert.ok(!/body\.visual-(classic|xd)\s+#timeline-container[^{]*\{[^}]*display\s*:\s*none/.test(shared));
+});
+
+test('the network mark stays inside the panel', () => {
+  const logo = block(GEN1, 'body.visual-gen1 #gen1-logo');
+  const scale = number(value(block(GEN1, 'body.visual-gen1'), '--gen1-panel-scale'));
+  const frame = block(GEN1, 'body.visual-gen1 #content-frame');
+  const frameTop = number(value(frame, 'top'));
+
+  const top = number(value(logo, 'top'));
+  const size = number(value(logo, 'height'));
+  const right = number(value(logo, 'right'));
+
+  assert.ok(top >= frameTop, 'inside the panel vertically');
+  assert.ok(top + size <= frameTop + CONTENT_BOTTOM * scale + 1, 'and above the panel bottom');
+  assert.ok(right + size < STAGE.width / 2, 'near the right edge');
+  assert.ok(size > 90, 'it grows with the panel');
+});

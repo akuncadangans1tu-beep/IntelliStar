@@ -467,11 +467,9 @@ mengubah yang lain:
 - **Generasi 1** (`body.visual-gen1`, paket `intellistar-32` / IntelliStar 1): urutannya mengikuti
   frame siaran aslinya — langit terang (`assets/backgrounds/gen1-sky.jpg`), judul produk putih di
   atas foto dengan garis putih di bawahnya, **strip nama kota** (`#city-strip`, kaca biru muda
-  bertulisan gelap), lalu panel produk dari gambar asli repo rujukan. Kepala tetap **65 px** seperti
-  aslinya — 40 px judul + 25 px strip kota — supaya tinggi isi halaman (525 px) tidak berubah dan
-  tata letak di dalam setiap produk (`.radar-container` 525 px, `.regional-container` 525 px) tetap
-  pas. Panel
-    `nws_headlines_box`), dengan band bawaan gambar digeser keluar
+  bertulisan gelap), lalu panel produk dari gambar asli repo rujukan (kotak per produk: `current_box`,
+  `text_forecast_box`, `daypart_box`, `7_day_box`, `alm_climo_box`, `aq_1_box`,
+  `nws_headlines_box`), dengan band bawaan gambar digeser keluar
   (`background-position: 0 -60px`) karena nama kota sudah punya strip sendiri; peta radar/regional
   dibuat mengisi seluruh badan produk (`top: 0; height: 100%`). Teks isi `#171717` dengan Helvetica bold.
   Baris bawah: LDL biru (`blueldl.png`) berisi tab **NOW**, nama kota, bacaan sebaris
@@ -481,6 +479,16 @@ mengubah yang lain:
   (latar langit buatan sendiri, tetap MIT); kodenya tetap MIT. Warna dan geometri diambil dari `webroot/css/intellistar-32-2009.css` dan
   `webroot/images/boxes/*.png` milik [MistWeatherMedia/intellistar-1](https://github.com/MistWeatherMedia/intellistar-1).
 
+  **Panel mengisi layar.** Kotak produk 1235×590 dulu diletakkan di `left: 150px` pada panggung
+  1920 — sisa 535 px langit kosong di kanan, dan isinya terlihat berat ke kiri. Sekarang
+  `#content-frame` diskalakan `1.5` (`--gen1-panel-scale`) dan dipusatkan (`left: 50%` +
+  `translateX(-50%)`, origin `50% 0`): 1852 px lebar (96%), 885 px tinggi, mulai 30 px dari atas.
+  Yang berubah hanya faktor skala; setiap offset di dalam produk — lingkaran kondisi, kartu tujuh
+  hari, peta — tetap di tempat yang dirancang, hanya ikut membesar. Baris crawl memakai skala yang
+  sama lalu diletakkan tepat di bawah panel (`top: 884px`), jadi lebarnya selalu sama dengan panel
+  dan logo TWC duduk di sudut kanan bawahnya. Strip segmen (`#timeline-container`, tab
+  *Radar / Regional / Tonight* berikut progress bar) **disembunyikan** di skin ini: frame rujukan
+  hanya punya judul, strip kota, panel, dan LDL — dan strip itu dulu menutupi slogan penutup.
 LDL dipakai bersama ketiga visual: `renderLdl()` menulis tiap bacaan sebagai
 `.ldl-label` + `.ldl-value`, jadi skin bisa menumpuk label kecil di atas angka besar (Generasi 1)
 atau menaruhnya sebaris (Hitam/Putih). Blok bacaan tidak boleh menyusut — dulu `max-width: 62%`
