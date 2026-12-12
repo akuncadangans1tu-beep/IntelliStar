@@ -94,6 +94,13 @@ class Handler(BaseHTTPRequestHandler):
     # API
     # ------------------------------------------------------------------
 
+    def _client_address(self) -> str:
+        """The visitor's address, honouring one reverse-proxy hop."""
+        forwarded = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+        if forwarded:
+            return forwarded
+        return self.client_address[0] if self.client_address else ""
+
     def _query(self, query: str) -> dict[str, str]:
         values = urllib.parse.parse_qs(query, keep_blank_values=True)
         return {key: items[-1] for key, items in values.items()}
@@ -155,6 +162,60 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 return
             self._json({"results": results}, head_only=head_only)
+            return
+
+        if path == "/api/iplocate":
+            # Same-origin on purpose: on a machine behind a TLS-inspecting proxy
+            # the page cannot trust *any* public certificate
+            # (ERR_CERT_AUTHORITY_INVALID), but the server behind it can, and
+            # this request never leaves the site's own origin.
+            lang = params.get("lang", "id")
+            if lang not in {"id", "en"}:
+                lang = "id"
+            try:
+                place = self.upstream.ip_location(lang, self._client_address())
+            except UpstreamError as exc:
+                self._json(
+                    {"error": "ip_lookup_unavailable", "reason": str(exc)},
+                    status=HTTPStatus.BAD_GATEWAY,
+                    head_only=head_only,
+                )
+                return
+            self._json(place, head_only=head_only)
+            return
+
+        if path == "/api/reverse":
+            lat_raw, lon_raw = params.get("lat"), params.get("lon")
+            try:
+                lat = float(lat_raw)
+                lon = float(lon_raw)
+            except (TypeError, ValueError):
+                self._json(
+                    {"error": "invalid coordinates"},
+                    status=HTTPStatus.BAD_REQUEST,
+                    head_only=head_only,
+                )
+                return
+            if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                self._json(
+                    {"error": "invalid coordinates"},
+                    status=HTTPStatus.BAD_REQUEST,
+                    head_only=head_only,
+                )
+                return
+            lang = params.get("lang", "id")
+            if lang not in {"id", "en"}:
+                lang = "id"
+            try:
+                place = self.upstream.reverse_location(lat, lon, lang)
+            except UpstreamError as exc:
+                self._json(
+                    {"error": "reverse_unavailable", "reason": str(exc)},
+                    status=HTTPStatus.BAD_GATEWAY,
+                    head_only=head_only,
+                )
+                return
+            self._json(place, head_only=head_only)
             return
 
         if path == "/api/alerts":

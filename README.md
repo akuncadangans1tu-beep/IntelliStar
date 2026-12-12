@@ -111,7 +111,9 @@ Front-end berupa modul ES, jadi perlu disajikan lewat HTTP. `file://` tidak didu
 4. Pilih **Narasi suara** bila ingin suara — 60+ suara dalam 27 bahasa, dari Indonesia (Gadis, Ardi) sampai Jepang, Arab, dan Turki.
 5. Klik **Mulai tayangan**.
 
-> Geolokasi bisa gagal walau izin sudah diberikan: halaman di dalam iframe (misalnya pratinjau di dalam aplikasi lain) diblokir peramban, dan di komputer tanpa layanan lokasi sistem Chrome melaporkan *denied* meski situsnya diizinkan. Tombol **Lokasi saya** mencoba dua kali (perkiraan jaringan, lalu GPS), lalu **memperkirakan kota dari koneksi (IP)** tanpa izin apa pun dan memberi tahu bahwa itu perkiraan. Kalau jaringan juga tidak terjangkau, pesan galatnya menyertakan tombol **Peta** (satu klik) dan tautan **Buka di tab baru** untuk kasus iframe.
+> Geolokasi bisa gagal walau izin sudah diberikan: halaman di dalam iframe (misalnya pratinjau di dalam aplikasi lain) diblokir peramban, dan di komputer tanpa layanan lokasi sistem Chrome melaporkan *denied* meski situsnya diizinkan. Tombol **Lokasi saya** mencoba dua kali (perkiraan jaringan, lalu GPS), lalu **memperkirakan kota dari koneksi (IP)**, lalu — bila jaringan sama sekali tidak terjangkau — **dari zona waktu perangkat**. Ketiga-tiganya diberi label jujur sebagai perkiraan.
+>
+> Pencarian lokasi lewat IP dijalankan **oleh server** (`/api/iplocate`), bukan oleh halaman, karena peramban di mesin dengan proxy yang mengganti sertifikat (atau penyimpanan akar sertifikat yang usang) menolak setiap layanan HTTPS publik dengan `ERR_CERT_AUTHORITY_INVALID` — izin tidak bisa memperbaikinya. Server di belakang halaman biasanya masih bisa. Pesan galat tetap menyertakan tombol **Peta** (satu klik) dan tautan **Buka di tab baru** untuk kasus iframe.
 
 Saat tayangan berjalan:
 

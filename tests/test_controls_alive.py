@@ -202,7 +202,18 @@ class GeolocationFallbackTest(unittest.TestCase):
         self.assertIn("localityLanguage", body)
         self.assertNotIn("latitude:", body)
         self.assertNotIn("longitude:", body)
-        self.assertIn("approximate: true", body)
+        # …and whatever answers is flagged as an estimate.
+        mapper = self.API_JS[self.API_JS.index("function placeFromIpPayload"):]
+        self.assertIn("approximate: true", mapper[:1200])
+
+    def test_the_lookup_runs_on_our_own_server_first(self):
+        # A machine behind a TLS-inspecting proxy cannot trust any public
+        # certificate (ERR_CERT_AUTHORITY_INVALID), so the browser must not be
+        # the one talking to the lookup service.
+        body = self.API_JS[self.API_JS.index("export async function networkPlace"):]
+        proxy_at = body.index("/api/iplocate")
+        direct_at = body.index("REVERSE_URL")
+        self.assertLess(proxy_at, direct_at, "same-origin first, public host second")
 
     def test_the_position_is_asked_for_twice(self):
         self.assertIn("for (const options of [", APP_JS)

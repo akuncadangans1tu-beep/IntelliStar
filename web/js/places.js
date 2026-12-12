@@ -315,6 +315,81 @@ export function repairStoredPlace(place) {
 }
 
 /** Great-circle distance in kilometres. */
+/**
+ * Nearest built-in city to the device's own time zone.
+ *
+ * The last resort on the location path, after the device and the connection
+ * have both refused: a time zone pins a longitude (local noon is 12:00 at
+ * offsetHours x 15 degrees), so the closest city on that meridian is a far
+ * better answer than a dead end — and, unlike an IP lookup, it needs no network
+ * at all. The caller labels it as an estimate.
+ */
+export function placeFromTimezone(locale = '') {
+  const tag = (locale || (typeof navigator !== 'undefined' ? navigator.language : '') || '').toLowerCase();
+  const country = (tag.split('-')[1] || '').toUpperCase();
+
+  let timezone = '';
+  let offsetHours = null;
+  if (typeof Intl !== 'undefined') {
+    try {
+      timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    } catch {
+      timezone = '';
+    }
+    if (timezone) {
+      try {
+        const parts = new Intl.DateTimeFormat('en-US', {
+          timeZone: timezone,
+          timeZoneName: 'longOffset',
+        }).formatToParts(new Date());
+        const name = parts.find((part) => part.type === 'timeZoneName')?.value || '';
+        const match = name.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/);
+        if (match) {
+          const hours = Number(match[2]) + Number(match[3] || 0) / 60;
+          offsetHours = match[1] === '-' ? -hours : hours;
+        }
+      } catch {
+        offsetHours = null;
+      }
+    }
+  }
+  if (offsetHours === null) offsetHours = -new Date().getTimezoneOffset() / 60;
+  const meridian = offsetHours * 15;
+
+  // The locale names a country; the time zone names a longitude. Use the
+  // country only when it actually straddles that meridian, otherwise a device in
+  // another country would be pulled back home.
+  const pool = country ? PLACES.filter((place) => place.countryCode === country) : [];
+  const gapTo = (place) => Math.abs(place.lon - meridian);
+  // A device set to UTC says nothing about where it is; the biggest city of the
+  // locale's country is then the least wrong answer.
+  const generic = /^(Etc\/)?(UTC|GMT|Zulu)$/i.test(timezone) || offsetHours === 0;
+
+  const poolFits = pool.length > 0 && Math.min(...pool.map(gapTo)) <= 20;
+  const candidates = !generic && poolFits ? pool : PLACES;
+  const scored = candidates
+    .map((place) => ({ place, gap: gapTo(place) }))
+    .sort((a, b) => a.gap - b.gap);
+
+  // Several cities can sit on the same meridian (Jakarta and Palembang are 2
+  // degrees apart); the bigger one is the better guess for "somewhere in this
+  // time zone".
+  const close = scored.filter((entry) => entry.gap <= scored[0].gap + 1.5);
+  let best = close.reduce((a, b) => ((b.place.population || 0) > (a.place.population || 0) ? b : a));
+  if (generic) {
+    const scope = pool.length ? pool : PLACES;
+    best = { place: scope.reduce((a, b) => ((b.population || 0) > (a.population || 0) ? b : a)), gap: 0 };
+  }
+
+  return {
+    ...best.place,
+    id: `tz-${timezone || offsetHours}`,
+    timezone,
+    approximate: true,
+    approximateSource: 'timezone',
+  };
+}
+
 export function haversineKm(a, b) {
   if (!a || !b) return Infinity;
   const toRad = (deg) => (deg * Math.PI) / 180;

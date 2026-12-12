@@ -50,6 +50,7 @@ class FakeUpstream:
 
     def __init__(self) -> None:
         self.calls: list[tuple] = []
+        self.fail_ip = False
 
     def forecast(self, lat, lon):
         self.calls.append(("forecast", lat, lon))
@@ -103,6 +104,41 @@ class FakeUpstream:
     def alerts(self, lat, lon):
         self.calls.append(("alerts", lat, lon))
         return []
+
+    def ip_location(self, lang="id", client_ip=None):
+        self.calls.append(("ip_location", lang, client_ip))
+        if self.fail_ip:
+            raise UpstreamError("every provider failed")
+        return {
+            "id": "net--2.98-104.77",
+            "name": "Palembang",
+            "region": "Sumatera Selatan",
+            "country": "Indonesia",
+            "countryCode": "ID",
+            "lat": -2.9803,
+            "lon": 104.7701,
+            "timezone": "Asia/Jakarta",
+            "population": 0,
+            "approximate": True,
+            "source": "ipapi",
+        }
+
+    def reverse_location(self, lat, lon, lang="id"):
+        self.calls.append(("reverse_location", lat, lon, lang))
+        if str(lat) == "999":
+            raise UpstreamError("no reverse geocoder answered")
+        return {
+            "id": "rev--2.990-104.750",
+            "name": "Palembang",
+            "region": "Sumatera Selatan",
+            "country": "Indonesia",
+            "countryCode": "ID",
+            "lat": lat,
+            "lon": lon,
+            "timezone": "",
+            "population": 0,
+            "source": "bigdatacloud",
+        }
 
 
 class ServerTestCase(unittest.TestCase):
@@ -219,6 +255,41 @@ class ServerTestCase(unittest.TestCase):
             server.shutdown()
             server.server_close()
         self.assertEqual(payload, {"alerts": []})
+
+    def test_ip_locate_is_same_origin_and_proxied(self):
+        status, payload = self.get_json("/api/iplocate?lang=id")
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["name"], "Palembang")
+        self.assertTrue(payload["approximate"])
+        self.assertEqual(payload["source"], "ipapi")
+        # The visitor's address is passed through, so a hosted deployment does
+        # not answer with the server's own location.
+        self.assertIn(("ip_location", "id", "127.0.0.1"), self.fake.calls)
+
+    def test_ip_locate_failure_is_reported_not_guessed(self):
+        # The page must be able to tell "no answer" from "somewhere else", so a
+        # failure is a 502 and never a made-up place.
+        self.fake.fail_ip = True
+        try:
+            with self.assertRaises(urllib.error.HTTPError) as context:
+                urllib.request.urlopen(self.url("/api/iplocate?lang=id"), timeout=5)
+        finally:
+            self.fake.fail_ip = False
+        self.assertEqual(context.exception.code, 502)
+        payload = json.loads(context.exception.read().decode("utf-8"))
+        self.assertEqual(payload["error"], "ip_lookup_unavailable")
+
+    def test_reverse_endpoint(self):
+        status, payload = self.get_json("/api/reverse?lat=-2.99&lon=104.75&lang=id")
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["name"], "Palembang")
+        self.assertIn(("reverse_location", -2.99, 104.75, "id"), self.fake.calls)
+
+    def test_reverse_endpoint_validates_coordinates(self):
+        for path in ("/api/reverse?lat=abc&lon=1", "/api/reverse?lat=&lon=", "/api/reverse?lat=99&lon=0"):
+            with self.assertRaises(urllib.error.HTTPError) as context:
+                urllib.request.urlopen(self.url(path), timeout=5)
+            self.assertEqual(context.exception.code, 400, path)
 
     def test_unknown_api(self):
         with self.assertRaises(urllib.error.HTTPError) as context:

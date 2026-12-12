@@ -28,7 +28,14 @@ import { generateDemoForecast, sampleAlert } from './demo.js';
 import { applyScene, preloadScenePhotos, resetScene, sceneSubjectFor } from './scene.js';
 import { Music } from './music.js';
 import { Radar } from './radar.js';
-import { QUICK_PLACES, haversineKm, nearbyPlaces, searchLocalPlaces, repairStoredPlace } from './places.js';
+import {
+  QUICK_PLACES,
+  haversineKm,
+  nearbyPlaces,
+  placeFromTimezone,
+  searchLocalPlaces,
+  repairStoredPlace,
+} from './places.js';
 import { buildSegments, fitDuration } from './flavors.js';
 import { prefersLiteMode, applyLiteClass } from './perf.js';
 import { Speech, estimateSpeechMs, loadVoices, ttsVoiceList, voiceById, voiceLabel } from './tts.js';
@@ -445,6 +452,7 @@ function setPlace(place) {
     // Estimated from the connection, not the device: worth keeping so the UI can
     // say so instead of presenting a guess as a measurement.
     approximate: place.approximate === true,
+    approximateSource: place.approximateSource || (place.approximate ? 'ip' : ''),
   };
   updateSelectedPlaceLabel();
   syncRecorderPlace();
@@ -1101,9 +1109,13 @@ function applyApproximatePlace(place) {
   setPlace(place);
   $('place-input').value = place.name;
   const label = [place.name, place.region].filter(Boolean).join(', ');
+  const fromTimeZone = place.approximateSource === 'timezone';
   setStatus(
-    t(state.lang, 'setup.geoApprox', { place: label }),
-    'ok',
+    t(state.lang, fromTimeZone ? 'setup.geoApproxTz' : 'setup.geoApprox', {
+      place: label,
+      tz: place.timezone || (state.lang === 'en' ? 'local time' : 'waktu lokal'),
+    }),
+    fromTimeZone ? 'info' : 'ok',
     { label: t(state.lang, 'setup.map'), onClick: onPickOnMap },
   );
   $('map-btn').classList.add('is-hinted');
@@ -1186,6 +1198,20 @@ async function onGeolocate() {
       return;
     } catch {
       /* Offline, blocked by a proxy, or the service is down: fall through. */
+    }
+    // Nothing on the network answered — a TLS-inspecting proxy, a captive
+    // portal, or simply no internet. The device still knows its own time zone,
+    // which pins a longitude and therefore a city: better than a dead end, and
+    // it needs no request at all.
+    try {
+      const place = placeFromTimezone(state.lang === 'en' ? 'en-US' : 'id-ID');
+      if (place) {
+        applyApproximatePlace(place);
+        showGeolocateHelp(inFrame);
+        return;
+      }
+    } catch {
+      /* No Intl, no Date: fall through to the message. */
     }
   }
 
@@ -2651,7 +2677,7 @@ const BASE_CANVAS = { width: 1920, height: 1080 };
  * exactly what mangles the Generation 1 frame (scaled but no longer centred),
  * which reads as "the picture is broken".
  */
-const BUILD = '1.20.1';
+const BUILD = '1.20.2';
 
 /** Everything that takes part in a broadcast belongs to the scaled canvas. */
 const FRAME_CHILDREN = [

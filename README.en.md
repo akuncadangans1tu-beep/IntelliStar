@@ -136,10 +136,16 @@ enough.
 
 > Geolocation can fail even with permission granted: the browser blocks it when the page is
 > embedded in an iframe (for example a preview inside another app), and a computer with no system
-> location service reports *denied* even for an allowed site. **My location** now tries twice (a
-> coarse network fix, then a fresh accurate one), then **estimates the city from the connection
-> (IP)** with no permission at all and says so. If the network is unreachable too, the error carries
-> a **Map** button (one click) plus an **Open in a new tab** link for the iframe case.
+> location service reports *denied* even for an allowed site. **My location** tries twice (a coarse
+> network fix, then a fresh accurate one), then **estimates the city from the connection (IP)**,
+> then — when the network is unreachable as well — **from the device time zone**. All three are
+> labelled as estimates.
+>
+> The IP lookup is made **by the server** (`/api/iplocate`), not by the page: on a machine behind a
+> proxy that re-signs TLS (or with a stale root store) the browser refuses every public HTTPS host
+> with `ERR_CERT_AUTHORITY_INVALID`, and no permission fixes that, while the server behind the page
+> usually still gets through. The error message keeps a **Map** button (one click) and an **Open in
+> a new tab** link for the iframe case.
 
 While the broadcast is running:
 
