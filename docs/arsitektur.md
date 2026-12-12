@@ -471,6 +471,9 @@ kondisi halaman yang sedang tampil (`web/js/scene.js`):
 | salju | `snow-day` | `snow-day` (digelapkan) |
 | kabut | `fog-day` | `overcast-night` |
 
+![Sembilan foto langit](../docs/scene-photos.jpg)
+
+
 - `sceneSubjectFor(vm, segmentId)` memilih kondisi tiap halaman: produk siang
   (`today`, `tomorrow`, `outlook`) tetap siang walau tayangan malam, sedangkan
   `tonight`/`tomorrowNight` memakai frame malam — persis rundown aslinya.
