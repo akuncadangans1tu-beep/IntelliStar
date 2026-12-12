@@ -307,13 +307,23 @@ body.visual-gen1 #crawler-container.ldl-crawl {
   height: 62px;
 }
 
-/* The NOW tab at the left end of the bar. */
+/* The NOW tab at the left end of the bar. The reference box is 76px wide,
+   which fits "NOW" and nothing else: translated, the label ran straight out of
+   the plate, and dark type on the dark bar read as a truncated word ("SEKAR").
+   The tab now grows to fit its label, and app.js pushes the place name along
+   with it (syncLdlNowTab). */
 body.visual-gen1 #ldl-now {
   display: block;
   position: absolute;
   left: 12px;
   top: 9px;
-  width: 76px;
+  width: auto;
+  min-width: 76px;
+  max-width: 260px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  white-space: nowrap;
+  overflow: hidden;
   height: 30px;
   line-height: 30px;
   text-align: center;

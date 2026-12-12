@@ -44,6 +44,7 @@ import {
   supportedFormats,
 } from './record.js';
 import { Regional } from './regional.js';
+import { openMapPicker } from './mappicker.js';
 import {
   eventCode,
   formatAlertTime,
@@ -252,6 +253,32 @@ function escapeHtml(value) {
     .replaceAll('"', '&quot;');
 }
 
+/**
+ * The Generation 1 LDL tab is a fixed-width box in the reference layout, sized
+ * for "NOW". Translated, the label is longer — Indonesian "Sekarang", French
+ * "Maintenant" — and used to spill out of the tab, where dark type on the dark
+ * bar made it look like a broken word ("SEKAR"). Let the tab take the width its
+ * label needs and move the place name along with it.
+ */
+function syncLdlNowTab() {
+  const tab = $('ldl-now');
+  const city = $('ldl-city');
+  if (!tab || !city) return;
+  tab.style.fontSize = '';
+  city.style.left = '';
+  // 0 when the tab is hidden: this skin is not on screen, leave the defaults.
+  if (!tab.offsetWidth) return;
+  // Cap the plate at 108px so a long label shrinks its type instead of stealing
+  // half of the place name's room, then move the name past whatever it became.
+  let size = parseFloat(getComputedStyle(tab).fontSize) || 19;
+  while (size > 12 && tab.offsetWidth > 108) {
+    size -= 0.5;
+    tab.style.fontSize = `${size}px`;
+  }
+  const width = Math.ceil(tab.offsetWidth);
+  if (width > 76) city.style.left = `${width + 14}px`;
+}
+
 function refreshI18n() {
   applyTranslations(document, state.lang);
   const greetingInput = $('greeting-input');
@@ -261,6 +288,7 @@ function refreshI18n() {
     crawlInput.placeholder = t(state.lang, 'crawl.default').slice(0, 140);
   }
   updateSelectedPlaceLabel();
+  syncLdlNowTab();
 }
 
 function updateSelectedPlaceLabel() {
@@ -957,6 +985,7 @@ function initSetupEvents() {
   });
 
   $('geo-btn').addEventListener('click', onGeolocate);
+  $('map-btn').addEventListener('click', onPickOnMap);
 
   window.addEventListener('keydown', onGlobalKey);
 }
@@ -1031,9 +1060,33 @@ async function onGeolocate() {
       const key = inFrame ? 'setup.geoIframe' : permission === 'granted' ? 'setup.geoBlocked' : 'setup.geoDenied';
       setStatus(t(state.lang, key), 'error');
       showGeolocateHelp(inFrame);
+      // Whatever the reason, the map needs no permission at all — point at it.
+      $('map-btn').classList.add('is-hinted');
     },
     { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 },
   );
+}
+
+/**
+ * Point at the map instead of typing. Works with no permission, no keyboard and
+ * no idea where the device is — which is exactly the case geolocation fails in.
+ */
+async function onPickOnMap() {
+  const button = $('map-btn');
+  button.classList.add('is-busy');
+  const place = await openMapPicker({
+    lat: state.place?.lat,
+    lon: state.place?.lon,
+    lang: state.lang,
+  });
+  button.classList.remove('is-busy');
+  if (!place) return;
+  setPlace(place);
+  $('place-input').value = place.name;
+  $('clear-place').hidden = false;
+  hideSuggestions();
+  hidePlaceChoices();
+  setStatus(t(state.lang, 'setup.mapPicked', { place: place.name }), 'ok');
 }
 
 /* ================================================================== *
@@ -2428,6 +2481,7 @@ function applyVisual() {
   document.body.classList.toggle('visual-xd', visual === 'xd');
   document.body.classList.toggle('visual-gen1', visual === 'gen1');
   document.body.dataset.visual = visual;
+  syncLdlNowTab();
 }
 
 function init() {

@@ -1,0 +1,197 @@
+/* ============================================================
+   Map location picker — the setup console's "point at the map"
+   alternative to typing a city or granting geolocation.
+
+   Lives inside #setup so it borrows the console palette (--panel,
+   --ink, --amber...) instead of redefining the theme.
+   ============================================================ */
+
+.map-picker {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  align-items: safe center;
+  justify-content: center;
+  padding: 18px 16px;
+}
+
+.map-picker[hidden] {
+  display: none;
+}
+
+.map-picker-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(2, 8, 14, 0.78);
+}
+
+.map-picker-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(720px, 100%);
+  max-height: calc(100vh - 36px);
+  padding: 16px 18px 14px;
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--amber);
+  background: var(--panel);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+}
+
+.map-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.map-picker-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.map-picker-close {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.map-picker-close:hover {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+.map-picker-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--dim);
+}
+
+/* The canvas needs a fixed height: Leaflet reads its container's size on
+   creation, and a percentage height inside a flex column would measure 0. */
+.map-picker-canvas {
+  position: relative;
+  height: min(46vh, 360px);
+  min-height: 220px;
+  border: 1px solid var(--line);
+  background: var(--well);
+  cursor: crosshair;
+}
+
+/* Leaflet's own chrome is light grey; tone it to the console. */
+.map-picker-canvas .leaflet-control-attribution {
+  background: rgba(6, 21, 35, 0.78);
+  color: var(--dimmer);
+  font-size: 10px;
+}
+
+.map-picker-canvas .leaflet-control-attribution a {
+  color: var(--cyan);
+}
+
+.map-picker-canvas .leaflet-control-zoom a {
+  border-color: var(--line);
+  background: var(--panel-2);
+  color: var(--ink);
+}
+
+.map-picker-canvas .leaflet-control-zoom a:hover {
+  background: #122c42;
+  color: var(--amber);
+}
+
+.map-picker-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0;
+  min-height: 20px;
+}
+
+.map-picker-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.map-picker-coords {
+  font-family: "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--dim);
+}
+
+.map-picker-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+.map-picker-actions .ghost-btn {
+  height: 40px;
+}
+
+/* .primary-btn is a full width form button; here it shares the row. */
+.map-picker-use {
+  width: auto;
+  flex: 0 1 auto;
+  min-width: 200px;
+  height: 40px;
+}
+
+.map-picker-use:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* A pulse on the map button after a failed geolocation attempt: the error text
+   says "pick it on the map", so point at it. */
+.ghost-btn.is-hinted {
+  border-color: var(--amber);
+  box-shadow: 0 0 0 1px rgba(255, 183, 3, 0.35);
+  animation: map-hint 1.4s ease-in-out 2;
+}
+
+@keyframes map-hint {
+  50% {
+    box-shadow: 0 0 0 5px rgba(255, 183, 3, 0.12);
+  }
+}
+
+/* Narrow screens: the search row would squeeze the text field to nothing with
+   two labelled buttons beside it, so the buttons keep only their icon. */
+@media (max-width: 720px) {
+  .search-row .ghost-btn .btn-label {
+    display: none;
+  }
+
+  .search-row .ghost-btn {
+    padding: 0 12px;
+  }
+
+  .map-picker-use {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ghost-btn.is-hinted {
+    animation: none;
+  }
+}

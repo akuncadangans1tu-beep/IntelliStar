@@ -552,6 +552,43 @@ diganti tanpa memuat ulang, bahkan saat siaran berjalan. Styling kartu pemilih t
   angin/hembusan → tekanan/jarak pandang. Timer dimatikan di `hideCrawl()` dan
   `resetStage()`.
 
+### Memilih lokasi: pencarian, geolokasi, peta
+
+Tiga jalan menuju tempat yang sama, karena masing-masing gagal di situasi yang
+berbeda:
+
+- **Pencarian** (`setup.locationPlaceholder`) — GeoNames/Open-Meteo/Photon, plus
+  daftar hasil kalau namanya ambigu. Butuh ejaan yang benar dan koneksi.
+- **Lokasi saya** (`#geo-btn`) — geolokasi peramban + reverse geocoding. Bisa
+  gagal karena izin, iframe, atau perangkat yang tidak punya posisi sama sekali
+  (layanan lokasi sistem mati: Chrome melaporkan *denied* walau situs sudah
+  diizinkan). Karena itu pesan `setup.geoBlocked` tidak lagi menyalahkan izin
+  situs, dan tombol peta diberi sorotan.
+- **Peta** (`#map-btn` → `js/mappicker.js`) — tidak butuh izin, tidak butuh
+  papan tombol. Klik peta atau geser pin; `describePoint()` mengubah titik itu
+  jadi nama: reverse geocoder dulu, lalu kota terdekat dari daftar bawaan
+  `places.js` bila jaraknya ≤ 45 km, dan kalau tidak ada, koordinatnya sendiri
+  (`2.991°S 104.757°E`) — prakiraan cuaca hanya perlu lat/lon, jadi pemilihan
+  tidak boleh gagal hanya karena geocoder mati.
+
+Leaflet dipakai bersama halaman radar (`ensureLeaflet()`) dan basemap-nya sama
+(Esri dark canvas tanpa kunci), jadi tidak ada muatan baru di layar awal:
+`vendor/leaflet` baru diunduh saat peta atau radar pertama kali diminta.
+Dialog hidup di dalam `#setup` supaya mewarisi palet konsol (variabel
+`--panel`, `--ink`, …) tanpa mendefinisikan ulang tema.
+
+### Tab "SEKARANG" di LDL Generasi 1
+
+Tab kiri LDL adalah kotak 76 px di frame rujukan — pas untuk "NOW", tidak untuk
+"Sekarang", apalagi "Maintenant". Dulu label diterjemahkan lalu melimpah keluar
+plat, dan karena warnanya `#00133a` di atas bar biru tua, yang terlihat hanya
+potongan kata: **"SEKAR"**. Sekarang plat memakai `width: auto` +
+`min-width: 76px` (padding 12 px, `overflow: hidden`), dan
+`syncLdlNowTab()` di `app.js` mengecilkan huruf bila label lebih lebar dari
+108 px lalu menggeser `#ldl-city` sejauh lebar plat + 14 px. Fungsi itu
+dipanggil dari `refreshI18n()` (ganti bahasa) dan `applyVisual()` (ganti skin),
+jadi tab selalu pas di bahasa mana pun.
+
 ### `js/tts.js`
 
 - `chunkText`, `narrationFor`, `estimateSpeechMs` murni dan diuji unit.

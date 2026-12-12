@@ -95,14 +95,25 @@ const STRINGS = {
     'setup.noResults': 'Lokasi tidak ditemukan. Coba nama kota lain atau "lat,lon".',
     'setup.searchError': 'Pencarian gagal. Periksa koneksi internet Anda.',
     'setup.geoBusy': 'Mendapatkan lokasi Anda…',
-    'setup.geoDenied': 'Izin lokasi ditolak. Silakan cari kota secara manual.',
+    'setup.geoDenied': 'Izin lokasi ditolak. Pilih kota lewat pencarian atau peta.',
     'setup.geoUnsupported': 'Perangkat ini tidak mendukung geolokasi.',
     'setup.geoError': 'Lokasi tidak dapat ditentukan. Coba lagi.',
     'setup.geoIframe':
-      'Pratinjau ini berjalan di dalam iframe, jadi peramban memblokir lokasi. Buka di tab baru untuk mengizinkannya, atau cari kota secara manual.',
+      'Pratinjau ini berjalan di dalam iframe, jadi peramban memblokir lokasi. Buka di tab baru untuk mengizinkannya, atau langsung pilih lokasi di peta.',
     'setup.geoBlocked':
-      'Peramban masih memblokir lokasi untuk situs ini. Izinkan akses lokasi di pengaturan situs, lalu coba lagi.',
+      'Izin lokasi sudah diberikan, tetapi perangkat ini tidak mengirim posisi — biasanya layanan lokasi sistem sedang mati, bukan situsnya yang diblokir. Pilih lokasi di peta, cukup satu klik.',
     'setup.openNewTab': 'Buka di tab baru',
+    'setup.map': 'Peta',
+    'setup.mapTitle': 'Pilih lokasi di peta',
+    'setup.mapHint':
+      'Klik peta untuk menaruh pin, atau geser pin-nya. Nama tempat diisi otomatis dari koordinat.',
+    'setup.mapUse': 'Pakai lokasi ini',
+    'setup.mapCancel': 'Batal',
+    'setup.mapClose': 'Tutup peta',
+    'setup.mapLooking': 'Mencari nama tempat…',
+    'setup.mapNoLeaflet':
+      'Peta tidak bisa dimuat di perangkat ini. Coba pencarian nama kota atau tombol “Lokasi saya”.',
+    'setup.mapPicked': 'Lokasi dipakai: {place}. Tekan “Mulai tayangan”.',
     'setup.selected': 'Lokasi dipilih',
     'setup.ready': 'SIAP',
     'setup.searchHint':
@@ -442,14 +453,25 @@ const STRINGS = {
     'setup.noResults': 'Location not found. Try another city name or "lat,lon".',
     'setup.searchError': 'Search failed. Check your internet connection.',
     'setup.geoBusy': 'Getting your location…',
-    'setup.geoDenied': 'Location permission denied. Search for a city instead.',
+    'setup.geoDenied': 'Location permission denied. Pick a city by search or on the map.',
     'setup.geoUnsupported': 'This device does not support geolocation.',
     'setup.geoError': 'Could not determine your location. Please try again.',
     'setup.geoIframe':
-      'This preview runs inside an iframe, so the browser blocks location access. Open it in a new tab to allow it, or search for a city instead.',
+      'This preview runs inside an iframe, so the browser blocks location access. Open it in a new tab to allow it, or just pick the spot on the map.',
     'setup.geoBlocked':
-      'The browser is still blocking location for this site. Allow location access in the site settings, then try again.',
+      'Permission is granted, but this device did not return a position — usually the system location service is off, so the site is not the one blocking it. Pick the spot on the map instead: it takes one click.',
     'setup.openNewTab': 'Open in a new tab',
+    'setup.map': 'Map',
+    'setup.mapTitle': 'Pick a location on the map',
+    'setup.mapHint':
+      'Click the map to drop the pin, or drag it. The place name is filled in from the coordinates.',
+    'setup.mapUse': 'Use this location',
+    'setup.mapCancel': 'Cancel',
+    'setup.mapClose': 'Close map',
+    'setup.mapLooking': 'Looking up the place name…',
+    'setup.mapNoLeaflet':
+      'The map could not load on this device. Try searching for a city, or use “My location”.',
+    'setup.mapPicked': 'Using {place}. Press “Start broadcast”.',
     'setup.selected': 'Selected location',
     'setup.ready': 'READY',
     'setup.searchHint':

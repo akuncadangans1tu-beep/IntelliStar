@@ -17,35 +17,36 @@
   <meta name="description" content="IntelliStar — emulator prakiraan cuaca lokal (Local on the 8s) dengan dukungan bahasa Indonesia dan cuaca untuk lokasi mana pun.">
   <link rel="shortcut icon" type="image/png" href="assets/logos/favicon.png">
 
-  <link rel="stylesheet" href="css/text.css?v=1.16.1">
-  <link rel="stylesheet" href="css/style.css?v=1.16.1">
-  <link rel="stylesheet" href="css/page.css?v=1.16.1">
-  <link rel="stylesheet" href="css/alert.css?v=1.16.1">
-  <link rel="stylesheet" href="css/background.css?v=1.16.1">
-  <link rel="stylesheet" href="css/crawl.css?v=1.16.1">
-  <link rel="stylesheet" href="css/currentconditions.css?v=1.16.1">
-  <link rel="stylesheet" href="css/almanac.css?v=1.16.1">
-  <link rel="stylesheet" href="css/air.css?v=1.16.1">
-  <link rel="stylesheet" href="css/forecast.css?v=1.16.1">
-  <link rel="stylesheet" href="css/greeting.css?v=1.16.1">
-  <link rel="stylesheet" href="css/infobar.css?v=1.16.1">
-  <link rel="stylesheet" href="css/outlook.css?v=1.16.1">
-  <link rel="stylesheet" href="css/radar.css?v=1.16.1">
-  <link rel="stylesheet" href="css/regional.css?v=1.16.1">
-  <link rel="stylesheet" href="css/timeline.css?v=1.16.1">
-  <link rel="stylesheet" href="css/amazing.css?v=1.16.1">
-  <link rel="stylesheet" href="css/updated.css?v=1.16.1">
-  <link rel="stylesheet" href="css/scene.css?v=1.16.1">
-  <link rel="stylesheet" href="css/setup.css?v=1.16.1">
-  <link rel="stylesheet" href="css/extras.css?v=1.16.1">
-  <link rel="stylesheet" href="css/record.css?v=1.16.1">
-  <link rel="stylesheet" href="css/lite.css?v=1.16.1">
+  <link rel="stylesheet" href="css/text.css?v=1.17.0">
+  <link rel="stylesheet" href="css/style.css?v=1.17.0">
+  <link rel="stylesheet" href="css/page.css?v=1.17.0">
+  <link rel="stylesheet" href="css/alert.css?v=1.17.0">
+  <link rel="stylesheet" href="css/background.css?v=1.17.0">
+  <link rel="stylesheet" href="css/crawl.css?v=1.17.0">
+  <link rel="stylesheet" href="css/currentconditions.css?v=1.17.0">
+  <link rel="stylesheet" href="css/almanac.css?v=1.17.0">
+  <link rel="stylesheet" href="css/air.css?v=1.17.0">
+  <link rel="stylesheet" href="css/forecast.css?v=1.17.0">
+  <link rel="stylesheet" href="css/greeting.css?v=1.17.0">
+  <link rel="stylesheet" href="css/infobar.css?v=1.17.0">
+  <link rel="stylesheet" href="css/outlook.css?v=1.17.0">
+  <link rel="stylesheet" href="css/radar.css?v=1.17.0">
+  <link rel="stylesheet" href="css/regional.css?v=1.17.0">
+  <link rel="stylesheet" href="css/timeline.css?v=1.17.0">
+  <link rel="stylesheet" href="css/amazing.css?v=1.17.0">
+  <link rel="stylesheet" href="css/updated.css?v=1.17.0">
+  <link rel="stylesheet" href="css/scene.css?v=1.17.0">
+  <link rel="stylesheet" href="css/setup.css?v=1.17.0">
+  <link rel="stylesheet" href="css/mappicker.css?v=1.17.0">
+  <link rel="stylesheet" href="css/extras.css?v=1.17.0">
+  <link rel="stylesheet" href="css/record.css?v=1.17.0">
+  <link rel="stylesheet" href="css/lite.css?v=1.17.0">
   <!-- The IntelliStar 2 XD skin. Every rule is scoped to body.visual-xd, so the
        classic look is untouched when the other option is chosen. -->
-  <link rel="stylesheet" href="css/xd.css?v=1.16.1">
+  <link rel="stylesheet" href="css/xd.css?v=1.17.0">
   <!-- The IntelliStar 1 skin, also scoped to a body class. -->
-  <link rel="stylesheet" href="css/gen1.css?v=1.16.1">
-  <link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=1.16.1">
+  <link rel="stylesheet" href="css/gen1.css?v=1.17.0">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=1.17.0">
 
   <title>IntelliStar · Local on the 8s</title>
 </head>
@@ -597,7 +598,14 @@
               </div>
               <button type="button" id="geo-btn" class="ghost-btn" title="Gunakan lokasi perangkat">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 100 8 4 4 0 000-8zm9 3h-1.07A8 8 0 0012 3.07V2h-2v1.07A8 8 0 003.07 11H2v2h1.07A8 8 0 0010 20.93V22h2v-1.07A8 8 0 0020.93 13H22v-2zm-10 6a5 5 0 110-10 5 5 0 010 10z"/></svg>
-                <span data-i18n="setup.geo">Lokasi saya</span>
+                <span class="btn-label" data-i18n="setup.geo">Lokasi saya</span>
+              </button>
+              <!-- Pointing at a map beats typing a name: it needs no geolocation
+                   permission and no keyboard, and it works when the device has
+                   no idea where it is. -->
+              <button type="button" id="map-btn" class="ghost-btn" aria-controls="map-picker" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 00-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 00-7-7zm0 9.5A2.5 2.5 0 1112 6.5a2.5 2.5 0 010 5z"/></svg>
+                <span class="btn-label" data-i18n="setup.map">Peta</span>
               </button>
             </div>
             <ul id="suggestions" class="suggestions" role="listbox" hidden></ul>
@@ -757,6 +765,34 @@
         <p id="setup-status" class="setup-status" role="status"></p>
       </form>
 
+      <!-- Point-and-click location picker. Closing it resolves to null, so
+           cancelling never changes the chosen place. -->
+      <div id="map-picker" class="map-picker" role="dialog" aria-modal="true"
+           aria-labelledby="map-picker-title" hidden>
+        <div class="map-picker-backdrop" data-map-close></div>
+        <div class="map-picker-card">
+          <header class="map-picker-head">
+            <h2 id="map-picker-title" class="map-picker-title" data-i18n="setup.mapTitle">Pilih lokasi di peta</h2>
+            <button type="button" id="map-picker-close" class="icon-btn map-picker-close"
+                    aria-label="Tutup peta" data-i18n-attr="aria-label:setup.mapClose">×</button>
+          </header>
+          <p class="map-picker-hint" data-i18n="setup.mapHint">
+            Klik peta untuk menaruh pin, atau geser pin-nya. Nama tempat diisi otomatis.
+          </p>
+          <div id="map-picker-canvas" class="map-picker-canvas"></div>
+          <p class="map-picker-readout">
+            <span id="map-picker-name" class="map-picker-name">—</span>
+            <span id="map-picker-coords" class="map-picker-coords"></span>
+          </p>
+          <div class="map-picker-actions">
+            <button type="button" id="map-picker-cancel" class="ghost-btn" data-i18n="setup.mapCancel">Batal</button>
+            <button type="button" id="map-picker-use" class="primary-btn map-picker-use" disabled>
+              <span data-i18n="setup.mapUse">Pakai lokasi ini</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
       <footer class="setup-footer">
         <span data-i18n="setup.dataCredit">Data cuaca oleh Open-Meteo</span>
         <span class="dot">·</span>
@@ -769,7 +805,7 @@
 
   <!-- Leaflet is injected by radar.js the first time a radar page is shown,
        so the setup screen stays light on old devices. -->
-  <script type="module" src="js/app.js?v=1.16.1"></script>
+  <script type="module" src="js/app.js?v=1.17.0"></script>
 </body>
 
 </html>
