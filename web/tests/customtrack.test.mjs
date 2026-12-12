@@ -12,6 +12,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
+import { Music } from '../js/music.js';
+import { CustomTrack } from '../js/customtrack.js';
 import {
   MAX_TRACK_BYTES,
   formatBytes,
@@ -64,7 +66,7 @@ test('the engine plays the supplied track instead of the generated bars', () => 
   assert.match(MUSIC, /get level\(\) \{\s*return this\.trackUrl \? TRACK_LEVEL : SYNTH_LEVEL;/);
   const start = MUSIC.slice(MUSIC.indexOf('  start() {'));
   assert.match(start.slice(0, 900), /if \(this\.trackUrl\)/);
-  assert.match(start.slice(0, 900), /audio\.play\(\)/);
+  assert.match(start.slice(0, 1200), /this\.playTrack\(\)/, 'the file starts through playTrack()');
   // Ducking must apply to a real file too, or the narration disappears under it.
   const duck = MUSIC.slice(MUSIC.indexOf('  duck(on) {'));
   assert.match(duck.slice(0, 200), /applyLevel\(on\)/);
@@ -81,7 +83,62 @@ test('switching back to the built-in music restarts it', () => {
   // start() refuses to run while `playing`, so clearing a track mid-show has to
   // clear that flag first.
   const setTrack = MUSIC.slice(MUSIC.indexOf('  setTrack(url) {'));
-  assert.match(setTrack.slice(0, 1600), /this\.playing = false;\s*this\.start\(\);/);
+  assert.match(setTrack.slice(0, 1800), /this\.playing = false;\s*this\.start\(\);/);
+});
+
+test('a file handed in mid-show silences the generated bars', () => {
+  // The reported bug: "even with custom audio, the built-in music still plays".
+  // The bars are scheduled by an interval; setTrack used to start the file
+  // without stopping it, so both played at once.
+  const music = new Music();
+  let stopped = 0;
+  music.stopSynth = () => { stopped += 1; };
+  music.setTrack('blob:first');
+  assert.equal(stopped, 1, 'the scheduler is switched off, not merely ignored');
+  // …and the same when a *second* file replaces the first.
+  music.setTrack('blob:second');
+  assert.equal(stopped, 2);
+});
+
+test('starting the broadcast never runs two sources', () => {
+  const music = new Music();
+  let stopped = 0;
+  music.stopSynth = () => { stopped += 1; };
+  music.enabled = true;
+  music.start();                    // no context, no file: returns early
+  assert.equal(stopped, 1, 'a stale scheduler is cleared before anything starts');
+});
+
+test('a blocked autoplay is reported, and retried on the next gesture', async () => {
+  const listeners = [];
+  globalThis.window = {
+    addEventListener: (type, fn) => listeners.push([type, fn]),
+    removeEventListener: () => {},
+  };
+  try {
+    const music = new Music();
+    let blocked = 0;
+    music.onBlocked = () => { blocked += 1; };
+    music.audio = { play: () => Promise.reject(new Error('NotAllowedError')), src: '', loop: true };
+    music.playing = true;
+    music.playTrack();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(blocked, 1, 'silence with no explanation is the worst outcome');
+    assert.equal(music.playing, false);
+    assert.equal(listeners.length, 2, 'both pointer and key retry');
+    assert.deepEqual(listeners.map(([type]) => type), ['pointerdown', 'keydown']);
+  } finally {
+    delete globalThis.window;
+  }
+});
+
+test('the console knows a track is the soundtrack', () => {
+  const track = new CustomTrack({ music: new Music(), getLang: () => 'id' });
+  assert.equal(track.active, false);
+  track.url = 'blob:x';
+  assert.equal(track.active, true);
+  // The built-in jingle is skipped for it: it *is* the built-in audio.
+  assert.match(APP, /if \(!customTrack\.active\) music\.jingle\(\);/);
 });
 
 /* --------------------------- the control itself ------------------------- */
@@ -152,6 +209,7 @@ test('every string exists in both languages', () => {
     'setup.trackTitle', 'setup.trackHint', 'setup.trackDrop', 'setup.trackClear',
     'setup.trackActive', 'setup.trackCleared', 'setup.trackEmpty', 'setup.trackNotAudio',
     'setup.trackTooLarge', 'setup.trackUnsupported', 'setup.trackFailed', 'setup.trackSessionOnly',
+    'setup.trackTap',
   ];
   for (const key of keys) {
     const hits = I18N.match(new RegExp(`'${key.replace('.', '\\.')}'`, 'g')) || [];

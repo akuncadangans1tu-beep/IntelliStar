@@ -48,6 +48,10 @@ export class Music {
     this.audio = null;
     this.trackNode = null;
     this.ducked = false;
+    /** Set while a blocked autoplay is waiting for the next gesture. */
+    this.retryArmed = false;
+    /** Called when the browser refuses to start the track. */
+    this.onBlocked = null;
   }
 
   /** The level the current source should sit at. */
@@ -64,6 +68,10 @@ export class Music {
     const next = url || null;
     if (this.trackUrl === next) return;
     this.trackUrl = next;
+    // Switching sources must also switch *off* the old one. The generated bars
+    // are scheduled by an interval: leaving it running played our music and the
+    // listener's file at the same time, which is exactly what they reported.
+    this.stopSynth();
     if (!this.audio) return;
     try {
       this.audio.pause();
@@ -78,9 +86,7 @@ export class Music {
       // A track that arrives mid-show starts now rather than at the next one.
       if (this.playing && this.enabled) {
         this.audio.currentTime = 0;
-        this.audio.play().catch(() => {
-          /* needs a gesture; the next Start provides one */
-        });
+        this.playTrack();
         this.applyLevel(this.ducked);
       }
     } else if (this.playing && this.enabled) {
@@ -88,6 +94,56 @@ export class Music {
       this.playing = false;
       this.start();
     }
+  }
+
+  /** Kill the bar scheduler. Notes already scheduled ring out (a bar at most). */
+  stopSynth() {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    this.bar = 0;
+    this.nextBarTime = 0;
+  }
+
+  /**
+   * `play()` with the refusal handled rather than swallowed.
+   *
+   * A blocked autoplay looks exactly like "there is no music": the element is
+   * there, the file is fine, nothing comes out. Say so and try again on the
+   * next gesture instead of failing silently.
+   */
+  playTrack() {
+    const audio = this.audio;
+    if (!audio) return;
+    let attempt = null;
+    try {
+      attempt = audio.play();
+    } catch {
+      attempt = null;
+    }
+    if (!attempt || typeof attempt.then !== 'function') return;
+    attempt.catch(() => {
+      this.playing = false;
+      this.armPlaybackRetry();
+      if (typeof this.onBlocked === 'function') this.onBlocked();
+    });
+  }
+
+  /** One more try at the first tap or key press, then stop listening. */
+  armPlaybackRetry() {
+    if (this.retryArmed || typeof window === 'undefined') return;
+    this.retryArmed = true;
+    const retry = () => {
+      window.removeEventListener('pointerdown', retry, true);
+      window.removeEventListener('keydown', retry, true);
+      this.retryArmed = false;
+      if (this.enabled && this.trackUrl && !this.playing) {
+        this.playing = true;
+        this.playTrack();
+        this.applyLevel(false);
+      }
+    };
+    window.addEventListener('pointerdown', retry, true);
+    window.addEventListener('keydown', retry, true);
   }
 
   ensureAudio() {
@@ -180,6 +236,8 @@ export class Music {
 
   start() {
     if (!this.enabled || this.playing) return;
+    // Whatever was playing before, exactly one source may run now.
+    this.stopSynth();
     if (!this.ctx) {
       // No Web Audio (or arm() failed): a supplied track can still play, just
       // without the shared gain stage.
@@ -187,9 +245,7 @@ export class Music {
       if (!this.trackUrl || !this.audio) return;
       this.playing = true;
       this.applyLevel(false);
-      this.audio.play().catch(() => {
-        this.playing = false;
-      });
+      this.playTrack();
       return;
     }
     this.playing = true;
@@ -205,9 +261,7 @@ export class Music {
       const audio = this.ensureAudio();
       if (audio) {
         audio.currentTime = 0;
-        audio.play().catch(() => {
-          /* needs a gesture; Start already is one, so this is rare */
-        });
+        this.playTrack();
       }
       return;
     }
@@ -224,8 +278,7 @@ export class Music {
   stop() {
     this.playing = false;
     this.ducked = false;
-    if (this.timer) clearInterval(this.timer);
-    this.timer = null;
+    this.stopSynth();
     if (this.audio) {
       try {
         this.audio.pause();

@@ -60,6 +60,8 @@ const STRINGS = {
     'setup.trackTooLarge': 'Berkasnya lebih dari {limit} MB. Pilih berkas yang lebih kecil.',
     'setup.trackUnsupported': 'Peramban ini tidak bisa memutar berkas tersebut. Coba format lain — MP3 paling aman.',
     'setup.trackFailed': 'Berkas itu tidak bisa dibaca.',
+    'setup.trackTap':
+      'Peramban menahan musik Anda sampai ada sentuhan. Ketuk layar sekali untuk memulainya.',
     'setup.trackSessionOnly': 'Berkas dipakai sekarang, tetapi peramban ini tidak mengizinkannya disimpan: akan hilang setelah halaman dimuat ulang.',
     'setup.tts': 'Narasi suara',
     'tts.off': 'Mati',
@@ -461,6 +463,8 @@ const STRINGS = {
     'setup.trackUnsupported': 'This browser cannot play that file. Try another format — MP3 is the safest.',
     'setup.trackFailed': 'That file could not be read.',
     'setup.trackSessionOnly': 'The file is in use now, but this browser will not store it: it will be gone after a reload.',
+    'setup.trackTap':
+      'The browser is holding your music back until it sees a tap. Tap the screen once to start it.',
     'setup.tts': 'Voice narration',
     'tts.off': 'Off',
     'tts.id': 'Indonesian',
