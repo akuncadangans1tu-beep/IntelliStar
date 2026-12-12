@@ -49,6 +49,7 @@ import {
   downloadBlob,
   formatBytes,
   formatDuration,
+  captureBlockedHere,
   recordingSupported,
   supportedFormats,
 } from './record.js';
@@ -770,6 +771,9 @@ function recordErrorText(code) {
   if (raw === 'no-format') return t(state.lang, 'record.errNoFormat');
   if (raw === 'no-audio') return t(state.lang, 'record.errNoAudio');
   if (raw === 'no-composite') return t(state.lang, 'record.errNoComposite');
+  if (raw === 'needs-own-tab') return t(state.lang, 'record.errOwnTab');
+  if (raw === 'no-source') return t(state.lang, 'record.errNoSource');
+  if (raw === 'insecure') return t(state.lang, 'record.errInsecure');
   if (raw.startsWith('cancelled')) return t(state.lang, 'record.errCancelled');
   if (raw === 'empty') return t(state.lang, 'record.errEmpty');
   return t(state.lang, 'record.errGeneric', { reason: raw || '—' });
@@ -794,12 +798,34 @@ function updateRecordUi(snapshot = {}) {
   }
 }
 
+/**
+ * Say "this page may not capture" *before* the click.
+ *
+ * Inside an iframe without `allow="display-capture"` the picker never opens and
+ * the call fails immediately; a disabled button with the reason beats a button
+ * that appears to do nothing.
+ */
+function syncRecordNotice() {
+  const notice = $('record-notice');
+  const toggle = $('record-toggle');
+  if (!notice || !toggle) return;
+  const blocked = captureBlockedHere(window);
+  notice.hidden = !blocked;
+  toggle.disabled = blocked;
+  toggle.setAttribute('aria-disabled', blocked ? 'true' : 'false');
+  // The usual hint ("pick this tab…") is advice for a picker that will never
+  // open here; the notice says what actually happens.
+  const hint = $('record-hint');
+  if (hint) hint.hidden = blocked;
+}
+
 function openRecordPanel() {
   const panel = $('record-panel');
   panel.hidden = false;
   $('record-btn').setAttribute('aria-expanded', 'true');
   buildRecordOptions();
   syncRecordForm();
+  syncRecordNotice();
 }
 
 function closeRecordPanel() {
@@ -825,7 +851,7 @@ async function startRecording() {
     });
   } catch (error) {
     const code = (error && error.message) || 'error';
-    toast(recordErrorText(code));
+    toast(recordErrorText(code), code === 'needs-own-tab' ? 7200 : 2600);
     // A cancelled picker is not a failure worth leaving the panel open for.
     if (!code.startsWith('cancelled')) openRecordPanel();
   }
@@ -868,6 +894,11 @@ function initRecording() {
     toggleRecordPanel();
   });
   $('record-toggle').addEventListener('click', startRecording);
+  $('record-open-tab')?.addEventListener('click', () => {
+    // A top-level tab is allowed to ask; this one is not, and no permission of
+    // the viewer's can change that.
+    window.open(window.location.href, '_blank', 'noopener');
+  });
   $('record-close').addEventListener('click', () => {
     if (recorder.recording) recorder.stop('manual');
     closeRecordPanel();
@@ -2683,7 +2714,7 @@ const BASE_CANVAS = { width: 1920, height: 1080 };
  * exactly what mangles the Generation 1 frame (scaled but no longer centred),
  * which reads as "the picture is broken".
  */
-const BUILD = '1.21.0';
+const BUILD = '1.21.1';
 
 /** Everything that takes part in a broadcast belongs to the scaled canvas. */
 const FRAME_CHILDREN = [

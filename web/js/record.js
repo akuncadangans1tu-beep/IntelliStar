@@ -109,6 +109,16 @@ export function captureConstraints(qualityId, fps = 30) {
       autoGainControl: false,
       channelCount: 2,
     },
+    // Chrome leaves *this* tab out of the picker by default
+    // (`selfBrowserSurface` defaults to "exclude"), so the one surface a viewer
+    // most wants to record — the broadcast they are watching — was the one
+    // missing from the list. Ask for it by name, and pre-select it. Other
+    // browsers ignore the unknown keys.
+    selfBrowserSurface: 'include',
+    preferCurrentTab: true,
+    surfaceSwitching: 'include',
+    // "Share tab audio" only appears when the browser is allowed to offer it.
+    systemAudio: 'include',
   };
 }
 
@@ -162,6 +172,32 @@ export function formatBytes(bytes) {
   return `${(value / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+/**
+ * Will the browser let this document use screen capture at all?
+ *
+ * A page inside an iframe is only allowed to call `getDisplayMedia` when the
+ * embedder says `allow="display-capture"`. Without it the call fails *instantly*
+ * with `NotAllowedError` and **no picker ever appears**, which reads as "the
+ * button does nothing" — exactly the report that started this. The permissions
+ * policy can be asked beforehand, so the UI can explain instead of failing.
+ */
+export function displayCaptureAllowed(env = globalThis) {
+  const doc = env && env.document;
+  const policy = doc && (doc.permissionsPolicy || doc.featurePolicy);
+  if (!policy || typeof policy.allowsFeature !== 'function') return true;
+  try {
+    return policy.allowsFeature('display-capture') !== false;
+  } catch {
+    return true;
+  }
+}
+
+/** Is this page embedded somewhere that forbids screen capture? */
+export function captureBlockedHere(env = globalThis) {
+  const embedded = Boolean(env && env.self && env.top && env.self !== env.top);
+  return embedded && !displayCaptureAllowed(env);
+}
+
 /** Does this browser have the pieces the recorder is built from? */
 export function recordingSupported(env = globalThis) {
   return Boolean(
@@ -191,6 +227,25 @@ export function downloadBlob(blob, filename, env = globalThis) {
     }
   }, 10_000);
   return url;
+}
+
+/**
+ * Turn the browser's refusal into a code the UI can explain.
+ *
+ * `NotAllowedError` is used both for "the viewer dismissed the picker" and for
+ * "this document may not ask" — the difference is the iframe, not the message.
+ */
+export function describeCaptureFailure(error, env = globalThis) {
+  const name = String((error && error.name) || '');
+  const message = String((error && error.message) || 'capture refused');
+  if (name === 'NotAllowedError') {
+    const embedded = Boolean(env && env.self && env.top && env.self !== env.top);
+    return embedded ? 'needs-own-tab' : 'cancelled: picker dismissed';
+  }
+  if (name === 'NotReadableError' || name === 'AbortError') return 'no-source';
+  if (name === 'SecurityError') return 'insecure';
+  if (name === 'NotSupportedError') return 'unsupported';
+  return `cancelled: ${message}`;
 }
 
 /**
@@ -256,6 +311,9 @@ export class BroadcastRecorder {
   async start(options = {}) {
     if (this.recording) return this.snapshot();
     if (!this.supported) throw new Error('unsupported');
+    // Cheapest refusal first: an embedded page that may not capture should not
+    // even resolve a container.
+    if (!displayCaptureAllowed(this.env)) throw new Error('needs-own-tab');
 
     const mode = RECORD_MODES.includes(options.mode) ? options.mode : 'video';
     const quality = qualityById(options.quality);
@@ -274,7 +332,7 @@ export class BroadcastRecorder {
         captureConstraints(quality.id, fps),
       );
     } catch (error) {
-      throw new Error(`cancelled: ${(error && error.message) || 'capture refused'}`);
+      throw new Error(describeCaptureFailure(error, this.env));
     }
 
     const audioTracks = wantAudio && display.getAudioTracks ? display.getAudioTracks() : [];

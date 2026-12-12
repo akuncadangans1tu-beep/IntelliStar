@@ -236,5 +236,55 @@ class GeolocationFallbackTest(unittest.TestCase):
             self.assertEqual(self.I18N.count(f"'{key}'"), 2, f"{key} needs both languages")
 
 
+class RecordingBlockedEmbedTest(unittest.TestCase):
+    """The tab picker never appearing, and why.
+
+    Reported as "the IntelliStar tab does not show up in the screen recording".
+    Two separate causes: Chrome hides the *current* tab from the picker unless
+    `selfBrowserSurface: "include"` is asked for, and a page inside an iframe may
+    not call `getDisplayMedia` at all without `allow="display-capture"` — the
+    call fails instantly and no picker is drawn, which reads as a dead button.
+    """
+
+    RECORD_JS = (WEB / "js" / "record.js").read_text(encoding="utf-8")
+
+    def test_the_current_tab_is_asked_for_explicitly(self):
+        body = self.RECORD_JS[self.RECORD_JS.index("export function captureConstraints"):]
+        body = body[: body.index("\n}\n")]
+        self.assertIn("selfBrowserSurface: 'include'", body)
+        self.assertIn("preferCurrentTab: true", body)
+        self.assertIn("systemAudio: 'include'", body)
+
+    def test_the_permission_policy_is_checked_before_the_picker(self):
+        start = self.RECORD_JS[self.RECORD_JS.index("  async start(options = {}) {"):]
+        policy_at = start.index("displayCaptureAllowed(this.env)")
+        picker_at = start.index("getDisplayMedia(")
+        self.assertLess(policy_at, picker_at, "a blocked page must not open a picker")
+
+    def test_the_refusal_is_named(self):
+        self.assertIn("export function describeCaptureFailure", self.RECORD_JS)
+        for code, key in (
+            ("needs-own-tab", "record.errOwnTab"),
+            ("no-source", "record.errNoSource"),
+            ("insecure", "record.errInsecure"),
+        ):
+            self.assertIn(f"'{code}'", self.RECORD_JS)
+            self.assertIn(f"raw === '{code}'", APP_JS)
+            self.assertIn(key, APP_JS)
+
+    def test_the_panel_says_it_and_offers_the_way_out(self):
+        self.assertIn('id="record-notice"', INDEX)
+        self.assertIn('id="record-open-tab"', INDEX)
+        self.assertIn("syncRecordNotice", APP_JS)
+        self.assertIn("window.open(window.location.href, '_blank'", APP_JS)
+
+    def test_both_languages_explain_the_iframe(self):
+        i18n = (WEB / "js" / "i18n.js").read_text(encoding="utf-8")
+        for key in ("record.errOwnTab", "record.blockedNote", "record.openTab", "record.errNoSource"):
+            self.assertEqual(i18n.count(f"'{key}'"), 2, key)
+        self.assertIn("di dalam iframe", i18n)
+        self.assertIn("inside an iframe", i18n)
+
+
 if __name__ == "__main__":
     unittest.main()
