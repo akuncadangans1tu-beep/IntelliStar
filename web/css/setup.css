@@ -19,6 +19,10 @@
   --cyan: #5fb6ee;
   --green: #6ede9c;
   --red: #ff8d7a;
+  /* `#setup` is a stacking context of its own, so the custom properties stop
+     here: anything inside it that asks for the page-level --muted would fall
+     back to "inherit" and lose the colour. */
+  --muted: #8ba6bf;
 
   box-sizing: border-box;
   position: fixed;
@@ -960,8 +964,11 @@ textarea.text-input {
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
   }
 
+  /* Enough room for the pinned button *and* the 76px scrim above it: the last
+     line of the card (the track status, for instance) has to be able to scroll
+     clear of both. */
   .setup-card {
-    padding-bottom: 86px;
+    padding-bottom: 132px;
   }
 
   /* The status line sits under every field, which on a laptop means under the
@@ -984,6 +991,14 @@ textarea.text-input {
 
   body.setup-open #setup-status:empty {
     display: none;
+  }
+
+  /* The toast is fixed, and on a laptop the bottom of the window is the start
+     button: it used to cover the very button that had just been pressed. It
+     rides above it, and the console keeps message lines clear of that band
+     (see `reveal()` in customtrack.js). */
+  body.setup-open .toast {
+    bottom: 144px;
   }
 
   /* A scrim under the pinned button, so the row it floats over fades out
@@ -1010,6 +1025,133 @@ body.setup-open #record-panel,
 body.setup-open #source-badge,
 body.setup-open #run-hint {
   display: none !important;
+}
+
+/* ---------- Custom background music ---------- */
+
+.track-picker {
+  margin-top: 10px;
+}
+
+.track-drop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px dashed rgba(240, 198, 116, 0.42);
+  border-radius: 3px;
+  background: rgba(240, 198, 116, 0.04);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.track-drop:hover,
+.track-drop:focus-visible {
+  border-color: rgba(240, 198, 116, 0.85);
+  background: rgba(240, 198, 116, 0.09);
+  outline: none;
+}
+
+/* The state while a file is being dragged over the page. */
+.track-drop.is-over {
+  border-color: var(--amber);
+  border-style: solid;
+  background: rgba(240, 198, 116, 0.16);
+}
+
+.track-drop-icon {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid rgba(240, 198, 116, 0.5);
+  color: var(--amber-soft);
+  font-size: 15px;
+}
+
+.track-drop-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.track-drop-text strong {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--amber-soft);
+}
+
+.track-drop-text span {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.track-current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 7px 10px;
+  border: 1px solid var(--line-soft);
+  border-left: 2px solid var(--amber);
+  border-radius: 2px;
+  background: rgba(255, 183, 3, 0.06);
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.track-current[hidden] {
+  display: none;
+}
+
+.track-current-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--amber-soft);
+}
+
+.track-clear {
+  flex: none;
+  height: 24px;
+  padding: 0 10px;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  margin-left: auto;
+}
+
+/* While the file is being decoded: same border, quieter contents. */
+.track-drop.is-busy {
+  border-style: solid;
+  border-color: var(--amber);
+  opacity: 0.75;
+  cursor: progress;
+}
+
+.track-status {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.track-status.is-error {
+  color: #ff9d8a;
+}
+
+.track-status.is-ok {
+  color: #8fe0b5;
 }
 
 /* ---------- Toast ---------- */

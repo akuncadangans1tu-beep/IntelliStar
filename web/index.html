@@ -17,36 +17,36 @@
   <meta name="description" content="IntelliStar — emulator prakiraan cuaca lokal (Local on the 8s) dengan dukungan bahasa Indonesia dan cuaca untuk lokasi mana pun.">
   <link rel="shortcut icon" type="image/png" href="assets/logos/favicon.png">
 
-  <link rel="stylesheet" href="css/text.css?v=1.20.2">
-  <link rel="stylesheet" href="css/style.css?v=1.20.2">
-  <link rel="stylesheet" href="css/page.css?v=1.20.2">
-  <link rel="stylesheet" href="css/alert.css?v=1.20.2">
-  <link rel="stylesheet" href="css/background.css?v=1.20.2">
-  <link rel="stylesheet" href="css/crawl.css?v=1.20.2">
-  <link rel="stylesheet" href="css/currentconditions.css?v=1.20.2">
-  <link rel="stylesheet" href="css/almanac.css?v=1.20.2">
-  <link rel="stylesheet" href="css/air.css?v=1.20.2">
-  <link rel="stylesheet" href="css/forecast.css?v=1.20.2">
-  <link rel="stylesheet" href="css/greeting.css?v=1.20.2">
-  <link rel="stylesheet" href="css/infobar.css?v=1.20.2">
-  <link rel="stylesheet" href="css/outlook.css?v=1.20.2">
-  <link rel="stylesheet" href="css/radar.css?v=1.20.2">
-  <link rel="stylesheet" href="css/regional.css?v=1.20.2">
-  <link rel="stylesheet" href="css/timeline.css?v=1.20.2">
-  <link rel="stylesheet" href="css/amazing.css?v=1.20.2">
-  <link rel="stylesheet" href="css/updated.css?v=1.20.2">
-  <link rel="stylesheet" href="css/scene.css?v=1.20.2">
-  <link rel="stylesheet" href="css/setup.css?v=1.20.2">
-  <link rel="stylesheet" href="css/mappicker.css?v=1.20.2">
-  <link rel="stylesheet" href="css/extras.css?v=1.20.2">
-  <link rel="stylesheet" href="css/record.css?v=1.20.2">
-  <link rel="stylesheet" href="css/lite.css?v=1.20.2">
+  <link rel="stylesheet" href="css/text.css?v=1.21.0">
+  <link rel="stylesheet" href="css/style.css?v=1.21.0">
+  <link rel="stylesheet" href="css/page.css?v=1.21.0">
+  <link rel="stylesheet" href="css/alert.css?v=1.21.0">
+  <link rel="stylesheet" href="css/background.css?v=1.21.0">
+  <link rel="stylesheet" href="css/crawl.css?v=1.21.0">
+  <link rel="stylesheet" href="css/currentconditions.css?v=1.21.0">
+  <link rel="stylesheet" href="css/almanac.css?v=1.21.0">
+  <link rel="stylesheet" href="css/air.css?v=1.21.0">
+  <link rel="stylesheet" href="css/forecast.css?v=1.21.0">
+  <link rel="stylesheet" href="css/greeting.css?v=1.21.0">
+  <link rel="stylesheet" href="css/infobar.css?v=1.21.0">
+  <link rel="stylesheet" href="css/outlook.css?v=1.21.0">
+  <link rel="stylesheet" href="css/radar.css?v=1.21.0">
+  <link rel="stylesheet" href="css/regional.css?v=1.21.0">
+  <link rel="stylesheet" href="css/timeline.css?v=1.21.0">
+  <link rel="stylesheet" href="css/amazing.css?v=1.21.0">
+  <link rel="stylesheet" href="css/updated.css?v=1.21.0">
+  <link rel="stylesheet" href="css/scene.css?v=1.21.0">
+  <link rel="stylesheet" href="css/setup.css?v=1.21.0">
+  <link rel="stylesheet" href="css/mappicker.css?v=1.21.0">
+  <link rel="stylesheet" href="css/extras.css?v=1.21.0">
+  <link rel="stylesheet" href="css/record.css?v=1.21.0">
+  <link rel="stylesheet" href="css/lite.css?v=1.21.0">
   <!-- The IntelliStar 2 XD skin. Every rule is scoped to body.visual-xd, so the
        classic look is untouched when the other option is chosen. -->
-  <link rel="stylesheet" href="css/xd.css?v=1.20.2">
+  <link rel="stylesheet" href="css/xd.css?v=1.21.0">
   <!-- The IntelliStar 1 skin, also scoped to a body class. -->
-  <link rel="stylesheet" href="css/gen1.css?v=1.20.2">
-  <link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=1.20.2">
+  <link rel="stylesheet" href="css/gen1.css?v=1.21.0">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=1.21.0">
 
   <title>IntelliStar · Local on the 8s</title>
 </head>
@@ -642,7 +642,7 @@
         <span class="console-state"><i aria-hidden="true"></i><span data-i18n="setup.ready">SIAP</span></span>
         <!-- Build stamp: a stale copy of the page is otherwise impossible to
              tell apart from a bug that was never fixed. -->
-        <span class="console-build" id="build-stamp">v1.20.2</span>
+        <span class="console-build" id="build-stamp">v1.21.0</span>
       </div>
 
       <header class="setup-header">
@@ -776,6 +776,28 @@
               <span class="toggle"></span>
               <span data-i18n="setup.music">Musik latar</span>
             </label>
+
+            <!-- The soundtrack can be the listener's own file. Dropping it here
+                 is the whole gesture: nothing is uploaded, and the track stays
+                 on this device (IndexedDB) so the next broadcast has it too. -->
+            <div class="track-picker">
+              <button type="button" class="track-drop" id="track-drop"
+                      aria-describedby="track-hint">
+                <span class="track-drop-icon" aria-hidden="true">♪</span>
+                <span class="track-drop-text">
+                  <strong data-i18n="setup.trackTitle">Musik sendiri</strong>
+                  <span id="track-hint" data-i18n="setup.trackHint">Tarik berkas audio ke sini, atau klik untuk memilih.</span>
+                </span>
+              </button>
+              <input type="file" id="track-input" accept="audio/*,.mp3,.m4a,.aac,.ogg,.oga,.opus,.wav,.flac"
+                     hidden />
+              <p class="track-current" id="track-current" hidden>
+                <span class="track-current-name" id="track-name"></span>
+                <button type="button" class="ghost-btn track-clear" id="track-clear"
+                        data-i18n="setup.trackClear">Pakai musik bawaan</button>
+              </p>
+              <p class="track-status" id="track-status" role="status" aria-live="polite"></p>
+            </div>
           </fieldset>
 
           <!-- Two states were unreachable on a normal day: sample data only
@@ -897,7 +919,7 @@
 
   <!-- Leaflet is injected by radar.js the first time a radar page is shown,
        so the setup screen stays light on old devices. -->
-  <script type="module" src="js/app.js?v=1.20.2"></script>
+  <script type="module" src="js/app.js?v=1.21.0"></script>
 </body>
 
 </html>

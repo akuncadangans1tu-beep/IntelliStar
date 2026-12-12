@@ -1,10 +1,16 @@
 /**
- * music.js — small generative "smooth jazz" backing track.
+ * music.js — small generative "smooth jazz" backing track, or the listener's own.
  *
  * The upstream IntelliStar emulator shipped with large WAV files. To keep this
  * repository light, the background music and the opening jingle are synthesized
  * with the Web Audio API instead. Nothing is downloaded and no sample is
  * required.
+ *
+ * A listener who would rather hear their own track hands one in with
+ * `setTrack(url)`: the same `<audio>` element is routed through the same master
+ * gain node, so the broadcast's voice-over ducking applies to it unchanged, and
+ * the synthesized bars stay quiet while it plays. The jingle is still the
+ * emulator's own — that is part of the show, not the soundtrack.
  */
 
 const BPM = 86;
@@ -21,6 +27,12 @@ const PROGRESSION = [
 
 const midiToFreq = (midi) => 440 * 2 ** ((midi - 69) / 12);
 
+/** Level of the generated bars, and of a track the listener supplied. */
+const SYNTH_LEVEL = 0.2;
+const TRACK_LEVEL = 0.5;
+/** What the level drops to while the narrator is speaking. */
+const DUCK_RATIO = 0.26;
+
 export class Music {
   constructor() {
     this.ctx = null;
@@ -31,6 +43,96 @@ export class Music {
     this.timer = null;
     this.nextBarTime = 0;
     this.bar = 0;
+    /** Object URL of the listener's track, or null for the generated music. */
+    this.trackUrl = null;
+    this.audio = null;
+    this.trackNode = null;
+    this.ducked = false;
+  }
+
+  /** The level the current source should sit at. */
+  get level() {
+    return this.trackUrl ? TRACK_LEVEL : SYNTH_LEVEL;
+  }
+
+  /**
+   * Use this audio file instead of the generated bars (null = back to ours).
+   *
+   * Safe to call before `arm()`: the element is created with the context.
+   */
+  setTrack(url) {
+    const next = url || null;
+    if (this.trackUrl === next) return;
+    this.trackUrl = next;
+    if (!this.audio) return;
+    try {
+      this.audio.pause();
+      this.audio.removeAttribute('src');
+      this.audio.load();
+    } catch {
+      /* element may be mid-play in another tab */
+    }
+    if (next) {
+      this.audio.src = next;
+      this.audio.loop = true;
+      // A track that arrives mid-show starts now rather than at the next one.
+      if (this.playing && this.enabled) {
+        this.audio.currentTime = 0;
+        this.audio.play().catch(() => {
+          /* needs a gesture; the next Start provides one */
+        });
+        this.applyLevel(this.ducked);
+      }
+    } else if (this.playing && this.enabled) {
+      // Back to the generated bars: start() refuses to run while `playing`.
+      this.playing = false;
+      this.start();
+    }
+  }
+
+  ensureAudio() {
+    if (this.audio || typeof Audio === 'undefined') return this.audio;
+    this.audio = new Audio();
+    this.audio.loop = true;
+    this.audio.preload = 'auto';
+    this.audio.crossOrigin = 'anonymous';
+    if (this.trackUrl) this.audio.src = this.trackUrl;
+    if (this.ctx && this.master) {
+      try {
+        // Through the master gain, so ducking and stop() work the same way for
+        // a real file as for the generated bars.
+        this.trackNode = this.ctx.createMediaElementSource(this.audio);
+        this.trackNode.connect(this.master);
+      } catch {
+        // Already connected once, or the element was captured by another graph:
+        // fall back to the element's own volume.
+        this.trackNode = null;
+      }
+    }
+    return this.audio;
+  }
+
+  /** Master gain when the graph exists, the element's volume when it does not. */
+  applyLevel(ducked = this.ducked) {
+    this.ducked = Boolean(ducked);
+    const level = this.level * (this.ducked ? DUCK_RATIO : 1);
+    const routed = this.ctx && this.master && (!this.trackUrl || this.trackNode);
+    if (routed) {
+      try {
+        this.master.gain.cancelScheduledValues(this.ctx.currentTime);
+        this.master.gain.setTargetAtTime(level, this.ctx.currentTime, 0.2);
+      } catch {
+        /* graph may be closing */
+      }
+      return;
+    }
+    if (this.audio) {
+      try {
+        this.audio.volume = Math.min(1, level * 2);
+      } catch {
+        /* no volume support */
+      }
+    }
   }
 
   /** Create/resume the AudioContext inside a user gesture. */
@@ -44,6 +146,7 @@ export class Music {
       this.master.connect(this.ctx.destination);
       this.noise = this.makeNoise();
     }
+    this.ensureAudio();
     if (this.ctx.state === 'suspended') {
       try {
         // Some browsers leave resume() pending until a user gesture; never let
@@ -76,34 +179,69 @@ export class Music {
   }
 
   start() {
-    if (!this.ctx || !this.enabled || this.playing) return;
+    if (!this.enabled || this.playing) return;
+    if (!this.ctx) {
+      // No Web Audio (or arm() failed): a supplied track can still play, just
+      // without the shared gain stage.
+      this.ensureAudio();
+      if (!this.trackUrl || !this.audio) return;
+      this.playing = true;
+      this.applyLevel(false);
+      this.audio.play().catch(() => {
+        this.playing = false;
+      });
+      return;
+    }
     this.playing = true;
     this.bar = 0;
     this.nextBarTime = this.ctx.currentTime + 0.15;
-    this.master.gain.cancelScheduledValues(this.ctx.currentTime);
-    this.master.gain.setTargetAtTime(0.2, this.ctx.currentTime, 0.8);
+    this.applyLevel(false);
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {
+        /* the next gesture resumes it */
+      });
+    }
+    if (this.trackUrl) {
+      const audio = this.ensureAudio();
+      if (audio) {
+        audio.currentTime = 0;
+        audio.play().catch(() => {
+          /* needs a gesture; Start already is one, so this is rare */
+        });
+      }
+      return;
+    }
     this.schedule();
     this.timer = setInterval(() => this.schedule(), 200);
   }
 
   /** Lower the music while the narrator speaks (broadcast-style ducking). */
   duck(on) {
-    if (!this.ctx || !this.master || !this.playing) return;
-    const level = on ? 0.05 : 0.2;
-    try {
-      this.master.gain.cancelScheduledValues(this.ctx.currentTime);
-      this.master.gain.setTargetAtTime(level, this.ctx.currentTime, 0.2);
-    } catch {
-      /* audio graph may be closing */
-    }
+    if (!this.playing) return;
+    this.applyLevel(on);
   }
 
   stop() {
     this.playing = false;
+    this.ducked = false;
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    if (this.audio) {
+      try {
+        this.audio.pause();
+        this.audio.currentTime = 0;
+        this.audio.volume = 1;
+      } catch {
+        /* element may be gone */
+      }
+    }
     if (this.master && this.ctx) {
-      this.master.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.4);
+      try {
+        this.master.gain.cancelScheduledValues(this.ctx.currentTime);
+        this.master.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.4);
+      } catch {
+        /* graph may be closing */
+      }
     }
   }
 
