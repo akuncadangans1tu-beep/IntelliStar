@@ -46,6 +46,10 @@ export const PACK_FIELDS = [
   'mph',
 ];
 
+/** How much of a CAP document is spoken: enough for the instructions, not the
+ *  whole legal preamble a few issuing offices attach. */
+export const ALERT_SPEECH_CHARS = 600;
+
 /** WMO condition codes in the order each pack lists them, then `na`. */
 export const PACK_CONDS = [
   0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67,
@@ -177,11 +181,21 @@ export function narrationFor(page, vm, lang, extra = {}) {
     const event = alert.source === 'GDACS' && alert.eventType
       ? gdacsEventName(alert.eventType, lang)
       : alert.event || '';
-    return fill(pack.alert, {
+    const opening = fill(pack.alert, {
       event,
       area: alert.area ? `${alert.area}. ` : '',
       until: time ? fill(pack.alertUntil, { time }) : '',
     });
+    // Then the issuing office's own words: the instruction first (that is the
+    // part a viewer must act on), then the description. Trimmed to a length a
+    // broadcast can actually read, and with the whitespace CAP files are full
+    // of collapsed into sentences.
+    const clean = (value) => String(value || '').replace(/\s+/g, ' ').trim();
+    const body = [clean(alert.instruction), clean(alert.description)]
+      .filter(Boolean)
+      .join(' ')
+      .slice(0, ALERT_SPEECH_CHARS);
+    return body ? `${opening} ${body}` : opening;
   }
   return '';
 }

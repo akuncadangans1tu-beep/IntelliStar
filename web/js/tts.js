@@ -28,6 +28,9 @@ import { t } from './i18n.js';
 import { formatAlertTime, gdacsEventName } from './alerts.js';
 import { STATIC_VOICES } from './voices.js';
 
+/** How much of a CAP document is spoken, in characters. */
+export const ALERT_SPEECH_CHARS = 600;
+
 /**
  * The minimum catalogue, used only when `voices.js` somehow arrives empty. The
  * ids are the old provider-level ones, which is also what settings written by
@@ -449,7 +452,7 @@ export function narrationFor(page, vm, lang, extra = {}) {
     const label = alert.source === 'GDACS' && alert.eventType
       ? gdacsEventName(alert.eventType, lang)
       : alert.event || '';
-    return t(lang, 'tts.alert', {
+    const said = t(lang, 'tts.alert', {
       event: label,
       area,
       until: until
@@ -457,6 +460,15 @@ export function narrationFor(page, vm, lang, extra = {}) {
         : '',
       headline: alert.headline || '',
     });
+    // Then the issuing office's own words — instruction first, because that is
+    // the part a viewer has to act on. The alert page is held open long enough
+    // for all of it (see `alertHold` in app.js).
+    const clean = (value) => String(value || '').replace(/\s+/g, ' ').trim();
+    const body = [clean(alert.instruction), clean(alert.description)]
+      .filter(Boolean)
+      .join(' ')
+      .slice(0, ALERT_SPEECH_CHARS);
+    return body ? `${said} ${body}` : said;
   }
   return '';
 }

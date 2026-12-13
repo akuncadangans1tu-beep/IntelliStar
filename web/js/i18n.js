@@ -57,7 +57,7 @@ const STRINGS = {
     'setup.music': 'Musik latar',
     'setup.easTone': 'Nada peringatan EAS',
     'setup.easToneHint':
-      'Nada dua-tone 853 + 960 Hz sebelum halaman peringatan — hanya untuk peringatan sungguhan, dan hanya sekali per tayangan.',
+      'Nada dua-tone 853 + 960 Hz sebelum halaman peringatan — sekali per tayangan, termasuk pada peringatan contoh.',
     'setup.trackTitle': 'Musik sendiri',
     'setup.trackHint': 'Tarik berkas audio ke sini, atau klik untuk memilih.',
     'setup.trackDrop': 'Lepaskan berkasnya di sini.',
@@ -88,6 +88,7 @@ const STRINGS = {
     'tts.radar': 'Radar curah hujan dua jam terakhir.',
     'tts.radarZoom': 'Perbesaran radar di sekitar lokasi Anda.',
     'tts.alert': 'Peringatan cuaca: {event}. {area}{until}{headline}',
+    'eas.blocked': 'Peramban menahan audio sampai halaman disentuh. Klik sekali di tayangan, lalu nada peringatan akan berbunyi.',
     'tts.alertUntil': 'Berlaku hingga {time}. ',
     'tts.almanac':
       'Almanak hari ini: matahari terbit {sunrise}, terbenam {sunset}, panjang siang {daylight}. Tertinggi {high}, terendah {low}.',
@@ -493,7 +494,7 @@ const STRINGS = {
     'setup.music': 'Background music',
     'setup.easTone': 'EAS attention signal',
     'setup.easToneHint':
-      'The 853 + 960 Hz two-tone signal before an alert page — real warnings only, once per broadcast.',
+      'The 853 + 960 Hz two-tone signal before an alert page — once per broadcast, sample warnings included.',
     'setup.trackTitle': 'Your own music',
     'setup.trackHint': 'Drop an audio file here, or click to choose one.',
     'setup.trackDrop': 'Drop the file here.',
@@ -524,6 +525,7 @@ const STRINGS = {
     'tts.radar': 'Radar for the past two hours.',
     'tts.radarZoom': 'A closer look at the radar around your location.',
     'tts.alert': 'Weather alert: {event}. {area}{until}{headline}',
+    'eas.blocked': 'The browser is holding audio back until the page is touched. Click once on the broadcast and the alert tone will sound.',
     'tts.alertUntil': 'In effect until {time}. ',
     'tts.almanac':
       "Today's almanac: sunrise at {sunrise}, sunset at {sunset}, {daylight} of daylight. High {high}, low {low}.",

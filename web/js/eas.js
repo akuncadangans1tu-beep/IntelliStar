@@ -73,15 +73,43 @@ export class AttentionSignal {
   }
 
   /**
+   * Wake the audio context while a gesture is still in hand.
+   *
+   * Browsers only let a page make a sound if a context was created or resumed
+   * during a gesture. The broadcast starts on a click, so that click is where
+   * the context is opened — long before an alert page needs it. Without this,
+   * a context created at alert time can be born suspended and the signal is
+   * scheduled into a clock that never advances: silence, with no error.
+   */
+  unlock() {
+    const ctx = this.context();
+    if (!ctx) return Promise.resolve(false);
+    if (ctx.state === 'running') return Promise.resolve(true);
+    if (typeof ctx.resume !== 'function') return Promise.resolve(false);
+    return ctx.resume().then(() => ctx.state === 'running', () => false);
+  }
+
+  /** True when the browser is holding audio back until a user gesture. */
+  get blocked() {
+    return this.ctx ? this.ctx.state !== 'running' : false;
+  }
+
+  /**
    * Sound the signal. Resolves true when it finished, false when the device
    * cannot play it — a browser that refuses audio is not an error worth
    * interrupting a broadcast for.
    */
-  play({ bursts = 2, burstMs = BURST_MS, gapMs = GAP_MS, gain = 0.18 } = {}) {
+  play({ bursts = 2, burstMs = BURST_MS, gapMs = GAP_MS, gain = 0.22 } = {}) {
     const ctx = this.context();
     if (!ctx) return Promise.resolve(false);
+    // Resume *before* scheduling: `currentTime` is frozen while suspended, so a
+    // signal scheduled into a stopped clock never reaches the speakers.
     if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
-      ctx.resume().catch(() => {});
+      try {
+        ctx.resume();
+      } catch {
+        /* handled below by reading the state back */
+      }
     }
     this.stop();
 

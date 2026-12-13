@@ -1494,8 +1494,8 @@ test('Enter in the location field never starts the broadcast', async () => {
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.ok(app.includes("$('setup-form').addEventListener('submit', (event) => event.preventDefault())"),
     'implicit form submission is blocked');
-  assert.ok(app.includes("$('start-btn').addEventListener('click', onStart)"),
-    'the broadcast starts from an explicit click');
+  assert.match(app, /\$\('start-btn'\)\.addEventListener\('click', \(\) => \{[\s\S]{0,200}onStart\(\);/,
+    'the broadcast starts from an explicit click (and unlocks audio first)');
   assert.ok(app.includes('async function pickFromInput'), 'Enter resolves the typed place');
   assert.equal(app.includes("addEventListener('submit', onStart)"), false,
     'submitting no longer starts the show');
