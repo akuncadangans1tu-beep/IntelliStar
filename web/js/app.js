@@ -10,6 +10,7 @@
 import { t, applyTranslations, langTag, normalizeLang, LANGS } from './i18n.js';
 import { captureFrame, snapshotName } from './snapshot.js';
 import { shareLink, toQuery, fromQuery } from './share.js';
+import { ALERT_HOLD_MAX_MS, alertHoldMs, isAlertPage, narrationHoldMs } from './timing.js';
 import {
   MAX_ROTATION,
   addPlace as addRotationPlace,
@@ -170,7 +171,9 @@ const GREETING_GRACE_MS = 4500;
 /* Hard cap only for a chunk that hangs; normal narration is waited for, so a
    slow voice is heard to the end instead of being cut at the page boundary. */
 const NARRATION_HARD_CAP_MS = 30000;
-const NARRATION_EXTEND_MAX_MS = 16000;
+/* The alert page is held for the whole reading, so the wait for the voice gets
+   its own, longer cap. See `timing.js` for the page lengths themselves. */
+const ALERT_NARRATION_CAP_MS = ALERT_HOLD_MAX_MS + 30000;
 const timers = new Map();
 let clockTimer = null;
 let musicTimer = null;
@@ -1177,7 +1180,23 @@ function initSetupEvents() {
   // to start the broadcast with the previously selected city. Starting is now
   // only ever a click on "Mulai".
   $('setup-form').addEventListener('submit', (event) => event.preventDefault());
-  $('start-btn').addEventListener('click', onStart);
+  // Any first touch anywhere opens the audio context. A scene switched on in
+  // OBS, a shared link opened with `?start=1`, a keyboard shortcut — all of them
+  // count as a gesture, and the tone needs one to exist before it can sound.
+  const unlockOnce = () => {
+    attention.unlock();
+    window.removeEventListener('pointerdown', unlockOnce);
+    window.removeEventListener('keydown', unlockOnce);
+  };
+  window.addEventListener('pointerdown', unlockOnce, { once: true });
+  window.addEventListener('keydown', unlockOnce, { once: true });
+
+  $('start-btn').addEventListener('click', () => {
+    // The click that starts the broadcast is the one chance to open the audio
+    // context; the attention signal needs it minutes later.
+    attention.unlock();
+    onStart();
+  });
 
   $('lang-control').addEventListener('click', (event) => {
     const button = event.target.closest('button[data-value]');
@@ -2013,10 +2032,22 @@ function renderAir() {
 function playAttentionSignal() {
   if (state.easTone === false || attentionPlayed) return;
   const alerts = Array.isArray(state.alerts) ? state.alerts : [];
-  const real = alerts.filter((alert) => alert && !alert.sample && !alert.isSample);
-  if (!real.length) return;
+  if (!alerts.length) return;
   attentionPlayed = true;
-  Promise.resolve(attention.play({ bursts: 2 })).catch(() => {
+  // The sample bulletin sounds it too: the whole point of the sample is to
+  // hear and see exactly what a real warning does. Silencing it made the
+  // preview look broken — a warning page with no tone.
+  if (!attention.supported) return;
+  if (attention.blocked) {
+    // Say why, once. A browser that has not been touched yet will not play,
+    // and a silent button is what looks like a bug.
+    attention.unlock().then((running) => {
+      if (running) return;
+      toast(t(state.lang, 'eas.blocked'), 6000);
+    });
+    return;
+  }
+  attention.play({ bursts: 2 }).catch(() => {
     /* a device that refuses audio keeps broadcasting silently */
   });
 }
@@ -2811,10 +2842,14 @@ function narrate(page, script = scriptFor(page)) {
  * spoke at last time (`speech.estimate`) instead of a fixed guess, so the bar
  * and the voice stay together even on a slow link.
  */
+function speechMs(script) {
+  if (!script) return 0;
+  return speech.estimate ? speech.estimate(script) : estimateSpeechMs(script);
+}
+
 function narrationHold(baseMs, script) {
-  if (!script) return baseMs;
-  const needed = (speech.estimate ? speech.estimate(script) : estimateSpeechMs(script)) + 500;
-  return Math.min(baseMs + NARRATION_EXTEND_MAX_MS, Math.max(baseMs, needed));
+  const needed = speechMs(script);
+  return needed ? narrationHoldMs(baseMs, needed) : baseMs;
 }
 
 async function runShow() {
@@ -2901,7 +2936,11 @@ async function playSegments(segments, startIndex, token) {
     applyScene($('background-image'), state.vm, sceneSubjectFor(state.vm, segment.id));
     setTimelinePosition(i, segments);
     const script = scriptFor(segment.page);
-    const holdMs = narrationHold(segment.dur, script);
+    const alertPage = isAlertPage(segment.page);
+    // A warning is read out in full before its page leaves the screen.
+    const holdMs = alertPage
+      ? alertHoldMs(segment.dur, speechMs(script))
+      : narrationHold(segment.dur, script);
     preparePage(page, i === 0);
     startProgress(holdMs);
     // The alert banner belongs to the alert pages only.
@@ -2927,9 +2966,10 @@ async function playSegments(segments, startIndex, token) {
       // Wait for the voice to actually finish. The only escape hatch is a hard
       // cap for a chunk that hangs (Speech also times such a chunk out), so a
       // sentence is never cut off just because the page's clock ran out.
+      const cap = alertPage ? ALERT_NARRATION_CAP_MS : NARRATION_HARD_CAP_MS;
       const result = await Promise.race([
         narration,
-        sleep(NARRATION_HARD_CAP_MS, token).then(() => 'timeout'),
+        sleep(cap, token).then(() => 'timeout'),
       ]);
       if (token !== runToken) return;
       if (result === 'timeout') {
@@ -3109,7 +3149,7 @@ const BASE_CANVAS = { width: 1920, height: 1080 };
  * exactly what mangles the Generation 1 frame (scaled but no longer centred),
  * which reads as "the picture is broken".
  */
-const BUILD = '1.24.0';
+const BUILD = '1.24.1';
 
 /** Everything that takes part in a broadcast belongs to the scaled canvas. */
 const FRAME_CHILDREN = [

@@ -49,10 +49,23 @@ class RulesTest(unittest.TestCase):
         self.assertIn("easTone: state.easTone,", APP)
         self.assertIn("state.easTone = event.target.checked;", APP)
 
-    def test_the_sample_bulletin_stays_silent(self):
+    def test_the_sample_bulletin_sounds_it_too(self):
+        # The sample exists to show exactly what a real warning does. Muting it
+        # meant the only warning anyone could preview had no tone at all, which
+        # is indistinguishable from a broken tone.
         guard = APP[APP.index("function playAttentionSignal()"):]
         guard = guard[: guard.index("\n}")]
-        self.assertIn("!alert.sample && !alert.isSample", guard)
+        self.assertNotIn("alert.sample", guard)
+        self.assertIn("if (!alerts.length) return;", guard)
+
+    def test_the_audio_context_is_opened_by_the_start_click(self):
+        # A context created while an alert is on air can be suspended, and a
+        # suspended context has a stopped clock: the signal is scheduled and
+        # never heard, with no error to report.
+        handler = APP[APP.index("$('start-btn').addEventListener('click'"):]
+        self.assertIn("attention.unlock()", handler[:400])
+        self.assertIn("if (attention.blocked) {", APP)
+        self.assertIn("'eas.blocked'", APP)
 
     def test_once_per_broadcast(self):
         self.assertIn("attentionPlayed = false;", APP)

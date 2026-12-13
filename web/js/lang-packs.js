@@ -214,6 +214,7 @@ export const PACKS = {
     'crawl.demoNotice': 'Se están mostrando datos de ejemplo.',
     'almanac.high': 'Máxima de hoy',
     'almanac.low': 'Mínima de hoy',
+    'eas.blocked': 'El navegador retiene el audio hasta que se toca la página. Haga clic una vez en la emisión y sonará el tono de aviso.',
   },
 
   /* ──────────────────────────── Portuguese ──────────────────────────── */
@@ -413,6 +414,7 @@ export const PACKS = {
     'crawl.demoNotice': 'Dados de exemplo estão sendo exibidos.',
     'almanac.high': 'Máxima de hoje',
     'almanac.low': 'Mínima de hoje',
+    'eas.blocked': 'O navegador retém o áudio até a página ser tocada. Clique uma vez na transmissão e o tom de aviso soará.',
   },
 
   /* ──────────────────────────── Japanese ───────────────────────────── */
@@ -612,5 +614,6 @@ export const PACKS = {
     'crawl.demoNotice': 'サンプルデータを表示しています。',
     'almanac.high': '今日の最高',
     'almanac.low': '今日の最低',
+    'eas.blocked': 'ブラウザがページに触れるまで音声を保留しています。放送画面を一度クリックすると警報音が鳴ります。',
   },
 };

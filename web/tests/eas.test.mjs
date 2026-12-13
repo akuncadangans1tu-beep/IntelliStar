@@ -92,13 +92,24 @@ test('a device without audio is not an error', async () => {
   assert.equal(await signal.play(), false);
 });
 
-test('the show only sounds it for a real warning, once', () => {
-  // The rules live in app.js: switch on, real alert, once per broadcast.
+test('the show sounds it for any warning page, once', () => {
+  // The rules live in app.js: switch on, an alert page on air, once per
+  // broadcast. The sample bulletin sounds it too — silencing the preview made
+  // "the tone is broken" the only honest report anyone could make.
   assert.match(APP, /if \(state\.easTone === false \|\| attentionPlayed\) return;/);
   assert.match(APP, /attention\.play\(\{ bursts: 2 \}\)/);
   const guard = APP.slice(APP.indexOf('function playAttentionSignal()'));
-  assert.match(guard.slice(0, 500), /!alert\.sample && !alert\.isSample/);
+  assert.doesNotMatch(guard.slice(0, 700), /alert\.sample/, 'the sample is not muted');
   assert.match(APP, /attentionPlayed = false;/, 'reset when a show starts');
+});
+
+test('the audio context is opened on the click that starts the show', () => {
+  // A context created at alert time can be born suspended, and then the signal
+  // is scheduled into a clock that never advances: silence with no error.
+  const handler = APP.slice(APP.indexOf("$('start-btn').addEventListener('click'"));
+  assert.match(handler.slice(0, 220), /attention\.unlock\(\)/);
+  assert.match(APP, /if \(attention\.blocked\) \{/);
+  assert.match(APP, /t\(state\.lang, 'eas\.blocked'\)/, 'a blocked browser says why');
 });
 
 test('turning the switch off silences a signal already sounding', () => {
