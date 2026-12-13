@@ -2,8 +2,6 @@
 
 Three things went wrong for the user and are pinned down here:
 
-* the Indonesian "Sekarang" label was wider than Generation 1's fixed 76px NOW
-  tab, so it ran out of the plate and read as the broken word "SEKAR";
 * "use my location" failed while the browser said the permission was granted,
   and the message told the user to fix a setting that was already correct;
 * there was no way to choose a place except by typing or granting geolocation.
@@ -25,7 +23,6 @@ INDEX = WEB / "index.html"
 I18N = WEB / "js" / "i18n.js"
 APP = WEB / "js" / "app.js"
 PICKER = WEB / "js" / "mappicker.js"
-GEN1 = WEB / "css" / "gen1.css"
 
 
 VOID = {
@@ -178,36 +175,6 @@ class TranslationCoverageTest(unittest.TestCase):
         # remaining failure points at the map.
         self.assertIn("setup.geoApprox", text)
         self.assertIn("estimated from your network", text)
-
-
-class LdlTabTest(unittest.TestCase):
-    """The NOW tab has to fit whatever language the label is written in."""
-
-    def setUp(self) -> None:
-        self.css = re.sub(r"/\*[\s\S]*?\*/", "", GEN1.read_text(encoding="utf-8"))
-        self.app = APP.read_text(encoding="utf-8")
-
-    def _tab(self) -> str:
-        return re.search(r"body\.visual-gen1 #ldl-now \{([^}]*)\}", self.css).group(1)
-
-    def test_the_tab_is_not_pinned_to_the_width_of_the_word_now(self):
-        tab = self._tab()
-        self.assertIsNone(re.search(r"(?<![\w-])width:\s*76px", tab), "the plate must not be pinned to 76px")
-        self.assertIn("width: auto", tab)
-        self.assertIn("min-width: 76px", tab)
-
-    def test_a_long_label_cannot_spill_out_of_the_plate(self):
-        tab = self._tab()
-        self.assertIn("white-space: nowrap", tab)
-        self.assertIn("overflow: hidden", tab)
-        self.assertIn("padding: 0 12px", tab)
-
-    def test_the_place_name_moves_out_of_the_way(self):
-        self.assertIn("function syncLdlNowTab", self.app)
-        self.assertRegex(self.app, r"city\.style\.left = `\$\{width \+ 14\}px`")
-        for caller in ("refreshI18n", "applyVisual"):
-            block = re.search(r"function " + caller + r"\(\)[\s\S]*?\n\}\n", self.app)
-            self.assertIn("syncLdlNowTab();", block.group(0), f"{caller} must resize the tab")
 
 
 if __name__ == "__main__":

@@ -142,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--place", default=DEFAULT_PLACE["name"])
     parser.add_argument("--lat", type=float, default=DEFAULT_PLACE["lat"])
     parser.add_argument("--lon", type=float, default=DEFAULT_PLACE["lon"])
-    parser.add_argument("--visual", choices=["classic", "xd", "gen1"], help="start with this visual")
+    parser.add_argument("--visual", choices=["classic", "xd"], help="start with this visual")
     parser.add_argument("--fps", type=int, default=24)
     parser.add_argument("--width", type=int, default=1920)
     parser.add_argument("--height", type=int, default=1080)

@@ -36,11 +36,11 @@ Proyek ini menggabungkan dua sumber inspirasi:
 | Radar global | Ubin radar RainViewer di atas peta **Esri** (tanpa kunci API — CARTO kini mewajibkan kunci), animasi 2 jam, marker lokasi. Ubin asli dibatasi zoom 7 (batas gratis RainViewer) lalu diperbesar Leaflet, jadi tidak muncul kotak "Zoom Level Not Supported". Fallback rapi bila offline. |
 | Narasi suara (TTS) | Suara neural **Microsoft Edge** yang dirender server — gratis, tanpa kunci API, **60+ suara dalam 27 bahasa**. Seluruh katalog ikut dikirim bersama halaman (`web/js/voices.js`), jadi GitHub Pages pun menampilkan semua suara, bukan cuma empat: Indonesia (Gadis, Ardi), Jawa (Siti, Dimas), Sunda (Tuti, Jajang), English US/UK/AU/IN, Melayu, Filipino, Thai, Vietnam, Hindi, Tamil, Jepang, Korea, Mandarin, Spanyol, Prancis, Jerman, Italia, Portugis, Belanda, Swedia, Denmark, Norwegia, Finlandia, Polandia, Ceko, Turki, Rusia, Ukraina, Arab, Ibrani, Yunani, Rumania, Hungaria. Narasi **selalu dalam bahasa suara yang dipilih** — 29 bahasa punya naskahnya sendiri, jadi suara Jepang membaca bahasa Jepang, bukan bahasa Inggris. Pilihan **[VT] James dari EAS Tools** (50 permintaan/hari) tetap ada. Bila penyedia tidak terjangkau, narasi otomatis turun ke suara cadangan dalam bahasa yang sama. Narasi mengikuti halaman (Now, Hari Ini, Malam Ini, Besok, 7 Hari, Radar, alert), musik dikecilkan otomatis saat narator bicara. |
 | Mode ringan | Otomatis aktif di perangkat lama (≤ 4 core, RAM kecil, `prefers-reduced-motion`, atau Data Saver) dan bisa dinyalakan manual. Mematikan animasi latar, blur, bayangan besar, angka yang menghitung naik, serta memangkas frame radar. |
-| Langit mengikuti cuaca | Visual Hitam dan Putih memakai **foto langit** yang berganti sesuai kondisi halaman yang sedang tayang: cerah, berawan sebagian, mendung, hujan, badai, salju, atau kabut — masing-masing punya versi siang dan malam. Ganti halaman berarti ganti langit, dengan transisi lembut 0,9 detik, dan foto siang yang dipakai malam otomatis digelapkan. Visual Generasi 1 tetap memakai langit datarnya sendiri. |
+| Langit mengikuti cuaca | Visual Hitam dan Putih memakai **foto langit** yang berganti sesuai kondisi halaman yang sedang tayang: cerah, berawan sebagian, mendung, hujan, badai, salju, atau kabut — masing-masing punya versi siang dan malam. Ganti halaman berarti ganti langit, dengan transisi lembut 0,9 detik, dan foto siang yang dipakai malam otomatis digelapkan. |
 | Ringan saat memuat | Leaflet (140 KB) baru diunduh ketika halaman radar pertama muncul, font siaran memakai `font-display: swap`, dan latar 1080p tidak dirender selama layar setup terbuka. |
 | Mode demo | Bila layanan cuaca tidak terjangkau, data contoh yang realistis dihasilkan secara deterministik agar semua halaman tetap bisa diputar. |
 | Tayangan lengkap | Sapaan, Now, Radar, Hari Ini, Malam Ini, Besok, Besok Malam, Prakiraan 7 Hari, crawl berjalan, timeline, dan ending. |
-| Visual | Tiga pilihan di halaman awal: **Visual Hitam** (panel gelap transparan di atas foto), **Visual Putih** (panel frosted terang, teks navy, aksen amber — IntelliStar 2 XD), dan **Visual Generasi 1** (IntelliStar 1: langit terang, judul putih di atas foto dengan garis putih, strip nama kota, lalu panel produk terang **seukuran panel Visual Putih** (1235×590) yang dipusatkan, dengan jarak 14 px ke LDL, LDL biru dengan tab NOW, nama kota, bacaan, plat jam/suhu, dan blok weather.com + logo TWC di dalam ujung kanan LDL; tanpa strip tab segmen). Pilihan disimpan dan bisa diganti kapan saja. |
+| Visual | Dua pilihan di halaman awal: **Visual Hitam** (panel gelap transparan di atas foto) dan **Visual Putih** (panel frosted terang, teks navy, aksen amber — IntelliStar 2 XD). Pilihan disimpan dan bisa diganti kapan saja. |
 | LDL | Baris bacaan di bawah layar: label kecil di atas angka besar. Lebarnya tidak pernah dipotong — bila teks terlalu panjang, hurufnya yang mengecil. |
 | Flavor tayangan | Otomatis (siang/malam), Lengkap, Ringkas, dan Fokus Badai — port konsep flavor renderE. |
 | Peringatan | Tiga sumber: NWS (AS), GDACS (bahaya sedunia dalam radius 750 km), dan **CAP international dari [Filtered Alert Hub](https://www.alert-hub.org/fah)** untuk negara lain. Diurutkan dari yang paling berat, lengkap dengan kode peristiwa SAME dan header `ZCZC`. |
@@ -186,7 +186,7 @@ Opsi yang sering dipakai:
 
 ```bash
 python3 stream.py --place "Jakarta" --lat -6.2 --lon 106.8   # kota yang disiarkan
-python3 stream.py --visual gen1          # classic (default), xd, atau gen1
+python3 stream.py --visual xd            # classic (default) atau xd
 python3 stream.py --fps 30 --bitrate 6000k --segment 2       # lebih halus / latensi lebih kecil
 python3 stream.py --hls-port 8080 --host 0.0.0.0             # port lain, bisa diakses jaringan
 python3 stream.py --url http://localhost:8000                # siarkan app yang sudah jalan
@@ -321,10 +321,9 @@ Keduanya disimpan bersama setelan lain dan berlaku saat tayangan dimulai.
 ├── web/
 │   ├── index.html             # kanvas tayangan + layar pengaturan
 │   ├── css/                   # gaya asli IntelliStar + scene/setup,
-│   │                          #   skin visual (xd.css, gen1.css) dan lite.css
+│   │                          #   skin visual (xd.css) dan lite.css
 │   ├── assets/                # ikon kondisi, logo, grafis timeline, latar
 │   ├── fonts/                 # Akko Pro (dari proyek upstream)
-│   ├── images/gen1/           # panel & LDL asli dari intellistar-1 (GPL-3.0)
 │   ├── js/
 │   │   ├── app.js             # mesin tayangan & kontrol UI
 │   │   ├── weather.js         # logika murni: WMO → ikon/teks/narasi/satuan
@@ -416,10 +415,9 @@ Cakupan uji:
 
 ## Kredit & lisensi
 
-Kode proyek ini dirilis di bawah [MIT License](LICENSE). Aset visual, font, dan merek memiliki ketentuan masing-masing — baca [NOTICE.md](NOTICE.md). Khusus `web/images/gen1/` berlaku **GPL-3.0** (lihat `web/images/gen1/README.md`).
+Kode proyek ini dirilis di bawah [MIT License](LICENSE). Aset visual, font, dan merek memiliki ketentuan masing-masing — baca [NOTICE.md](NOTICE.md).
 
 - **qconrad/intellistar-emulator** (MIT, commit `7468bdd`, 2024-11-23): CSS, ikon kondisi, logo, grafis timeline, font Akko Pro, dan tata letak rekreasi IntelliStar 2013.
-- **MistWeatherMedia/intellistar-1** (**GPL-3.0**): aset Visual Generasi 1 di `web/images/gen1/` — panel produk, template LDL biru, tab, dan banner. Hanya gambarnya yang dipakai; CSS-nya ditulis sendiri.
 - **LeWolfYT/renderE** (commit `edd18c7`): inspirasi model produk `Local_*`, flavor/segmen, alert-first, dan crawl LDL. Tidak ada kode Python renderE yang disalin.
 - **Leaflet** 1.9.4 (BSD-2-Clause), **Open-Meteo**, **RainViewer**, **Esri** (basemap), **OpenStreetMap**, **Photon**, **BigDataCloud**, **NWS**, **Google Translate TTS** (narasi suara).
 - The Weather Channel, Local on the 8s, dan IntelliStar adalah merek dagang pemiliknya masing-masing. Proyek ini tidak berafiliasi dengan TWC.

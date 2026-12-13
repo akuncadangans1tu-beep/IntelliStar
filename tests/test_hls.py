@@ -262,8 +262,8 @@ class StreamCliTest(unittest.TestCase):
         self.assertEqual(query["autostart"], ["1"])
         self.assertNotIn("visual", query)
 
-        with_visual = stream.browser_url(8000, self.args(visual="gen1"))
-        self.assertEqual(urllib.parse.parse_qs(urllib.parse.urlsplit(with_visual).query)["visual"], ["gen1"])
+        with_visual = stream.browser_url(8000, self.args(visual="xd"))
+        self.assertEqual(urllib.parse.parse_qs(urllib.parse.urlsplit(with_visual).query)["visual"], ["xd"])
 
     def test_the_browser_is_started_headless_at_the_stream_size(self):
         import stream

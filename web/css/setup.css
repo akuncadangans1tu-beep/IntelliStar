@@ -1404,12 +1404,6 @@ body.setup-open #run-hint {
   background: linear-gradient(120deg, #f7fbff 0%, #d6e7f8 55%, #f0a63c 100%);
 }
 
-/* Generation 1: light frosted panel with the gold/blue accents. */
-.visual-option[data-value="gen1"] .visual-swatch {
-  background: linear-gradient(120deg, #c2d0e8 0%, #eef2ef 60%, #ffe26d 100%);
-  border-color: rgba(255, 255, 255, 0.4);
-}
-
 /* ---------- Mixed-build notice ---------- */
 #build-mismatch {
   position: fixed;

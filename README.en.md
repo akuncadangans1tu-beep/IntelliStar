@@ -42,11 +42,11 @@ The project draws on two sources of inspiration:
 | Global radar | RainViewer radar tiles over an **Esri** basemap (no API key — CARTO now requires one), two hours of animation, a location marker. The native tiles are capped at zoom 7 (RainViewer's free tier) and then upscaled by Leaflet, so the "Zoom Level Not Supported" box never appears. Graceful fallback when offline. |
 | Voice narration (TTS) | **Microsoft Edge neural voices** rendered by the server — free, no API key, **60+ voices in 27 languages**. The whole catalogue ships with the page (`web/js/voices.js`), so even GitHub Pages offers every voice, not just four: Indonesian (Gadis, Ardi), Javanese (Siti, Dimas), Sundanese (Tuti, Jajang), English US/UK/AU/IN, Malay, Filipino, Thai, Vietnamese, Hindi, Tamil, Japanese, Korean, Mandarin, Spanish, French, German, Italian, Portuguese, Dutch, Swedish, Danish, Norwegian, Finnish, Polish, Czech, Turkish, Russian, Ukrainian, Arabic, Hebrew, Greek, Romanian, Hungarian. Narration is **always in the language of the chosen voice** — 29 languages carry their own script, so a Japanese voice reads Japanese rather than English. The **[VT] James voice from EAS Tools** (50 requests/day) is still selectable. When a provider is unreachable, narration drops to the fallback voice in the same language. Narration follows the page (Now, Today, Tonight, Tomorrow, 7-Day, Radar, alerts) and the music ducks automatically while the narrator speaks. |
 | Light mode | Turns on automatically on older devices (≤ 4 cores, small RAM, `prefers-reduced-motion`, or Data Saver) and can be enabled by hand. It disables background animation, blur, large shadows, count-up numbers, and trims radar frames. |
-| Sky follows the weather | The black and white visuals use a **photograph** that changes with the conditions of the page on screen: clear, partly cloudy, overcast, rain, storm, snow or fog — each with a day and a night frame. Changing pages changes the sky, with a 0.9 s crossfade, and a day frame standing in at night is graded down. Generation 1 keeps its own flat sky. |
+| Sky follows the weather | The black and white visuals use a **photograph** that changes with the conditions of the page on screen: clear, partly cloudy, overcast, rain, storm, snow or fog — each with a day and a night frame. Changing pages changes the sky, with a 0.9 s crossfade, and a day frame standing in at night is graded down. |
 | Light on load | Leaflet (140 KB) is only fetched when the radar page first appears, the broadcast fonts use `font-display: swap`, and the 1080p background is not rendered while the setup screen is open. |
 | Demo mode | When the weather services are unreachable, realistic sample data is generated deterministically so every page can still play. |
 | Full broadcast | Greeting, Now, Radar, Today, Tonight, Tomorrow, Tomorrow Night, 7-Day Forecast, a running crawl, the timeline, and the ending. |
-| Visuals | Three choices on the landing page: **Visual Hitam** (dark translucent panel over a photo), **Visual Putih** (bright frosted panel, navy type, amber accents — IntelliStar 2 XD), and **Visual Generasi 1** (IntelliStar 1: bright sky, white product title over the photo with a white rule, a city-name strip, a light product panel **the same size as Visual Putih's** (1235×590), centred, with a 14 px gap above the LDL, then the blue LDL with its NOW tab, city name, readings, clock/temperature plates, and the weather.com + TWC mark block inside its right end, with no segment tab strip). The choice is saved and can be changed at any time. |
+| Visuals | Two choices on the landing page: **Visual Hitam** (dark translucent panel over a photo) and **Visual Putih** (bright frosted panel, navy type, amber accents — IntelliStar 2 XD). The choice is saved and can be changed at any time. |
 | LDL | The reading bar along the bottom: a small label above a large number. It is never truncated — if the text is too long, the type scales down instead. |
 | Broadcast flavors | Automatic (day/night), Full, Compact, and Storm Focus — a port of renderE's flavor concept. |
 | Alerts | Three sources: NWS (US), GDACS (global hazards within 750 km), and **international CAP from the [Filtered Alert Hub](https://www.alert-hub.org/fah)** for other countries. Sorted by severity, complete with SAME event codes and `ZCZC` headers. |
@@ -218,7 +218,7 @@ Options you will reach for often:
 
 ```bash
 python3 stream.py --place "Jakarta" --lat -6.2 --lon 106.8   # the city being broadcast
-python3 stream.py --visual gen1          # classic (default), xd, or gen1
+python3 stream.py --visual xd            # classic (default) or xd
 python3 stream.py --fps 30 --bitrate 6000k --segment 2       # smoother / lower latency
 python3 stream.py --hls-port 8080 --host 0.0.0.0             # another port, reachable on the network
 python3 stream.py --url http://localhost:8000                # stream an app that is already running
@@ -363,10 +363,9 @@ Both are stored with the other settings and apply when the broadcast starts.
 ├── web/
 │   ├── index.html             # broadcast canvas + setup screen
 │   ├── css/                   # the original IntelliStar styling plus scene/setup,
-│   │                          #   the visual skins (xd.css, gen1.css) and lite.css
+│   │                          #   the visual skin (xd.css) and lite.css
 │   ├── assets/                # condition icons, logos, timeline graphics, backgrounds
 │   ├── fonts/                 # Akko Pro (from the upstream project)
-│   ├── images/gen1/           # real panels and LDL artwork from intellistar-1 (GPL-3.0)
 │   ├── js/
 │   │   ├── app.js             # broadcast engine & UI control
 │   │   ├── weather.js         # pure logic: WMO → icon/text/narration/units
@@ -476,14 +475,10 @@ What the tests cover:
 ## Credits & license
 
 The project's code is released under the [MIT License](LICENSE). Visual assets, fonts, and
-trademarks have their own terms — read [NOTICE.md](NOTICE.md). In particular `web/images/gen1/` is
-**GPL-3.0** (see `web/images/gen1/README.md`).
+trademarks have their own terms — read [NOTICE.md](NOTICE.md).
 
 - **qconrad/intellistar-emulator** (MIT, commit `7468bdd`, 2024-11-23): CSS, condition icons, logo,
   timeline graphics, Akko Pro font, and the IntelliStar 2013 recreation layout.
-- **MistWeatherMedia/intellistar-1** (**GPL-3.0**): the Visual Generasi 1 assets in
-  `web/images/gen1/` — product panels, blue LDL template, tabs, and banner. Only the images are
-  used; the CSS is written here.
 - **LeWolfYT/renderE** (commit `edd18c7`): the inspiration for the `Local_*` product model,
   flavors/segments, alert-first ordering, and the LDL crawl. No renderE Python code was copied.
 - **Leaflet** 1.9.4 (BSD-2-Clause), **Open-Meteo**, **RainViewer**, **Esri** (basemap),

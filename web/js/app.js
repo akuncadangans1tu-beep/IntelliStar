@@ -90,7 +90,6 @@ const state = {
   duration: 'auto',
   ldl: 'both',
   // 'classic' = Visual Hitam, 'xd' = Visual Putih (IntelliStar 2 XD),
-  // 'gen1' = Visual Generasi 1 (IntelliStar 1 blue package).
   visual: 'classic',
   music: true,
   /* The attention signal before a real warning. On by default, and never for
@@ -336,32 +335,6 @@ function escapeHtml(value) {
     .replaceAll('"', '&quot;');
 }
 
-/**
- * The Generation 1 LDL tab is a fixed-width box in the reference layout, sized
- * for "NOW". Translated, the label is longer — Indonesian "Sekarang", French
- * "Maintenant" — and used to spill out of the tab, where dark type on the dark
- * bar made it look like a broken word ("SEKAR"). Let the tab take the width its
- * label needs and move the place name along with it.
- */
-function syncLdlNowTab() {
-  const tab = $('ldl-now');
-  const city = $('ldl-city');
-  if (!tab || !city) return;
-  tab.style.fontSize = '';
-  city.style.left = '';
-  // 0 when the tab is hidden: this skin is not on screen, leave the defaults.
-  if (!tab.offsetWidth) return;
-  // Cap the plate at 108px so a long label shrinks its type instead of stealing
-  // half of the place name's room, then move the name past whatever it became.
-  let size = parseFloat(getComputedStyle(tab).fontSize) || 19;
-  while (size > 12 && tab.offsetWidth > 108) {
-    size -= 0.5;
-    tab.style.fontSize = `${size}px`;
-  }
-  const width = Math.ceil(tab.offsetWidth);
-  if (width > 76) city.style.left = `${width + 14}px`;
-}
-
 function refreshI18n() {
   // The document's own language matters even when every string is already set:
   // it decides which face the browser reaches for when a glyph is missing from
@@ -375,7 +348,6 @@ function refreshI18n() {
     crawlInput.placeholder = t(state.lang, 'crawl.default').slice(0, 140);
   }
   updateSelectedPlaceLabel();
-  syncLdlNowTab();
   customTrack.relabel();
 }
 
@@ -2205,65 +2177,11 @@ function startClock() {
   clockTimer = setInterval(updateClock, 1000);
 }
 
-/**
- * Generation 1 puts the place name, the clock and the temperature in its lower
- * display line (and the place name in the strip under the product title), so
- * those nodes are refreshed together with the clock.
- */
-function updateGen1Labels() {
-  const name = state.place?.name || state.vm?.place?.name || '';
-  const label = name ? String(name).toUpperCase() : '';
-  for (const id of ['city-strip-name', 'ldl-city']) {
-    const el = $(id);
-    if (el && el.textContent !== label) el.textContent = label;
-  }
-  fitLdlCity();
-  const tempEl = $('ldl-temp');
-  const temp = state.vm?.current?.temp;
-  if (tempEl && temp !== undefined && temp !== null) {
-    const text = `${temp}°`;
-    if (tempEl.textContent !== text) tempEl.textContent = text;
-  }
-}
-
-/* Last name/width pair the place-name slot was fitted to. */
-let ldlCityFitted = null;
-
-/**
- * The place name in the lower display line has a fixed slot. A long name was
- * simply cut ("PALEMBA..."), which reads as a broken word rather than a name, so
- * the type steps down until the whole name fits — down to a floor where it is
- * still legible next to the "NOW" tab.
- */
-function fitLdlCity() {
-  const city = $('ldl-city');
-  // The bar slides in and out by shrinking to zero width, so a measurement taken
-  // mid-transition reads 0 and would shrink the name to the floor. Wait for a
-  // real box instead of fitting against nothing.
-  if (!city || !city.clientWidth) return;
-  const text = city.textContent;
-  // Called from the one-second clock tick: only measure when the name or the
-  // slot width changed, otherwise this would force a reflow every second.
-  if (ldlCityFitted && ldlCityFitted.text === text && ldlCityFitted.width === city.clientWidth) return;
-  ldlCityFitted = { text, width: city.clientWidth };
-  city.style.fontSize = '';
-  if (city.scrollWidth <= city.clientWidth + 1) return;
-  const base = parseFloat(getComputedStyle(city).fontSize) || 34;
-  let size = base;
-  while (size > 20 && city.scrollWidth > city.clientWidth + 1) {
-    size -= 1;
-    city.style.fontSize = `${size}px`;
-  }
-}
-
 function updateClock() {
-  updateGen1Labels();
   if (!state.vm) return;
   const { text } = localTimeParts(state.vm.offsetSeconds, state.lang);
   const el = $('infobar-time-text');
   if (el) el.textContent = text;
-  const ldlTime = $('ldl-time');
-  if (ldlTime) ldlTime.textContent = text;
 }
 
 function stopClock() {
@@ -3143,18 +3061,15 @@ function onGlobalKey(event) {
 const BASE_CANVAS = { width: 1920, height: 1080 };
 
 /**
- * Build of this bundle. `style.css` and `gen1.css` carry the same string in a
- * custom property, so a browser that mixes a fresh script with a cached
- * stylesheet can be told apart from a real layout bug: the mismatched sheet is
- * exactly what mangles the Generation 1 frame (scaled but no longer centred),
- * which reads as "the picture is broken".
+ * Build of this bundle. `style.css` carries the same string in a custom
+ * property, so a browser that mixes a fresh script with a cached stylesheet can
+ * be told apart from a real layout bug: a mismatched sheet is what mangles the
+ * frame (scaled but no longer centred), which reads as "the picture is broken".
  */
-const BUILD = '1.24.2';
+const BUILD = '1.24.3';
 
 /** Everything that takes part in a broadcast belongs to the scaled canvas. */
 const FRAME_CHILDREN = [
-  // #gen1-logo is not here on purpose: it belongs to the lower display line, so
-  // it scales and clips with the bar instead of being glued to the corner.
   'crawler-container',
   'timeline-container',
   'alert-message',
@@ -3193,7 +3108,7 @@ function resizeCanvas() {
  * ================================================================== */
 
 /** The three on-air skins, in the order the start screen shows them. */
-const VISUALS = ['classic', 'xd', 'gen1'];
+const VISUALS = ['classic', 'xd'];
 /* The flavors a share link may pin, matching flavors.js. */
 const SHARE_FLAVORS = ['auto', 'full', 'compact', 'storm'];
 
@@ -3218,20 +3133,17 @@ function updateFlavorPreview() {
 function applyVisual() {
   const visual = VISUALS.includes(state.visual) ? state.visual : 'classic';
   document.body.classList.toggle('visual-xd', visual === 'xd');
-  document.body.classList.toggle('visual-gen1', visual === 'gen1');
   document.body.dataset.visual = visual;
-  syncLdlNowTab();
 }
 
 /**
- * Compare the build in this script with the build each stylesheet declares.
+ * Compare the build in this script with the build the stylesheet declares.
  * A mismatch is reported on screen with a reload button; silently rendering a
- * half-old page is how the user ended up reporting a broken Generation 1.
+ * half-old page is how a cached sheet mangles the layout.
  */
 function checkAssetBuild() {
   const root = getComputedStyle(document.documentElement).getPropertyValue('--build').trim();
-  const gen1 = getComputedStyle(document.body).getPropertyValue('--build-gen1').trim();
-  const stale = [root, gen1].filter((value) => value && value !== BUILD);
+  const stale = [root].filter((value) => value && value !== BUILD);
   if (!stale.length) {
     document.getElementById('build-mismatch')?.remove();
     return;
@@ -3322,7 +3234,7 @@ function init() {
   const chromeOff = overlayRequested || params.get('chrome') === '0';
   if (transparentBg) document.body.classList.add('overlay-bg');
   if (chromeOff) document.body.classList.add('overlay-chrome-off');
-  // ?visual=gen1 lets a stream pick the skin it broadcasts.
+  // ?visual= picks the skin a stream broadcasts.
   const requestedVisual = params.get('visual');
   if (requestedVisual && VISUALS.includes(requestedVisual)) {
     state.visual = requestedVisual;

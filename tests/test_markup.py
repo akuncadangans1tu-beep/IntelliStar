@@ -84,23 +84,13 @@ class MarkupStructureTest(unittest.TestCase):
             with self.subTest(element=element_id):
                 self.assert_inside(element_id, "render-frame")
 
-    def test_the_generation_1_mark_belongs_to_the_lower_display_line(self):
-        # Hung on the frame instead, it straddled the bar's top edge and the
-        # panel's bottom edge — the "glued to the corner" logo from the report.
-        # The bar is scaled and clipped, so the mark scales and clips with it.
-        self.assert_inside("gen1-logo", "crawler-container")
-        self.assert_nested_in("gen1-logo", "render-frame")
-
-    def test_city_strip_is_part_of_the_product_frame(self):
-        self.assert_inside("city-strip", "content-frame")
-
     def test_pages_live_in_the_content_frame(self):
         for element_id in ("greeting-page", "current-page", "radar-page", "7day-page"):
             with self.subTest(element=element_id):
                 self.assert_inside(element_id, "content-frame")
 
     def test_ldl_parts_live_in_the_crawler_bar(self):
-        for element_id in ("ldl-now", "ldl-city", "ldl-a", "ldl-b", "ldl-time", "ldl-temp", "ldl-brand"):
+        for element_id in ("ldl-a", "ldl-b"):
             with self.subTest(element=element_id):
                 self.assert_nested_in(element_id, "crawler-container")
 

@@ -22,7 +22,6 @@ const HTML = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const EXTRAS = stripComments(await readFile(new URL('../css/extras.css', import.meta.url), 'utf8'));
 const CURRENT = stripComments(await readFile(new URL('../css/currentconditions.css', import.meta.url), 'utf8'));
 const APP = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
-const GEN1 = stripComments(await readFile(new URL('../css/gen1.css', import.meta.url), 'utf8'));
 
 function stripComments(css) {
   return css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -90,19 +89,4 @@ test('the pressure row is a plain row, so it stays on screen while the rest flip
   assert.ok(lastGroupClose !== -1);
 });
 
-test('the forecast column fits its 525px body', () => {
-  // "85% peluang hujan" wrapped to two lines and the second one was cut by the
-  // lower display line: the date, icon, temperature and rain chance share one
-  // fixed-height column.
-  const temp = rule(GEN1, 'body.visual-gen1 .narrative-temp');
-  const precip = rule(GEN1, 'body.visual-gen1 .narrative-precip');
-  assert.match(temp, /font-size:\s*118px/);
-  assert.match(precip, /font-size:\s*34px/);
-  assert.match(precip, /margin-top:\s*0/);
-});
 
-test('the skin scale has a fallback so a missing variable cannot uncentre the frame', () => {
-  // `scale(var(--gen1-panel-scale))` with no fallback becomes invalid, which
-  // leaves the panel unscaled and pushed left — the mangled frame in the report.
-  assert.match(GEN1, /scale\(var\(--gen1-panel-scale,\s*1\.5\)\)/);
-});

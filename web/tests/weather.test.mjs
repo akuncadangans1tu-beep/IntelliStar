@@ -1563,14 +1563,16 @@ test('the alert pages behave like every other page', async () => {
   assert.ok(app.includes("'alert.none'"), 'the empty state is localised');
 });
 
-test('the start screen offers three visuals, each scoped to its own body class', async () => {
+test('the start screen offers two visuals, each scoped to its own body class', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(html.includes('id="visual-control"'), 'the picker is on the landing page');
-  for (const value of ['classic', 'xd', 'gen1']) {
+  for (const value of ['classic', 'xd']) {
     assert.ok(html.includes(`data-value="${value}"`), `${value} option`);
   }
+  // The Generation 1 skin is gone, artwork and all.
+  assert.ok(!html.includes('data-value="gen1"'), 'no Generation 1 option');
+  assert.ok(!/css\/gen1\.css/.test(html), 'no Generation 1 stylesheet');
   assert.ok(/href="css\/xd\.css(\?[^"]*)?"/.test(html));
-  assert.ok(/href="css\/gen1\.css(\?[^"]*)?"/.test(html));
 
   // Stylesheets and scripts carry the build tag, so a cached copy from an
   // older build can never be mixed with fresh markup and mimic a layout bug.
@@ -1581,11 +1583,10 @@ test('the start screen offers three visuals, each scoped to its own body class',
   const setup = await readFile(new URL('../css/setup.css', import.meta.url), 'utf8');
   assert.ok(setup.includes('.visual-picker'), 'the picker styling lives with the setup screen');
   assert.ok(/\.visual-picker\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit/.test(setup),
-    'three cards wrap instead of squeezing');
+    'the cards wrap instead of squeezing');
 
   for (const [file, klass, probe] of [
     ['../css/xd.css', 'body.visual-xd', 'body.visual-xd #content-container'],
-    ['../css/gen1.css', 'body.visual-gen1', 'body.visual-gen1 #content-container'],
   ]) {
     const css = await readFile(new URL(file, import.meta.url), 'utf8');
     assert.ok(css.includes(probe), `${file} restyles the panel`);
@@ -1601,69 +1602,18 @@ test('the start screen offers three visuals, each scoped to its own body class',
   }
 
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
-  assert.ok(app.includes("const VISUALS = ['classic', 'xd', 'gen1']"));
+  assert.ok(app.includes("const VISUALS = ['classic', 'xd']"));
   assert.ok(app.includes("VISUALS.includes(saved.visual) ? saved.visual : 'classic'"));
-  assert.ok(app.includes("document.body.classList.toggle('visual-gen1', visual === 'gen1')"));
+  assert.ok(!app.includes('visual-gen1'), 'the removed skin is not toggled any more');
   assert.ok(app.includes("document.body.classList.toggle('visual-xd', visual === 'xd')"));
   assert.ok(app.includes("visual: state.visual"));
 
   for (const lang of ['id', 'en']) {
     assert.notEqual(t(lang, 'visual.classic'), 'visual.classic');
     assert.notEqual(t(lang, 'visual.xd'), 'visual.xd');
-    assert.notEqual(t(lang, 'visual.gen1'), 'visual.gen1');
     assert.notEqual(t(lang, 'setup.visual'), 'setup.visual');
   }
 });
-
-test('the Generation 1 skin uses the reference artwork it ships with', async () => {
-  const cssPath = new URL('../css/gen1.css', import.meta.url);
-  const css = await readFile(cssPath, 'utf8');
-  const urls = [...css.matchAll(/url\("([^"]+)"\)/g)].map((m) => m[1]);
-  assert.ok(urls.length >= 8, `gen1.css references the artwork (${urls.length} refs)`);
-
-  for (const ref of new Set(urls)) {
-    const file = new URL(ref, cssPath);
-    const bytes = await readFile(file).catch(() => null);
-    assert.ok(bytes && bytes.length > 0, `${ref} exists and is not empty`);
-    // A 0-byte file or an HTML fallback would still "exist": check the magic
-    // bytes so a missing render or a 404 page cannot pass as artwork.
-    const isPng = bytes.subarray(1, 4).toString() === 'PNG';
-    const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8;
-    assert.ok(isPng || isJpeg, `${ref} is a real image`);
-  }
-
-  // The imported art is GPL-3.0, the code is MIT: both licences must ship.
-  const assetLicense = await readFile(new URL('../images/gen1/LICENSE', import.meta.url), 'utf8');
-  assert.ok(assetLicense.includes('GNU GENERAL PUBLIC LICENSE'), 'asset licence shipped');
-  const credits = await readFile(new URL('../images/gen1/README.md', import.meta.url), 'utf8');
-  assert.ok(credits.includes('GPL'), 'asset credits name the licence');
-  assert.ok(credits.includes('MistWeatherMedia/intellistar-1'), 'asset credits name the source');
-
-  // The reference frame has a place-name band, a NOW tab and clock/temperature
-  // plates; they must live in the page and stay hidden for the other skins.
-  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-  for (const id of ['city-strip', 'city-strip-name', 'ldl-now', 'ldl-city', 'ldl-time', 'ldl-temp', 'ldl-brand', 'gen1-logo']) {
-    assert.ok(html.includes(`id="${id}"`), `#${id} exists`);
-  }
-  const crawl = await readFile(new URL('../css/crawl.css', import.meta.url), 'utf8');
-  assert.ok(crawl.includes('#city-strip {'), 'the new nodes default to hidden');
-  const appSource = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
-  assert.ok(appSource.includes('updateGen1Labels'), 'the skin labels are filled from state');
-
-  // The bulletin box art is a pale sky scene with a red cap, not a dark plate:
-  // light copy was invisible on it (the first screenshot of this page looked
-  // like empty sky), so the copy is dark navy and the box starts below the
-  // place-name band instead of under it.
-  assert.ok(
-    /body\.visual-gen1 \.alert-content \.narrative-text \{[^}]*color: #0e2338/.test(css),
-    'alert copy is dark on the pale bulletin box',
-  );
-  assert.ok(
-    /body\.visual-gen1 \.alert-content \{[^}]*padding-top: 30px/.test(css),
-    'the bulletin clears the place-name band',
-  );
-});
-
 
 test('a stored pre-version-2 flavour cannot keep hiding whole sections', async () => {
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');

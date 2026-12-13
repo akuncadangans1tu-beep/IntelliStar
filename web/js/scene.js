@@ -1,9 +1,7 @@
 /**
  * scene.js — the sky behind the broadcast.
  *
- * Generation 1 paints its own flat sky (gen1.css hides these layers), but the
- * black and white skins are built on a photograph, like the broadcasts they
- * copy: an aerial shot of a river valley that changes with the weather and the
+ * Both skins are built on a photograph, like the broadcasts they copy: an aerial shot of a river valley that changes with the weather and the
  * time of day. A single fixed photo was wrong in an obvious way — a thunderstorm
  * page over a sunlit valley, a "Tonight" page at noon — so the photo follows
  * the conditions of whatever is on screen, fading between frames.
