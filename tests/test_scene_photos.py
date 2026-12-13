@@ -18,7 +18,6 @@ INDEX = WEB / "index.html"
 SCENE_JS = WEB / "js" / "scene.js"
 APP_JS = WEB / "js" / "app.js"
 SCENE_CSS = WEB / "css" / "scene.css"
-GEN1_CSS = WEB / "css" / "gen1.css"
 LITE_CSS = WEB / "css" / "lite.css"
 PHOTOS = WEB / "assets" / "backgrounds" / "scenes"
 
@@ -94,10 +93,6 @@ class WiringTest(unittest.TestCase):
         app = APP_JS.read_text(encoding="utf-8")
         self.assertIn("preloadScenePhotos()", app)
         self.assertIn("resetScene()", app)
-
-    def test_generation_one_keeps_its_own_flat_sky(self):
-        css = GEN1_CSS.read_text(encoding="utf-8")
-        self.assertRegex(css, r"body\.visual-gen1 \.scene-photo[^{]*\{[^}]*display:\s*none")
 
     def test_lite_mode_cuts_instead_of_fading(self):
         css = LITE_CSS.read_text(encoding="utf-8")

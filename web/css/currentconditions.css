@@ -20,8 +20,7 @@
   /* The condition line sits above the readings now, so the column needs its
      height; flex puts it at the right edge without a float. */
   margin-left: auto;
-  /* The last glyph of a value sat on the panel border in the other two skins:
-     gen1 already kept 26px, the others had none. */
+  /* The last glyph of a value sat on the panel border; 22px keeps it clear. */
   margin-right: 22px;
   width: 700px;
   max-width: 100%;

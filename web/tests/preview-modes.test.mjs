@@ -18,7 +18,6 @@ import { sortAlerts, eventCode, severityRank, sameHeader } from '../js/alerts.js
 
 const HTML = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const ALERT_CSS = await readFile(new URL('../css/alert.css', import.meta.url), 'utf8');
-const GEN1_CSS = await readFile(new URL('../css/gen1.css', import.meta.url), 'utf8');
 const APP = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
 const I18N = await readFile(new URL('../js/i18n.js', import.meta.url), 'utf8');
 
@@ -156,11 +155,3 @@ test('alert copy is split into blocks that can be clamped', () => {
   }
 });
 
-test('the Generation 1 bulletin is dark on its pale sky box and clears the city band', () => {
-  // The box art is a light sky scene; the old light copy was invisible on it.
-  const body = GEN1_CSS.slice(GEN1_CSS.indexOf('body.visual-gen1 .alert-content .narrative-text'));
-  assert.match(body.slice(0, 200), /color: #0e2338/);
-  assert.doesNotMatch(body.slice(0, 200), /#f2f6ff/);
-  // The city band sits at 40–65px of the frame, so the bulletin starts below it.
-  assert.match(GEN1_CSS, /body\.visual-gen1 \.alert-content \{[^}]*padding-top: 30px/);
-});

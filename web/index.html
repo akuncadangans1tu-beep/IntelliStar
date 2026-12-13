@@ -22,41 +22,40 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="IntelliStar">
 
-  <link rel="stylesheet" href="css/text.css?v=1.24.2">
-  <link rel="stylesheet" href="css/style.css?v=1.24.2">
-  <link rel="stylesheet" href="css/page.css?v=1.24.2">
-  <link rel="stylesheet" href="css/alert.css?v=1.24.2">
-  <link rel="stylesheet" href="css/background.css?v=1.24.2">
-  <link rel="stylesheet" href="css/crawl.css?v=1.24.2">
-  <link rel="stylesheet" href="css/currentconditions.css?v=1.24.2">
-  <link rel="stylesheet" href="css/almanac.css?v=1.24.2">
-  <link rel="stylesheet" href="css/air.css?v=1.24.2">
-  <link rel="stylesheet" href="css/forecast.css?v=1.24.2">
-  <link rel="stylesheet" href="css/greeting.css?v=1.24.2">
-  <link rel="stylesheet" href="css/infobar.css?v=1.24.2">
-  <link rel="stylesheet" href="css/outlook.css?v=1.24.2">
-  <link rel="stylesheet" href="css/hourly.css?v=1.24.2">
-  <link rel="stylesheet" href="css/lastyear.css?v=1.24.2">
-  <link rel="stylesheet" href="css/radar.css?v=1.24.2">
-  <link rel="stylesheet" href="css/regional.css?v=1.24.2">
-  <link rel="stylesheet" href="css/timeline.css?v=1.24.2">
-  <link rel="stylesheet" href="css/amazing.css?v=1.24.2">
-  <link rel="stylesheet" href="css/updated.css?v=1.24.2">
-  <link rel="stylesheet" href="css/scene.css?v=1.24.2">
-  <link rel="stylesheet" href="css/setup.css?v=1.24.2">
-  <link rel="stylesheet" href="css/mappicker.css?v=1.24.2">
-  <link rel="stylesheet" href="css/extras.css?v=1.24.2">
-  <link rel="stylesheet" href="css/record.css?v=1.24.2">
-  <link rel="stylesheet" href="css/studio.css?v=1.24.2">
-  <link rel="stylesheet" href="css/rotation.css?v=1.24.2">
-  <link rel="stylesheet" href="css/overlay.css?v=1.24.2">
-  <link rel="stylesheet" href="css/lite.css?v=1.24.2">
+  <link rel="stylesheet" href="css/text.css?v=1.24.3">
+  <link rel="stylesheet" href="css/style.css?v=1.24.3">
+  <link rel="stylesheet" href="css/page.css?v=1.24.3">
+  <link rel="stylesheet" href="css/alert.css?v=1.24.3">
+  <link rel="stylesheet" href="css/background.css?v=1.24.3">
+  <link rel="stylesheet" href="css/crawl.css?v=1.24.3">
+  <link rel="stylesheet" href="css/currentconditions.css?v=1.24.3">
+  <link rel="stylesheet" href="css/almanac.css?v=1.24.3">
+  <link rel="stylesheet" href="css/air.css?v=1.24.3">
+  <link rel="stylesheet" href="css/forecast.css?v=1.24.3">
+  <link rel="stylesheet" href="css/greeting.css?v=1.24.3">
+  <link rel="stylesheet" href="css/infobar.css?v=1.24.3">
+  <link rel="stylesheet" href="css/outlook.css?v=1.24.3">
+  <link rel="stylesheet" href="css/hourly.css?v=1.24.3">
+  <link rel="stylesheet" href="css/lastyear.css?v=1.24.3">
+  <link rel="stylesheet" href="css/radar.css?v=1.24.3">
+  <link rel="stylesheet" href="css/regional.css?v=1.24.3">
+  <link rel="stylesheet" href="css/timeline.css?v=1.24.3">
+  <link rel="stylesheet" href="css/amazing.css?v=1.24.3">
+  <link rel="stylesheet" href="css/updated.css?v=1.24.3">
+  <link rel="stylesheet" href="css/scene.css?v=1.24.3">
+  <link rel="stylesheet" href="css/setup.css?v=1.24.3">
+  <link rel="stylesheet" href="css/mappicker.css?v=1.24.3">
+  <link rel="stylesheet" href="css/extras.css?v=1.24.3">
+  <link rel="stylesheet" href="css/record.css?v=1.24.3">
+  <link rel="stylesheet" href="css/studio.css?v=1.24.3">
+  <link rel="stylesheet" href="css/rotation.css?v=1.24.3">
+  <link rel="stylesheet" href="css/overlay.css?v=1.24.3">
+  <link rel="stylesheet" href="css/lite.css?v=1.24.3">
   <!-- The IntelliStar 2 XD skin. Every rule is scoped to body.visual-xd, so the
        classic look is untouched when the other option is chosen. -->
-  <link rel="stylesheet" href="css/xd.css?v=1.24.2">
+  <link rel="stylesheet" href="css/xd.css?v=1.24.3">
   <!-- The IntelliStar 1 skin, also scoped to a body class. -->
-  <link rel="stylesheet" href="css/gen1.css?v=1.24.2">
-  <link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=1.24.2">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=1.24.3">
 
   <title>IntelliStar · Local on the 8s</title>
 </head>
@@ -558,11 +557,6 @@
           </div>
         </div>
       </div>
-
-      <!-- City strip: the band under the product title that carries the place
-           name. Only the Generation 1 skin shows it, and it sits above the
-           pages so it does not slide with them. -->
-      <div id="city-strip" aria-hidden="true"><span id="city-strip-name"></span></div>
     </div>
 
     <!-- Its Amazing Out There -->
@@ -579,8 +573,6 @@
 
     <!-- Text Crawl -->
     <div id="crawler-container">
-      <span id="ldl-now" class="regular-text" data-i18n="page.now" aria-hidden="true">Now</span>
-      <div id="ldl-city" class="regular-text" aria-hidden="true"></div>
       <div id="crawl-viewport">
         <div id="crawl-text" class="regular-text"></div>
       </div>
@@ -588,17 +580,6 @@
         <span id="ldl-a" class="ldl-field"></span>
         <span id="ldl-b" class="ldl-field"></span>
       </div>
-      <div id="ldl-plates" aria-hidden="true">
-        <span id="ldl-time" class="regular-text"></span>
-        <span id="ldl-temp" class="regular-text"></span>
-      </div>
-      <div id="ldl-brand" aria-hidden="true">weather.com</div>
-      <!-- The mark lives *inside* the bar so it scales and stays put with it.
-           Hung on the frame instead, it straddled the bar's top edge and the
-           panel's bottom edge, glued to the corner. -->
-      <img id="gen1-logo" src="assets/logos/twc.svg" alt="The Weather Channel"
-           title="Klik untuk mengaktifkan/mematikan ulangan"
-           onclick="window.IntelliStar?.toggleLoop()" aria-hidden="true" />
     </div>
 
     <!-- Timeline Container -->
@@ -716,7 +697,7 @@
         <span class="console-state"><i aria-hidden="true"></i><span data-i18n="setup.ready">SIAP</span></span>
         <!-- Build stamp: a stale copy of the page is otherwise impossible to
              tell apart from a bug that was never fixed. -->
-        <span class="console-build" id="build-stamp">v1.24.2</span>
+        <span class="console-build" id="build-stamp">v1.24.3</span>
       </div>
 
       <header class="setup-header">
@@ -783,12 +764,6 @@
               <span class="visual-swatch" aria-hidden="true"></span>
               <span class="visual-name" data-i18n="visual.xd">Visual Putih</span>
               <span class="visual-desc" data-i18n="visual.xdHint">Panel frosted terang, teks navy, aksen amber, dan LDL biru tua.</span>
-            </button>
-            <button type="button" class="visual-option" data-value="gen1"
-                    role="radio" aria-checked="false">
-              <span class="visual-swatch" aria-hidden="true"></span>
-              <span class="visual-name" data-i18n="visual.gen1">Visual Generasi 1</span>
-              <span class="visual-desc" data-i18n="visual.gen1Hint">Panel biru bergradasi, bar judul biru muda, LDL biru tua — IntelliStar 1.</span>
             </button>
           </div>
         </div>
@@ -1029,7 +1004,7 @@
 
   <!-- Leaflet is injected by radar.js the first time a radar page is shown,
        so the setup screen stays light on old devices. -->
-  <script type="module" src="js/app.js?v=1.24.2"></script>
+  <script type="module" src="js/app.js?v=1.24.3"></script>
 </body>
 
 </html>

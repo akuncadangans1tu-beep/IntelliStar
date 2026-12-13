@@ -15,7 +15,7 @@ const PLACE = {
 
 test('a share link carries the place and the choices that matter', () => {
   const query = toQuery(
-    { lang: 'en', units: 'imperial', visual: 'gen1', flavor: 'compact', duration: '90', tts: 'james', music: false },
+    { lang: 'en', units: 'imperial', visual: 'xd', flavor: 'compact', duration: '90', tts: 'james', music: false },
     PLACE,
   );
   const params = new URLSearchParams(query);
@@ -24,7 +24,7 @@ test('a share link carries the place and the choices that matter', () => {
   assert.equal(params.get('name'), 'Palembang');
   assert.equal(params.get('countryCode'), 'ID');
   assert.equal(params.get('lang'), 'en');
-  assert.equal(params.get('visual'), 'gen1');
+  assert.equal(params.get('visual'), 'xd');
   assert.equal(params.get('duration'), '90');
   assert.equal(params.get('tts'), 'james');
   // Music is off, so the link says nothing about it.
@@ -98,7 +98,7 @@ test('the link is absolute and keeps a base path', () => {
 
 test('every documented word has a writer or a reader', () => {
   const query = toQuery(
-    { lang: 'id', units: 'metric', visual: 'gen1', flavor: 'auto', duration: 'auto', tts: 'id', music: true, forceDemo: true, forceAlert: true, start: true },
+    { lang: 'id', units: 'metric', visual: 'xd', flavor: 'auto', duration: 'auto', tts: 'id', music: true, forceDemo: true, forceAlert: true, start: true },
     PLACE,
   );
   const written = [...new URLSearchParams(query).keys()];

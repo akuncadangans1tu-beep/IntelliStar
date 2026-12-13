@@ -119,20 +119,18 @@ class BuildStampTest(unittest.TestCase):
         self.assertEqual(len(tags), 1, f"one build tag for every asset, got {tags}")
 
     def test_the_stylesheets_and_the_script_agree_on_the_build(self):
-        """A mixed build is what mangled the Generation 1 frame on screen.
+        """A mixed build is what mangles the frame on screen.
 
-        A browser holding a fresh app.js and an old stylesheet (or the reverse)
-        scaled the panel without re-centring it: the dial was cut in half at the
-        panel edge. The app compares these markers on boot and says so instead.
+        A browser holding a fresh app.js and an old stylesheet scaled the panel
+        without re-centring it: the dial was cut in half at the panel edge. The
+        app compares these markers on boot and says so instead.
         """
         version = re.search(
             r'__version__\s*=\s*"([^"]+)"',
             (WEB.parent / "intellistar" / "__init__.py").read_text(encoding="utf-8"),
         ).group(1)
         style_css = (WEB / "css" / "style.css").read_text(encoding="utf-8")
-        gen1_css = (WEB / "css" / "gen1.css").read_text(encoding="utf-8")
         self.assertIn(f"--build: {version};", style_css)
-        self.assertIn(f"--build-gen1: {version};", gen1_css)
         self.assertIn(f"const BUILD = '{version}';", APP_JS)
         self.assertIn("checkAssetBuild()", APP_JS)
         # The notice has to be reachable and translated, or it is invisible.

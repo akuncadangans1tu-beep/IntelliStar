@@ -158,8 +158,8 @@ class MainTest(unittest.TestCase):
         self.assertTrue(any("?lat=-2.99" in part for part in self.browser.command), "the page is deep-linked to the place")
 
     def test_the_page_url_can_carry_the_chosen_visual(self):
-        stream.main(["--port", "0", "--hls-port", "0", "--out", str(self.out), "--duration", "1", "--visual", "gen1"])
-        self.assertTrue(any("visual=gen1" in part for part in self.browser.command))
+        stream.main(["--port", "0", "--hls-port", "0", "--out", str(self.out), "--duration", "1", "--visual", "xd"])
+        self.assertTrue(any("visual=xd" in part for part in self.browser.command))
 
     def test_missing_tools_stop_before_anything_is_started(self):
         with mock.patch.object(stream, "find_ffmpeg", return_value=None):
