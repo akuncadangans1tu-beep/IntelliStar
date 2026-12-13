@@ -258,6 +258,11 @@ http://localhost:8000/?bg=transparent&chrome=0
 - `start=1` — start automatically but keep the controls (useful for share links
   and a second screen).
 
+For a continuous (24/7) broadcast there is a separate guide:
+**[docs/streaming-24jam.md](docs/streaming-24jam.md)** (in Indonesian) — free
+platforms and their limits, the OBS settings used here, keeping the stream alive,
+and a pre-flight checklist.
+
 For text outside the canvas (Stream Deck, `text_gdiplus`, a widget), the server
 serves one small JSON record:
 
