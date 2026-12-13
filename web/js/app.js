@@ -2883,7 +2883,7 @@ async function runShow() {
   if (speech.enabled) {
     const voice = voiceById(state.tts);
     greetingSpeech = speech.speak(
-      greetingFor(voice.lang || state.lang, vm.place.name),
+      greetingFor(voice.lang || state.lang, vm.place),
     );
   }
   if (!(await sleep(GREETING_HOLD_MS, token))) return;
@@ -3149,7 +3149,7 @@ const BASE_CANVAS = { width: 1920, height: 1080 };
  * exactly what mangles the Generation 1 frame (scaled but no longer centred),
  * which reads as "the picture is broken".
  */
-const BUILD = '1.24.1';
+const BUILD = '1.24.2';
 
 /** Everything that takes part in a broadcast belongs to the scaled canvas. */
 const FRAME_CHILDREN = [

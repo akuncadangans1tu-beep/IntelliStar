@@ -18,6 +18,7 @@
  */
 
 import { t } from './i18n.js';
+import { spokenPlace } from './pronounce.js';
 import { narrationFor as baseNarration } from './tts.js';
 import { formatAlertTime, gdacsEventName } from './alerts.js';
 import { ASIA } from './narration-packs-asia.js';
@@ -116,9 +117,10 @@ export function conditionWord(code, lang) {
 
 /** Greeting line ("the weather in {place}"). */
 export function greetingFor(lang, place) {
+  const said = spokenPlace(place, lang);
   const pack = NARRATION_PACKS[narrationLang(lang)];
-  if (!pack) return t(lang, 'tts.greeting', { place: place || '' });
-  return fill(pack.greeting, { place: place || '' });
+  if (!pack) return t(lang, 'tts.greeting', { place: said });
+  return fill(pack.greeting, { place: said });
 }
 
 /**
@@ -134,7 +136,7 @@ export function narrationFor(page, vm, lang, extra = {}) {
   if (!pack) return baseNarration(page, vm, lang, extra);
 
   const p = String(page || '');
-  const place = vm?.place?.name || '';
+  const place = spokenPlace(vm?.place, lang);
   const current = vm?.current || {};
   const imperial = String(current.windUnit || '').includes('mph');
   const wind = [current.windSpeed, imperial ? pack.mph : pack.kmh].filter(Boolean).join(' ');

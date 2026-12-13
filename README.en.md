@@ -385,6 +385,8 @@ Both are stored with the other settings and apply when the broadcast starts.
 │   │   ├── rotation.js        # two-to-three town rotation
 │   │   ├── voices.js          # narration catalogue (generated)
 │   │   ├── narration.js       # narration in the voice's own language
+│   │   ├── pronounce.js       # place names respelled for non-Indonesian voices
+│   │   ├── timing.js          # how long a page stays on screen for the narration
 │   │   └── narration-packs-*.js # 29 language scripts (15 lines + 29 conditions)
 │   ├── live.html              # live-stream player page
 │   ├── sw.js                  # service worker (offline & updates)
