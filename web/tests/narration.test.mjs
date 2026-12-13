@@ -175,3 +175,17 @@ test('a real view model feeds the packs without any conversion', () => {
   assert.ok(german.includes(String(vm.today.max)), `no high: ${german}`);
   assert.ok(german.includes(conditionWord(vm.today.code, 'de')), `names the condition: ${german}`);
 });
+
+test('an Indonesian place is respelled for the voice, not for the screen', () => {
+  const place = { name: 'Palembang', countryCode: 'ID' };
+  const local = { ...VM, place };
+  // English vowels turn "Palembang" into "Pelimbang"; the voice gets a spelling
+  // it can pronounce while the page keeps showing the real name.
+  assert.ok(narrationFor('7day-page', local, 'en').includes('Pah-lehm-bahng'));
+  assert.ok(greetingFor('en', place).includes('Pah-lehm-bahng'));
+  // Indonesian already reads the spelling correctly.
+  assert.ok(narrationFor('7day-page', local, 'id').includes('Palembang'));
+  // A city abroad is spelled for its own language — leave it alone.
+  const abroad = { ...VM, place: { name: 'New York', countryCode: 'US' } };
+  assert.ok(narrationFor('7day-page', abroad, 'en').includes('New York'));
+});

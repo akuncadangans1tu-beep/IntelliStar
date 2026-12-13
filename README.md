@@ -343,6 +343,8 @@ Keduanya disimpan bersama setelan lain dan berlaku saat tayangan dimulai.
 │   │   ├── rotation.js        # rotasi 2–3 kota
 │   │   ├── voices.js          # katalog suara (dibuat tools/voices_js.py)
 │   │   ├── narration.js       # narasi mengikuti bahasa suara
+│   │   ├── pronounce.js       # nama kota dieja untuk suara non-Indonesia
+│   │   ├── timing.js          # lama halaman tampil, mengikuti panjang TTS
 │   │   └── narration-packs-*.js # 29 naskah bahasa (15 kalimat + 29 kondisi)
 │   ├── live.html              # halaman pemutar siaran langsung
 │   ├── sw.js                  # service worker (offline & pembaruan)

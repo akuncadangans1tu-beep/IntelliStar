@@ -27,6 +27,7 @@
 import { t } from './i18n.js';
 import { formatAlertTime, gdacsEventName } from './alerts.js';
 import { STATIC_VOICES } from './voices.js';
+import { spokenPlace } from './pronounce.js';
 
 /** How much of a CAP document is spoken, in characters. */
 export const ALERT_SPEECH_CHARS = 600;
@@ -406,7 +407,9 @@ export function chunkText(text, limit = 170) {
 /** Build the spoken script for a segment page. */
 export function narrationFor(page, vm, lang, extra = {}) {
   const p = String(page || '');
-  const place = vm?.place?.name || '';
+  // The screen keeps the real spelling; the voice gets one it can pronounce
+  // ("Palembang" is read as "Pelimbang" by an English voice — see pronounce.js).
+  const place = spokenPlace(vm?.place, lang);
 
   if (p === 'current-page') {
     const current = vm?.current || {};
