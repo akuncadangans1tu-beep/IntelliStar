@@ -226,6 +226,11 @@ http://localhost:8000/?bg=transparent&chrome=0
 - `start=1` — mulai otomatis tanpa menyembunyikan kontrol (berguna untuk tautan
   bagikan dan layar kedua).
 
+Untuk siaran menerus (24/7), ada panduan terpisah:
+**[docs/streaming-24jam.md](docs/streaming-24jam.md)** — pilihan platform gratis,
+setelan OBS yang dipakai, cara menjaga siaran tetap hidup, dan checklist sebelum
+tayang.
+
 Untuk teks di luar kanvas (Stream Deck, `text_gdiplus`, widget lain), server
 menyediakan satu rekaman JSON ringkas:
 
