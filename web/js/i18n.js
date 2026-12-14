@@ -19,6 +19,13 @@ const STRINGS = {
   id: {
     'app.title': 'IntelliStar · Local on the 8s',
 
+    /* CAP severity, as the EAS bar names it. */
+    'severity.extreme': 'Ekstrem',
+    'severity.severe': 'Berat',
+    'severity.moderate': 'Sedang',
+    'severity.minor': 'Ringan',
+    'severity.unknown': 'Tidak diketahui',
+
     /* Setup screen */
     'setup.subtitle':
       'Emulator prakiraan cuaca lokal dengan data cuaca terkini untuk lokasi mana pun di dunia.',
@@ -454,6 +461,12 @@ const STRINGS = {
 
   en: {
     'app.title': 'IntelliStar · Local on the 8s',
+
+    'severity.extreme': 'Extreme',
+    'severity.severe': 'Severe',
+    'severity.moderate': 'Moderate',
+    'severity.minor': 'Minor',
+    'severity.unknown': 'Unknown',
 
     'setup.subtitle':
       'A local forecast emulator with live weather data for any place on Earth.',

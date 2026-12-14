@@ -74,6 +74,7 @@ import {
   formatAlertTime,
   gdacsEventName,
   sameHeader,
+  severityLabel,
   sortAlerts,
 } from './alerts.js';
 
@@ -1177,6 +1178,10 @@ function initSetupEvents() {
     syncControls();
     refreshI18n();
     populateVoiceSelect();
+    // The sample bulletin is written in the interface language, so a language
+    // change has to rebuild it instead of leaving Indonesian text on a Spanish
+    // or Japanese page.
+    applyAlertPreview();
     updateRecordUi({ recording: Boolean(recorder && recorder.recording) });
     saveSettings();
     const query = $('place-input').value;
@@ -2030,8 +2035,11 @@ export function alertEventLabel(alert, lang = 'id') {
   if (alert.source === 'GDACS' && alert.eventType) {
     return gdacsEventName(alert.eventType, lang);
   }
-  return alert.event || alert.headline || 'Alert';
+  // `eventLabel` is set when the event name has to stay canonical English (the
+  // sample bulletin, whose SAME code and icon are looked up by it).
+  return alert.eventLabel || alert.event || alert.headline || 'Alert';
 }
+
 
 function alertText(alert, { compact = false } = {}) {
   const label = alertEventLabel(alert, state.lang);
@@ -2121,9 +2129,10 @@ export function renderAlerts() {
     if (source) source.textContent = top.source || 'NWS';
     if (code) {
       const same = eventCode(top.event);
+      const level = severityLabel(top.severity, state.lang).toUpperCase();
       code.textContent = same
-        ? `${same} · ${t(state.lang, 'alert.severity', { level: (top.severity || 'Unknown').toUpperCase() })}`
-        : t(state.lang, 'alert.severity', { level: (top.severity || 'Unknown').toUpperCase() });
+        ? `${same} · ${t(state.lang, 'alert.severity', { level })}`
+        : t(state.lang, 'alert.severity', { level });
     }
     if (header) header.textContent = sameHeader(top);
     easBar.hidden = false;
@@ -3066,7 +3075,7 @@ const BASE_CANVAS = { width: 1920, height: 1080 };
  * be told apart from a real layout bug: a mismatched sheet is what mangles the
  * frame (scaled but no longer centred), which reads as "the picture is broken".
  */
-const BUILD = '1.24.3';
+const BUILD = '1.24.4';
 
 /** Everything that takes part in a broadcast belongs to the scaled canvas. */
 const FRAME_CHILDREN = [
