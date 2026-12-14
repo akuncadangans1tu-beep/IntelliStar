@@ -15,7 +15,7 @@
  *      background, so the first screen appears instantly on a slow link.
  */
 
-const VERSION = '1.24.3';
+const VERSION = '1.24.4';
 const CACHE = `intellistar-${VERSION}`;
 const SHELL = [
   './',

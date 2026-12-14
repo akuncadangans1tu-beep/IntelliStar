@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 import { sampleAlert } from '../js/demo.js';
-import { sortAlerts, eventCode, severityRank, sameHeader } from '../js/alerts.js';
+import { sortAlerts, eventCode, severityRank, sameHeader, severityLabel } from '../js/alerts.js';
 
 const HTML = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const ALERT_CSS = await readFile(new URL('../css/alert.css', import.meta.url), 'utf8');
@@ -155,3 +155,75 @@ test('alert copy is split into blocks that can be clamped', () => {
   }
 });
 
+
+test('the sample bulletin speaks the language the page is in', () => {
+  // The report: a Japanese page carried an Indonesian warning, so the chrome
+  // was translated and the warning itself was not.
+  const id = sampleAlert(PLACE, { lang: 'id' });
+  const ja = sampleAlert(PLACE, { lang: 'ja' });
+  const es = sampleAlert(PLACE, { lang: 'es' });
+  const pt = sampleAlert(PLACE, { lang: 'pt' });
+
+  for (const [lang, alert, marker] of [
+    ['id', id, /CONTOH/],
+    ['ja', ja, /サンプル/],
+    ['es', es, /MUESTRA/],
+    ['pt', pt, /AMOSTRA/],
+  ]) {
+    assert.match(alert.headline, marker, `${lang} headline is marked as a sample`);
+    assert.match(alert.source, marker, `${lang} source is marked as a sample`);
+    if (lang === 'id') continue;
+    // Indonesian is the default language, so its wording is what leaks into the
+    // others when a translation is missing.
+    assert.doesNotMatch(alert.headline, /bukan peringatan nyata/, `${lang} is not Indonesian`);
+    assert.doesNotMatch(alert.instruction, /Instruksi contoh/, `${lang} instruction is translated`);
+    assert.doesNotMatch(alert.description, /Teks contoh/, `${lang} description is translated`);
+  }
+
+  // Japanese has no Latin letters at all in its own sentences.
+  assert.match(ja.headline, /[ぁ-んァ-ヶ一-龥]/);
+  assert.doesNotMatch(ja.headline, /[A-Za-z]{4,}/, 'no English sentence in the Japanese sample');
+
+  // The event name stays canonical so the SAME code and the icon still resolve…
+  for (const alert of [id, ja, es, pt]) {
+    assert.equal(alert.event, 'Severe Thunderstorm Warning');
+    assert.equal(eventCode(alert.event), 'SVR');
+  }
+  // …and the printed label is the localised one.
+  assert.equal(id.eventLabel, 'Peringatan Badai Guntur Hebat');
+  assert.equal(ja.eventLabel, '激しい雷雨警報');
+  assert.equal(es.eventLabel, 'Aviso de tormenta severa');
+  assert.equal(pt.eventLabel, 'Aviso de tempestade severa');
+
+  // The page prints eventLabel before the canonical name.
+  assert.match(APP, /return alert\.eventLabel \|\| alert\.event \|\| alert\.headline/);
+});
+
+test('CAP severity is named in the interface language', () => {
+  // The EAS bar printed the raw English word: "レベル SEVERE".
+  assert.equal(severityLabel('Severe', 'ja'), '厳重');
+  assert.equal(severityLabel('Extreme', 'ja'), '重大');
+  assert.equal(severityLabel('Severe', 'es'), 'Grave');
+  assert.equal(severityLabel('Structural', 'id'), 'Tidak diketahui');
+  assert.equal(severityLabel(null, 'en'), 'Unknown');
+  assert.equal(severityLabel('moderate', 'id'), 'Sedang');
+
+  // Every language the menu offers has all five words.
+  for (const lang of ['id', 'en', 'es', 'pt', 'ja']) {
+    for (const level of ['Extreme', 'Severe', 'Moderate', 'Minor', null]) {
+      const said = severityLabel(level, lang);
+      assert.ok(said && said !== `severity.${String(level || '').toLowerCase()}`, `${lang}/${level}`);
+    }
+  }
+
+  // The bar asks for the localised word instead of uppercasing the raw value.
+  assert.doesNotMatch(APP, /level: \(top\.severity \|\| 'Unknown'\)\.toUpperCase\(\)/);
+  assert.match(APP, /severityLabel\(top\.severity, state\.lang\)/);
+});
+
+test('a language change rebuilds the sample alert', () => {
+  // Otherwise the alert text stays in the language it was built in until the
+  // broadcast is restarted.
+  const handler = APP.slice(APP.indexOf("$('lang-control')"), APP.indexOf("$('unit-control')"));
+  assert.match(handler, /applyAlertPreview\(\)/);
+});

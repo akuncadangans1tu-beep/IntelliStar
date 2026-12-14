@@ -331,6 +331,68 @@ export function generateDemoForecast(place, options = {}) {
 /* ---------------------------- sample alert ---------------------------- */
 
 /**
+ * The sample bulletin in every language the interface offers.
+ *
+ * The preview switch used to carry Indonesian text into a Japanese or Spanish
+ * broadcast: the page chrome was translated but the warning itself was not,
+ * which reads as a half-finished page. The event name stays canonical English
+ * because the SAME code and the icon are looked up by it; `eventLabel` is what
+ * the page prints.
+ */
+const SAMPLE_TEXT = {
+  id: {
+    eventLabel: 'Peringatan Badai Guntur Hebat',
+    headline: 'CONTOH — ini bukan peringatan nyata. Tampilan ini hanya untuk melihat halaman peringatan dan bar EAS.',
+    description: 'Teks contoh: badai bergerak melintasi wilayah, dengan hujan lebat dan angin kencang. Tidak ada peringatan seperti ini untuk tempat ini.',
+    instruction: 'Di sini peringatan sungguhan akan meminta Anda berlindung di dalam ruangan dan menjauhi jalan.',
+    sender: 'Umpan contoh IntelliStar',
+    source: 'CONTOH',
+    area: 'Wilayah contoh',
+  },
+  en: {
+    eventLabel: 'Severe Thunderstorm Warning',
+    headline: 'SAMPLE — this is not a real warning. It exists so the alert pages and the EAS bar can be seen.',
+    description: 'Sample text: storms moving through the area, with heavy rain and gusts. No such warning has been issued for this place.',
+    instruction: 'This is where a real warning would tell you to take shelter indoors and stay off the roads.',
+    sender: 'IntelliStar sample feed',
+    source: 'SAMPLE',
+    area: 'Sample area',
+  },
+  es: {
+    eventLabel: 'Aviso de tormenta severa',
+    headline: 'MUESTRA — este no es un aviso real. Existe para poder ver las páginas de aviso y la barra EAS.',
+    description: 'Texto de muestra: tormentas avanzando por la zona, con lluvia intensa y rachas. No se ha emitido ningún aviso así para este lugar.',
+    instruction: 'Aquí es donde un aviso real le pediría que se refugie bajo techo y no salga a la carretera.',
+    sender: 'Fuente de muestra de IntelliStar',
+    source: 'MUESTRA',
+    area: 'Área de muestra',
+  },
+  pt: {
+    eventLabel: 'Aviso de tempestade severa',
+    headline: 'AMOSTRA — este não é um alerta real. Ele existe para mostrar as páginas de alerta e a barra EAS.',
+    description: 'Texto de amostra: tempestades avançando pela região, com chuva forte e rajadas. Nenhum alerta assim foi emitido para este local.',
+    instruction: 'É aqui que um alerta real pediria para você se abrigar e não sair às ruas.',
+    sender: 'Fonte de amostra do IntelliStar',
+    source: 'AMOSTRA',
+    area: 'Área de amostra',
+  },
+  ja: {
+    eventLabel: '激しい雷雨警報',
+    headline: 'サンプル — これは実際の警報ではありません。警報ページとEASバーを確認するための表示です。',
+    description: 'サンプル本文: 激しい雨と突風を伴う嵐が地域を通過しています。この場所に実際の警報は発表されていません。',
+    instruction: '実際の警報では、屋内に避難し道路に出ないよう求められます。',
+    sender: 'IntelliStar サンプル配信',
+    source: 'サンプル',
+    area: 'サンプル地域',
+  },
+};
+
+/** The script for one language, falling back to Indonesian like the UI does. */
+export function sampleAlertText(lang) {
+  return SAMPLE_TEXT[lang] || SAMPLE_TEXT.id;
+}
+
+/**
  * One CAP-shaped alert for the "alert mode" preview switch.
  *
  * The alert pages, the EAS bar and the on-screen banner are otherwise only
@@ -344,31 +406,14 @@ export function generateDemoForecast(place, options = {}) {
  * @param {{lang?:string, now?:Date}} options
  */
 export function sampleAlert(place = {}, options = {}) {
-  const lang = options.lang === 'en' ? 'en' : 'id';
+  const text = sampleAlertText(options.lang);
   const now = options.now instanceof Date ? options.now : new Date();
   const ends = new Date(now.getTime() + 45 * 60 * 1000);
-  const area = [place.name, place.region].filter(Boolean).join(', ')
-    || (lang === 'en' ? 'Sample area' : 'Wilayah contoh');
-  const text = lang === 'en'
-    ? {
-      event: 'Severe Thunderstorm Warning',
-      headline: 'SAMPLE — this is not a real warning. It exists so the alert pages and the EAS bar can be seen.',
-      description: 'Sample text: storms moving through the area, with heavy rain and gusts. No such warning has been issued for this place.',
-      instruction: 'Sample instruction: this is where a real warning would tell you to take shelter indoors and stay off the roads.',
-      sender: 'IntelliStar sample feed',
-      source: 'SAMPLE',
-    }
-    : {
-      event: 'Severe Thunderstorm Warning',
-      headline: 'CONTOH — ini bukan peringatan nyata. Tampilan ini hanya untuk melihat halaman peringatan dan bar EAS.',
-      description: 'Teks contoh: badai bergerak melintasi wilayah, dengan hujan lebat dan angin kencang. Tidak ada peringatan seperti ini untuk tempat ini.',
-      instruction: 'Instruksi contoh: di sini peringatan sungguhan akan meminta Anda berlindung di dalam ruangan dan menjauhi jalan.',
-      sender: 'Umpan contoh IntelliStar',
-      source: 'CONTOH',
-    };
+  const area = [place.name, place.region].filter(Boolean).join(', ') || text.area;
   return {
     id: 'sample-alert',
-    event: text.event,
+    event: 'Severe Thunderstorm Warning',
+    eventLabel: text.eventLabel,
     headline: text.headline,
     description: text.description,
     instruction: text.instruction,

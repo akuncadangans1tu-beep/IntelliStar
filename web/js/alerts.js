@@ -7,6 +7,8 @@
  * and a sender. Everything here is pure so it can be unit tested.
  */
 
+import { t } from './i18n.js';
+
 /** NWS/CAP event name → SAME three letter event code. */
 export const EAS_EVENT_CODES = Object.freeze({
   'Tornado Warning': 'TOR',
@@ -180,4 +182,20 @@ export function formatAlertTime(value, lang = 'id') {
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+/**
+ * CAP severity in the viewer's language.
+ *
+ * The EAS bar used to print the raw English word, so a Japanese page read
+ * "レベル SEVERE" — half translated, which looks like a broken page rather than
+ * a deliberately bilingual one.
+ *
+ * @param {string} level  CAP severity (`Extreme`, `Severe`, …)
+ * @param {string} lang   interface language
+ */
+export function severityLabel(level, lang = 'id') {
+  const known = ['extreme', 'severe', 'moderate', 'minor'];
+  const key = String(level || '').toLowerCase();
+  return t(lang, known.includes(key) ? `severity.${key}` : 'severity.unknown');
 }
